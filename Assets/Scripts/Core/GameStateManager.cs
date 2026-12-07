@@ -32,6 +32,7 @@ namespace Gamora.LastSignal
         public GameState CurrentState => currentState;
         public bool IsExploring => currentState == GameState.Exploring;
         public bool IsPaused => currentState == GameState.Paused;
+        public bool IsInMiniGame => currentState == GameState.MiniGame;
         public bool IsGameplayInputAllowed =>
             currentState == GameState.Exploring || currentState == GameState.SignalTransmitting;
 
@@ -66,8 +67,9 @@ namespace Gamora.LastSignal
                 if (Keyboard.current.escapeKey.wasPressedThisFrame) pressedEsc = true;
             }
 #endif
-            // P toggles pause; Escape also resumes if currently paused (while Exploring uses Esc for cursor unlock).
-            if (pressedP || (currentState == GameState.Paused && pressedEsc))
+            // P toggles pause when not in mini-game or end screens; Escape resumes if currently paused.
+            if (currentState != GameState.MiniGame &&
+                (pressedP || (currentState == GameState.Paused && pressedEsc)))
             {
                 TogglePause();
             }
@@ -129,6 +131,28 @@ namespace Gamora.LastSignal
             SetState(GameState.SignalTransmitting);
         }
 
+        public void EnterMiniGame()
+        {
+            if (currentState == GameState.Victory || currentState == GameState.GameOver || currentState == GameState.Paused)
+            {
+                return;
+            }
+
+            Time.timeScale = 1f;
+            SetState(GameState.MiniGame);
+        }
+
+        public void ExitMiniGame(GameState returnState = GameState.Exploring)
+        {
+            if (currentState != GameState.MiniGame)
+            {
+                return;
+            }
+
+            Time.timeScale = 1f;
+            SetState(returnState);
+        }
+
         public void TriggerVictory()
         {
             Time.timeScale = 1f;
@@ -160,6 +184,7 @@ namespace Gamora.LastSignal
         private void ApplyCursorForState(GameState state)
         {
             bool showCursor = state == GameState.Paused
+                              || state == GameState.MiniGame
                               || state == GameState.Victory
                               || state == GameState.GameOver
                               || !lockCursorWhileExploring;

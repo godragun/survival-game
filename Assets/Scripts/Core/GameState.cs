@@ -9,6 +9,7 @@ namespace Gamora.LastSignal
         Paused = 1,
         SignalTransmitting = 2,
         Victory = 3,
-        GameOver = 4
+        GameOver = 4,
+        MiniGame = 5
     }
 }

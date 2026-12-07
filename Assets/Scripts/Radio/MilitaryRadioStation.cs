@@ -22,19 +22,23 @@ namespace Gamora.LastSignal
         [SerializeField] private float transmitSeconds = 6f;
         [SerializeField, Range(0f, 1f)] private float signalProgress;
         [SerializeField] private bool autoTransmitWhenReady = true;
+        [SerializeField] private bool requireTuningMiniGame = true;
 
         [Header("Visual Feedback")]
         [SerializeField] private Light statusLight;
         [SerializeField] private Renderer statusIndicatorRenderer;
+        [SerializeField] private GameObject victoryBeaconRoot;
 
         [Header("Prompts")]
         [SerializeField] private string needsPowerPrompt = "Radio Offline — Restore Generator & Power Cables";
         [SerializeField] private string needsPartsPrompt = "Repair Military Radio (Needs Radio Module & Power Cell) [E]";
+        [SerializeField] private string needsTuningPrompt = "Align Frequency & Transmit Rescue Signal [E]";
         [SerializeField] private string readyPrompt = "Transmit Rescue Signal [E]";
         [SerializeField] private string transmittingPrompt = "Transmitting Rescue Signal...";
         [SerializeField] private string completePrompt = "Rescue Signal Sent!";
 
         private bool partsInstalled;
+        private bool signalTuned;
         private bool transmitting;
         private bool completed;
         private MaterialPropertyBlock propertyBlock;
@@ -69,6 +73,11 @@ namespace Gamora.LastSignal
                 if (!partsInstalled)
                 {
                     return needsPartsPrompt;
+                }
+
+                if (requireTuningMiniGame && !signalTuned)
+                {
+                    return needsTuningPrompt;
                 }
 
                 return readyPrompt;
@@ -118,10 +127,12 @@ namespace Gamora.LastSignal
             UpdateVisualState();
         }
 
-        public void BindVisuals(Light lightRef, Renderer indicator)
+        public void BindVisuals(Light lightRef, Renderer indicator, GameObject victoryBeacon = null)
         {
             statusLight = lightRef;
             statusIndicatorRenderer = indicator;
+            victoryBeaconRoot = victoryBeacon;
+            if (victoryBeaconRoot != null) victoryBeaconRoot.SetActive(completed);
             UpdateVisualState();
         }
 
@@ -162,6 +173,31 @@ namespace Gamora.LastSignal
             {
                 TryInstallParts(interactor);
                 return;
+            }
+
+            StartTuningOrTransmit();
+        }
+
+        private void StartTuningOrTransmit()
+        {
+            if (requireTuningMiniGame && !signalTuned)
+            {
+                MiniGameOverlayController overlay = MiniGameOverlayController.EnsureOnCanvas(null);
+                if (overlay != null)
+                {
+                    overlay.OpenSignalTuning(
+                        onCompleted: () =>
+                        {
+                            signalTuned = true;
+                            BeginTransmission();
+                        },
+                        onCancelled: () =>
+                        {
+                            FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage(
+                                "Frequency tuning paused. Press [E] on the Military Radio when ready to lock the rescue carrier.", 2.8f);
+                        });
+                    return;
+                }
             }
 
             BeginTransmission();
@@ -208,7 +244,7 @@ namespace Gamora.LastSignal
 
             if (autoTransmitWhenReady)
             {
-                BeginTransmission();
+                StartTuningOrTransmit();
             }
         }
 
@@ -257,11 +293,13 @@ namespace Gamora.LastSignal
             OnSignalProgressChanged?.Invoke(signalProgress);
             transmitting = false;
             completed = true;
+            if (victoryBeaconRoot != null) victoryBeaconRoot.SetActive(true);
             UpdateVisualState();
             ProceduralSfx.PlayAtPoint("victory", transform.position, 0.85f);
             OnTransmissionCompleted?.Invoke();
 
-            FindAnyObjectByType<ObjectiveTracker>()?.SetObjective("LAST SIGNAL SENT! Rescue is on the way.");
+            FindAnyObjectByType<ObjectiveTracker>()?.NotifyVictory();
+            FindAnyObjectByType<GameHUD>()?.RefreshEndScreenStats();
             if (GameStateManager.Instance != null)
             {
                 GameStateManager.Instance.TriggerVictory();

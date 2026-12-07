@@ -66,6 +66,11 @@ namespace Gamora.LastSignal
             return true;
         }
 
+        public static bool IsStackable(ItemId id)
+        {
+            return id == ItemId.Wood || id == ItemId.Medkit;
+        }
+
         public bool AddItem(ItemId id)
         {
             if (id == ItemId.None)
@@ -74,8 +79,8 @@ namespace Gamora.LastSignal
                 return false;
             }
 
-            // Stackable resources (Wood) can always increment; unique quest items add once via AddItem.
-            if (id != ItemId.Wood && HasItem(id))
+            // Stackable resources (Wood, Medkit) can always increment; unique quest items add once via AddItem.
+            if (!IsStackable(id) && HasItem(id))
             {
                 return false;
             }

@@ -18,8 +18,10 @@ namespace Gamora.LastSignal
         [SerializeField] private PowerCableNetwork powerNetwork;
         [SerializeField] private GameStateManager gameStateManager;
         [SerializeField] private FirstPersonPlayerController playerController;
+        [SerializeField] private PlayerHealth playerHealth;
 
         [Header("HUD Widgets")]
+        [SerializeField] private Text chapterText;
         [SerializeField] private Text objectiveText;
         [SerializeField] private Text promptText;
         [SerializeField] private Text inventoryText;
@@ -28,6 +30,10 @@ namespace Gamora.LastSignal
         [SerializeField] private Text signalLabel;
         [SerializeField] private Slider oxygenSlider;
         [SerializeField] private Text oxygenLabel;
+        [SerializeField] private Slider healthSlider;
+        [SerializeField] private Text healthLabel;
+        [SerializeField] private Slider staminaSlider;
+        [SerializeField] private Image damageFlashImage;
         [SerializeField] private GameObject underwaterTint;
         [SerializeField] private GameObject gameplayHudRoot;
 
@@ -35,6 +41,7 @@ namespace Gamora.LastSignal
         [SerializeField] private GameObject pausePanel;
         [SerializeField] private GameObject victoryPanel;
         [SerializeField] private GameObject gameOverPanel;
+        [SerializeField] private Text victoryStatsText;
         [SerializeField] private Button pauseResumeButton;
         [SerializeField] private Button pauseRestartButton;
         [SerializeField] private Button victoryReplayButton;
@@ -56,6 +63,11 @@ namespace Gamora.LastSignal
 
         private void Update()
         {
+            if (chapterText != null && objectiveTracker != null)
+            {
+                chapterText.text = objectiveTracker.CurrentChapterTitle;
+            }
+
             if (objectiveText != null && objectiveTracker != null)
             {
                 objectiveText.text = objectiveTracker.CurrentObjective;
@@ -81,8 +93,33 @@ namespace Gamora.LastSignal
             {
                 bool unlocked = playerController != null && !playerController.IsCursorLocked;
                 controlsHintText.text = unlocked
-                    ? "Mouse Unlocked — Click game to look  |  WASD Move  |  Click Sword  |  G Throw  |  E Interact  |  P Pause"
-                    : "WASD Move  |  Shift Sprint  |  Space Jump/Swim  |  Click Sword  |  G Throw  |  E Interact  |  P Pause";
+                    ? "Mouse Unlocked — Click to look  |  WASD Move  |  Click Sword  |  G Throw  |  H Heal  |  E Interact  |  P Pause"
+                    : "WASD Move  |  Shift Sprint  |  Space Jump/Swim  |  Click Sword  |  G Throw  |  H Heal  |  E Interact  |  P Pause";
+            }
+
+            if (healthSlider != null && playerHealth != null)
+            {
+                healthSlider.value = playerHealth.Health01;
+                if (healthLabel != null)
+                {
+                    int medkits = inventory != null ? inventory.GetCount(ItemId.Medkit) : 0;
+                    string healCue = medkits > 0 && playerHealth.Health01 < 0.99f ? "  [H] Heal" : string.Empty;
+                    healthLabel.text = $"HP {Mathf.CeilToInt(playerHealth.CurrentHealth)}/{Mathf.RoundToInt(playerHealth.MaxHealth)}{healCue}";
+                }
+            }
+
+            if (staminaSlider != null && playerController != null)
+            {
+                staminaSlider.value = playerController.Stamina01;
+            }
+
+            if (damageFlashImage != null && playerHealth != null)
+            {
+                float alpha = playerHealth.DamageFlashAlpha;
+                damageFlashImage.enabled = alpha > 0.01f;
+                Color c = damageFlashImage.color;
+                c.a = alpha * 0.48f;
+                damageFlashImage.color = c;
             }
 
             if (oxygenSlider != null)
@@ -164,6 +201,7 @@ namespace Gamora.LastSignal
             if (powerNetwork == null) powerNetwork = FindAnyObjectByType<PowerCableNetwork>();
             if (gameStateManager == null) gameStateManager = FindAnyObjectByType<GameStateManager>();
             if (playerController == null) playerController = FindAnyObjectByType<FirstPersonPlayerController>();
+            if (playerHealth == null) playerHealth = FindAnyObjectByType<PlayerHealth>();
         }
 
         private void HookEvents()
@@ -208,7 +246,20 @@ namespace Gamora.LastSignal
 
         private void HandleStateChanged(GameState previous, GameState next)
         {
+            if (next == GameState.Victory || next == GameState.GameOver)
+            {
+                RefreshEndScreenStats();
+            }
+
             RefreshStaticVisibility(next);
+        }
+
+        public void RefreshEndScreenStats()
+        {
+            if (victoryStatsText != null && objectiveTracker != null)
+            {
+                victoryStatsText.text = objectiveTracker.BuildRunStatsSummary(inventory);
+            }
         }
 
         private void RefreshStaticVisibility(GameState state)

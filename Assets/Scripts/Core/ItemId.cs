@@ -11,6 +11,7 @@ namespace Gamora.LastSignal
         Fuse = 3,
         CableConnector = 4,
         Keycard = 5,
-        Wood = 6
+        Wood = 6,
+        Medkit = 7
     }
 }

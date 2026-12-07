@@ -180,6 +180,7 @@ namespace Gamora.LastSignal
             SetField(controller, "playerCamera", cam);
 
             player.AddComponent<InventorySystem>();
+            player.AddComponent<PlayerHealth>();
             PlayerInteractor interactor = player.AddComponent<PlayerInteractor>();
             SetField(interactor, "rayOrigin", cam.transform);
 
@@ -243,13 +244,19 @@ namespace Gamora.LastSignal
 
             GameObject gameplayRoot = CreateUIPanel(canvasGo.transform, "GameplayHUD", Vector2.zero, Vector2.one, new Color(0f, 0f, 0f, 0f), false);
 
-            // Underwater blue screen tint (hidden unless submerged)
+            // Underwater blue screen tint & damage red flash (hidden unless active)
             GameObject waterTint = CreateUIPanel(gameplayRoot.transform, "UnderwaterTint", Vector2.zero, Vector2.one, new Color(0.04f, 0.32f, 0.52f, 0.38f), false);
             waterTint.SetActive(false);
 
-            // Top-left Objective Card
-            GameObject objBg = CreateUIPanel(gameplayRoot.transform, "ObjectiveCard", new Vector2(0.02f, 0.87f), new Vector2(0.58f, 0.97f), new Color(0.05f, 0.08f, 0.12f, 0.72f), false);
-            Text objectiveText = CreateText(objBg.transform, "ObjectiveText", Vector2.zero, Vector2.one, 22, TextAnchor.MiddleLeft, FontStyle.Bold);
+            GameObject dmgFlashGo = CreateUIPanel(gameplayRoot.transform, "DamageFlash", Vector2.zero, Vector2.one, new Color(0.85f, 0.08f, 0.08f, 0f), false);
+            Image dmgFlashImg = dmgFlashGo.GetComponent<Image>();
+            dmgFlashImg.enabled = false;
+
+            // Top-left Chapter & Objective Card
+            GameObject objBg = CreateUIPanel(gameplayRoot.transform, "ObjectiveCard", new Vector2(0.02f, 0.85f), new Vector2(0.60f, 0.975f), new Color(0.05f, 0.08f, 0.12f, 0.76f), false);
+            Text chapterText = CreateText(objBg.transform, "ChapterText", new Vector2(0f, 0.56f), new Vector2(1f, 0.98f), 15, TextAnchor.MiddleLeft, FontStyle.Bold);
+            chapterText.color = new Color(0.45f, 0.94f, 0.68f);
+            Text objectiveText = CreateText(objBg.transform, "ObjectiveText", new Vector2(0f, 0.02f), new Vector2(1f, 0.62f), 20, TextAnchor.MiddleLeft, FontStyle.Bold);
 
             // Center Crosshair Dot
             GameObject crosshair = CreateUIPanel(gameplayRoot.transform, "Crosshair", new Vector2(0.498f, 0.497f), new Vector2(0.502f, 0.503f), new Color(1f, 1f, 1f, 0.88f), false);
@@ -261,10 +268,34 @@ namespace Gamora.LastSignal
             promptText.color = new Color(1f, 0.92f, 0.55f);
 
             // Bottom-left Inventory & Status Card
-            GameObject invBg = CreateUIPanel(gameplayRoot.transform, "InventoryCard", new Vector2(0.02f, 0.02f), new Vector2(0.62f, 0.10f), new Color(0.05f, 0.08f, 0.12f, 0.72f), false);
-            Text inventoryText = CreateText(invBg.transform, "InventoryText", new Vector2(0f, 0.35f), new Vector2(1f, 1f), 18, TextAnchor.MiddleLeft, FontStyle.Bold);
+            GameObject invBg = CreateUIPanel(gameplayRoot.transform, "InventoryCard", new Vector2(0.02f, 0.02f), new Vector2(0.66f, 0.105f), new Color(0.05f, 0.08f, 0.12f, 0.74f), false);
+            Text inventoryText = CreateText(invBg.transform, "InventoryText", new Vector2(0f, 0.38f), new Vector2(1f, 1f), 17, TextAnchor.MiddleLeft, FontStyle.Bold);
             Text controlsHint = CreateText(invBg.transform, "ControlsHint", new Vector2(0f, 0f), new Vector2(1f, 0.42f), 14, TextAnchor.MiddleLeft, FontStyle.Normal);
             controlsHint.color = new Color(0.78f, 0.86f, 0.92f);
+
+            // Top-right Health & Stamina Vitals
+            GameObject vitalsBg = CreateUIPanel(gameplayRoot.transform, "VitalsCard", new Vector2(0.76f, 0.87f), new Vector2(0.98f, 0.97f), new Color(0.05f, 0.08f, 0.12f, 0.76f), false);
+            Text healthLabel = CreateText(vitalsBg.transform, "HealthLabel", new Vector2(0.02f, 0.56f), new Vector2(0.98f, 0.96f), 17, TextAnchor.MiddleLeft, FontStyle.Bold);
+            healthLabel.color = new Color(0.98f, 0.86f, 0.86f);
+            healthLabel.text = "HP 100/100";
+
+            GameObject hpBarGo = CreateUIPanel(vitalsBg.transform, "HealthBar", new Vector2(0.04f, 0.34f), new Vector2(0.96f, 0.56f), new Color(0.14f, 0.06f, 0.06f, 0.95f), false);
+            Slider healthSlider = hpBarGo.AddComponent<Slider>();
+            GameObject hpFillArea = CreateUIPanel(hpBarGo.transform, "Fill Area", new Vector2(0.01f, 0.12f), new Vector2(0.99f, 0.88f), Color.clear, false);
+            GameObject hpFill = CreateUIPanel(hpFillArea.transform, "Fill", Vector2.zero, Vector2.one, new Color(0.86f, 0.22f, 0.22f, 1f), false);
+            healthSlider.fillRect = hpFill.GetComponent<RectTransform>();
+            healthSlider.minValue = 0f;
+            healthSlider.maxValue = 1f;
+            healthSlider.value = 1f;
+
+            GameObject stamBarGo = CreateUIPanel(vitalsBg.transform, "StaminaBar", new Vector2(0.04f, 0.10f), new Vector2(0.96f, 0.24f), new Color(0.08f, 0.12f, 0.16f, 0.95f), false);
+            Slider staminaSlider = stamBarGo.AddComponent<Slider>();
+            GameObject stamFillArea = CreateUIPanel(stamBarGo.transform, "Fill Area", new Vector2(0.01f, 0.12f), new Vector2(0.99f, 0.88f), Color.clear, false);
+            GameObject stamFill = CreateUIPanel(stamFillArea.transform, "Fill", Vector2.zero, Vector2.one, new Color(0.96f, 0.78f, 0.24f, 1f), false);
+            staminaSlider.fillRect = stamFill.GetComponent<RectTransform>();
+            staminaSlider.minValue = 0f;
+            staminaSlider.maxValue = 1f;
+            staminaSlider.value = 1f;
 
             // Signal Progress Bar
             GameObject signalRoot = CreateUIPanel(gameplayRoot.transform, "SignalBar", new Vector2(0.25f, 0.24f), new Vector2(0.75f, 0.29f), new Color(0.04f, 0.06f, 0.1f, 0.82f), false);
@@ -305,9 +336,12 @@ namespace Gamora.LastSignal
 
             // Victory & GameOver Panels
             GameObject victory = CreateEndPanel(canvasGo.transform, "VictoryPanel", "LAST SIGNAL SENT",
-                "Your rescue transmission reached the outside world. Help is inbound!", "Replay", new Color(0.12f, 0.58f, 0.32f, 1f));
+                "Your rescue transmission reached the outside world. Coast Guard extraction is inbound!", "Replay", new Color(0.12f, 0.58f, 0.32f, 1f));
+            Text victoryStats = CreateText(victory.transform, "StatsText", new Vector2(0.14f, 0.13f), new Vector2(0.86f, 0.27f), 19, TextAnchor.MiddleCenter, FontStyle.Bold);
+            victoryStats.color = new Color(0.76f, 0.94f, 0.84f);
+
             GameObject gameOver = CreateEndPanel(canvasGo.transform, "GameOverPanel", "SIGNAL LOST",
-                "You were overwhelmed by the island's deep water hazards.", "Retry", new Color(0.68f, 0.22f, 0.18f, 1f));
+                "You were overwhelmed by the island's hazards.", "Retry", new Color(0.68f, 0.22f, 0.18f, 1f));
             victory.SetActive(false);
             gameOver.SetActive(false);
 
@@ -315,17 +349,25 @@ namespace Gamora.LastSignal
             Button gameOverBtn = gameOver.transform.Find("Button").GetComponent<Button>();
 
             GameHUD hud = canvasGo.AddComponent<GameHUD>();
+            SetField(hud, "chapterText", chapterText);
             SetField(hud, "objectiveText", objectiveText);
             SetField(hud, "promptText", promptText);
             SetField(hud, "inventoryText", inventoryText);
             SetField(hud, "signalSlider", slider);
             SetField(hud, "signalLabel", signalLabel);
+            SetField(hud, "healthSlider", healthSlider);
+            SetField(hud, "healthLabel", healthLabel);
+            SetField(hud, "staminaSlider", staminaSlider);
+            SetField(hud, "damageFlashImage", dmgFlashImg);
             SetField(hud, "gameplayHudRoot", gameplayRoot);
             SetField(hud, "victoryPanel", victory);
+            SetField(hud, "victoryStatsText", victoryStats);
             SetField(hud, "gameOverPanel", gameOver);
             SetField(hud, "victoryReplayButton", victoryBtn);
             SetField(hud, "gameOverRetryButton", gameOverBtn);
             hud.BindRuntime(objectives, interactor, inventory, radio, gsm, generator, network, pausePanel, pauseResumeBtn, pauseRestartBtn, controlsHint, oxSlider, oxLabel, waterTint);
+            MiniGameOverlayController.EnsureOnCanvas(canvasGo.transform);
+            MiniGameOverlayController.EnsureOnCanvas(canvasGo.transform);
         }
 
         private static GameObject CreatePausePanel(Transform parent)

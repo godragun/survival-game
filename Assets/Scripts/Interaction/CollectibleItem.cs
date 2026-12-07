@@ -85,7 +85,7 @@ namespace Gamora.LastSignal
                 return false;
             }
 
-            if (canCollectOnlyOnce && interactor.Inventory.HasItem(itemId))
+            if (canCollectOnlyOnce && !InventorySystem.IsStackable(itemId) && interactor.Inventory.HasItem(itemId))
             {
                 return false;
             }
@@ -161,6 +161,7 @@ namespace Gamora.LastSignal
                 case ItemId.CableConnector: return "Cable Connector";
                 case ItemId.Keycard: return "Keycard";
                 case ItemId.Wood: return "Wood";
+                case ItemId.Medkit: return "Medkit";
                 default: return id.ToString();
             }
         }

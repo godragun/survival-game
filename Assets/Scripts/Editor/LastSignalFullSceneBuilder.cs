@@ -124,11 +124,11 @@ namespace Gamora.LastSignal.EditorTools
             InventorySystem inventory = player.GetComponent<InventorySystem>();
             PlayerInteractor interactor = player.GetComponent<PlayerInteractor>();
 
-            // 5. Official Wooden Crates (breakable/openable with grounded loot)
-            CreateOfficialCrate(env.transform, terrain, clearance, palette, "Official_WoodenCrate_Fuse", -20.0f, 4.5f, 25f, ItemId.Fuse);
-            CreateOfficialCrate(env.transform, terrain, clearance, palette, "Official_WoodenCrate_PowerCell", -15.5f, -10.5f, -35f, ItemId.PowerCell);
-            CreateOfficialCrate(env.transform, terrain, clearance, palette, "Official_WoodenCrate_RadioModule", 15.0f, 8.5f, 145f, ItemId.RadioModule);
-            CreateOfficialCrate(env.transform, terrain, clearance, palette, "Official_WoodenCrate_Supply", 23.5f, -8.5f, -120f, ItemId.CableConnector);
+            // 5. Official Wooden Crates (breakable/openable with grounded loot + locked military supply cache)
+            CreateOfficialCrate(env.transform, terrain, clearance, palette, "Official_WoodenCrate_Fuse", -20.0f, 4.5f, 25f, ItemId.Fuse, woodBonus: 1);
+            CreateOfficialCrate(env.transform, terrain, clearance, palette, "Official_WoodenCrate_PowerCell", -15.5f, -10.5f, -35f, ItemId.PowerCell, medkitBonus: 1);
+            CreateOfficialCrate(env.transform, terrain, clearance, palette, "Official_WoodenCrate_RadioModule", 15.0f, 8.5f, 145f, ItemId.RadioModule, woodBonus: 1, medkitBonus: 1);
+            CreateOfficialCrate(env.transform, terrain, clearance, palette, "Official_WoodenCrate_Supply", 23.5f, -8.5f, -120f, ItemId.CableConnector, woodBonus: 2, medkitBonus: 2, lockedMiniGame: true);
 
             // 6. Generator + Official Power Cable Network -> Military Radio Overlook
             GeneratorStation generator = CreateGenerator(env.transform, terrain, clearance, palette, 12.2f, -5.5f, -35f);
@@ -159,6 +159,23 @@ namespace Gamora.LastSignal.EditorTools
             // Buildable Structures (powered by chopped Wood from Survival Sword!)
             CreateBuildableSignalBonfire(env.transform, terrain, clearance, palette, 26.2f, 2.8f);
             CreateBuildableCovePier(env.transform, terrain, clearance, palette, -11.5f, 16.8f);
+            PlaceBuildableBarricade(env.transform, terrain, clearance, palette, 15.8f, -3.8f, 35f);
+            PlaceBuildableWatchtower(env.transform, terrain, clearance, palette, 25.5f, 0.5f, -90f);
+
+            // Ordered Story Chapter Triggers & Quarantine Infected Zones (safely clear of Spawn & Radio Overlook)
+            PlaceChapterTrigger(env.transform, terrain, "Trigger_Ch2_BridgeQuarantine", 9.6f, 0f, new Vector3(4.5f, 4f, 8f),
+                StoryChapter.Chapter2_CrossingAndQuarantine,
+                "Crossed Lagoon Bridge! Beware Infected in Quarantine Ruins — loot crates & reach the Generator.",
+                "WARNING: Entering Quarantine Sector! [Click] Sword | [H] Medkit");
+            PlaceChapterTrigger(env.transform, terrain, "Trigger_Ch3_GeneratorApproach", 12.2f, -5.5f, new Vector3(6f, 4f, 6f),
+                StoryChapter.Chapter3_PoweringTheGrid,
+                "Reached Generator Station! Insert the Fuse [E], then connect Power Cable Nodes uphill.");
+            PlaceChapterTrigger(env.transform, terrain, "Trigger_Ch4_RadioOverlook", 27.4f, 4.6f, new Vector3(5.5f, 4f, 6f),
+                StoryChapter.Chapter4_RadioAndSignalLock,
+                "Reached Radio Overlook! Restore grid power, repair SM_Radio [E], and tune the rescue frequency.");
+
+            PlaceQuarantineZone(env.transform, terrain, clearance, palette, "Quarantine_Ruins_South", 19.5f, -10.5f, zoneRadius: 12.5f, aggroRadius: 10.5f, zombieCount: 3);
+            PlaceQuarantineZone(env.transform, terrain, clearance, palette, "Quarantine_Trail_North", 22.0f, 12.5f, zoneRadius: 11.0f, aggroRadius: 9.2f, zombieCount: 2);
 
             // 9. Tropical Vegetation, Choppable Trees, Rocks, Clouds, Birds & Offshore Islets
             PopulateEnvironmentDecor(env.transform, terrain, clearance, palette);
@@ -264,7 +281,10 @@ namespace Gamora.LastSignal.EditorTools
             float x,
             float z,
             float yaw,
-            ItemId itemId)
+            ItemId itemId,
+            int woodBonus = 0,
+            int medkitBonus = 0,
+            bool lockedMiniGame = false)
         {
             GameObject crateRoot = SpatialPlacementUtility.PlaceGroundedModel(
                 CrateFbx, env, crateName, terrain, x, z, yaw,
@@ -292,7 +312,14 @@ namespace Gamora.LastSignal.EditorTools
             loot.gameObject.SetActive(false);
 
             WoodenCrateInteractable interactable = crateRoot.AddComponent<WoodenCrateInteractable>();
-            interactable.Configure(itemId, loot, visualChild.gameObject, directGrant: false);
+            interactable.Configure(itemId, loot, visualChild.gameObject, directGrant: false, woodBonus, medkitBonus, lockedMiniGame);
+
+            if (lockedMiniGame)
+            {
+                GameObject lockLed = CreateVisualBox(crateRoot.transform, "RelayLockPlate", new Vector3(0f, 0.72f, 0.56f),
+                    new Vector3(0.32f, 0.24f, 0.08f), UrpMaterialConverter.GetOrCreateEmissiveIndicator("LS_SupplyLockLed", new Color(0.95f, 0.65f, 0.14f)));
+                Object.DestroyImmediate(lockLed.GetComponent<Collider>());
+            }
 
             crateRoot.AddComponent<OfficialAssetTag>()
                 .Configure(OfficialAssetTag.OfficialAssetType.WoodenCrate, $"Breakable Wooden Crate containing {itemId}.");
@@ -646,13 +673,26 @@ namespace Gamora.LastSignal.EditorTools
             beaconLight.range = 14f;
             beaconLight.intensity = 1.5f;
 
+            // Chapter 5 Victory Rescue Sky Beacon (disabled until 100% rescue transmission)
+            GameObject victoryBeacon = new GameObject("VictoryFlareBeacon");
+            victoryBeacon.transform.SetParent(stationRoot.transform, false);
+            victoryBeacon.transform.localPosition = new Vector3(0f, 2.75f, 0.52f);
+            Material flareBeamMat = UrpMaterialConverter.GetOrCreateEmissiveIndicator("LS_VictoryBeam", new Color(0.22f, 1f, 0.56f));
+            CreateVisualCylinder(victoryBeacon.transform, "RescueSkyBeam", new Vector3(0f, 9f, 0f), new Vector3(0.24f, 9f, 0.24f), Quaternion.identity, flareBeamMat);
+            Light victoryLight = victoryBeacon.AddComponent<Light>();
+            victoryLight.type = LightType.Point;
+            victoryLight.color = new Color(0.25f, 1f, 0.55f);
+            victoryLight.range = 32f;
+            victoryLight.intensity = 7f;
+            victoryBeacon.SetActive(false);
+
             BoxCollider col = stationRoot.AddComponent<BoxCollider>();
             col.center = new Vector3(0f, 0.9f, 0f);
             col.size = new Vector3(2.9f, 1.8f, 1.6f);
 
             MilitaryRadioStation radio = stationRoot.AddComponent<MilitaryRadioStation>();
             radio.BindPowerNetwork(network);
-            radio.BindVisuals(beaconLight, beaconR);
+            radio.BindVisuals(beaconLight, beaconR, victoryBeacon);
             radio.SetRequiredItems(ItemId.RadioModule, ItemId.PowerCell);
 
             stationRoot.AddComponent<OfficialAssetTag>()
@@ -1095,6 +1135,7 @@ namespace Gamora.LastSignal.EditorTools
             fireLight.intensity = 3.5f;
             embers.AddComponent<LighthouseBeaconRotor>().ConfigureFlicker(fireLight, 3.5f, 0.75f);
             AttachFireParticleVFX(camp.transform, new Vector3(0f, 0.22f, 0f), 1.0f);
+            camp.AddComponent<CampfireInteractable>().Configure(startLit: true, needsWood: false, null, fireLight);
 
             clearance.Reserve(camp.transform.position, 1.8f, "Survivor_Campfire");
         }
@@ -1451,6 +1492,7 @@ namespace Gamora.LastSignal.EditorTools
             bl.range = 24f;
             bl.intensity = 6.5f;
             lightGo.AddComponent<LighthouseBeaconRotor>().ConfigureFlicker(bl, 6.5f, 1.2f);
+            built.AddComponent<CampfireInteractable>().Configure(startLit: true, needsWood: false, null, bl);
 
             BoxCollider col = root.AddComponent<BoxCollider>();
             col.center = new Vector3(0f, 0.7f, 0f);
@@ -1459,7 +1501,7 @@ namespace Gamora.LastSignal.EditorTools
             root.AddComponent<BuildableStructure>().Configure(
                 "Rescue Signal Bonfire", 2,
                 "Signal Bonfire lit! Its flames are visible from offshore.",
-                ghost, built);
+                ghost, built, StructureCategory.SignalBonfire);
 
             clearance.Reserve(root.transform.position, 2.0f, "Buildable_SignalBonfire");
         }
@@ -1497,7 +1539,7 @@ namespace Gamora.LastSignal.EditorTools
             root.AddComponent<BuildableStructure>().Configure(
                 "Wooden Cove Pier", 2,
                 "Wooden Pier built! You can walk out over the cove.",
-                ghost, built);
+                ghost, built, StructureCategory.WoodenPier);
 
             clearance.Reserve(root.transform.position, 2.0f, "Buildable_WoodenPier");
         }
@@ -1616,11 +1658,11 @@ namespace Gamora.LastSignal.EditorTools
         {
             (string title, float x, float z, string text)[] notes =
             {
-                ("Survivor Log #1 (Beach Crash)", -27.2f, 7.6f, "DAY 1: Ship broke apart on the reef. Salvaged my steel sword from the wreckage. Smoke rises across the lagoon—there must be a radio tower."),
-                ("Survivor Log #2 (West Cabin)", -35.8f, -11.4f, "DAY 3: Stored the spare Fuse & Power Cell inside the wooden supply crates. Cross the wooden bridge to reach the diesel generator."),
-                ("Survivor Log #3 (Generator Camp)", 13.8f, -6.5f, "DAY 5: Generator needs a Fuse! Once running, connect all 4 Power Cable nodes uphill to energize the Military Radio."),
-                ("Survivor Log #4 (East Research Hut)", 18.2f, -13.0f, "DAY 6: The Military Radio needs a Power Cell & Radio Module. Chop trees with your Sword [Click] for Wood to build the Pier or Signal Bonfire!"),
-                ("Survivor Log #5 (Lighthouse)", 31.5f, 18.5f, "DAY 7: The lighthouse beam sweeps an empty sea. Only the Military Radio on the overlook can send our LAST SIGNAL.")
+                ("Survivor Log #1 (Ch.1: Beach Crash)", -27.2f, 7.6f, "CH 1: Shipwrecked! Salvaged my steel sword from the reef. Chop palms [Click] for Wood, search crates, and cross the Bridge east."),
+                ("Survivor Log #2 (Ch.2: Quarantine Warning)", -35.8f, -11.4f, "CH 2: Strange Infected roam the eastern ruins! Use Left-Click to slash or [G] to throw your sword, and press [H] to heal with Medkits."),
+                ("Survivor Log #3 (Ch.3: Generator Grid)", 13.8f, -6.5f, "CH 3: Insert the Fuse into the Generator, then connect all 4 Power Cable nodes uphill and match the final relay voltage!"),
+                ("Survivor Log #4 (Ch.4: Crafting & Parts)", 18.2f, -13.0f, "CH 4: Guarded crates hold a Medkit cache & parts. Chop trees for Wood to build a Barricade, Watchtower, or Signal Bonfire!"),
+                ("Survivor Log #5 (Ch.5: Overlook Signal)", 31.5f, 18.5f, "CH 5: Bring Power Cell & Radio Module to SM_Radio on the overlook, tune the rescue frequency, and send the LAST SIGNAL!")
             };
 
             Material noteMat = UrpMaterialConverter.GetOrCreateEmissiveIndicator("LS_JournalGlow", new Color(0.95f, 0.88f, 0.55f));
@@ -1689,6 +1731,184 @@ namespace Gamora.LastSignal.EditorTools
 
             brazier.AddComponent<CampfireInteractable>().Configure(startLit: false, needsWood: true, fxRoot, fl);
             clearance.Reserve(brazier.transform.position, 1.3f, name);
+        }
+
+        private static void PlaceBuildableBarricade(
+            Transform env,
+            Terrain terrain,
+            SpatialPlacementUtility.ClearanceTracker clearance,
+            UrpMaterialConverter.MaterialPalette palette,
+            float x,
+            float z,
+            float yaw)
+        {
+            float y = SpatialPlacementUtility.SampleSurfaceY(terrain, x, z);
+            GameObject root = new GameObject("Buildable_DefensiveBarricade");
+            root.transform.SetParent(env, false);
+            root.transform.position = new Vector3(x, y, z);
+            root.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+
+            GameObject ghost = new GameObject("BarricadeGhost");
+            ghost.transform.SetParent(root.transform, false);
+            CreateVisualBox(ghost.transform, "Stake_L", new Vector3(-1.3f, 0.45f, 0f), new Vector3(0.16f, 0.9f, 0.16f), palette.DeskWood);
+            CreateVisualBox(ghost.transform, "Stake_R", new Vector3(1.3f, 0.45f, 0f), new Vector3(0.16f, 0.9f, 0.16f), palette.DeskWood);
+
+            GameObject built = new GameObject("BuiltBarricade");
+            built.transform.SetParent(root.transform, false);
+            for (int i = -1; i <= 1; i++)
+            {
+                GameObject plank = CreateVisualBox(built.transform, $"BarricadeLog_{i + 1}",
+                    new Vector3(0f, 0.36f + (i + 1) * 0.34f, 0f), new Vector3(3.1f, 0.24f, 0.26f), palette.BridgeWood);
+                plank.AddComponent<BoxCollider>();
+            }
+            for (int s = -1; s <= 1; s += 2)
+            {
+                GameObject stake = CreateVisualBox(built.transform, $"Brace_{s}", new Vector3(s * 1.25f, 0.65f, -0.25f),
+                    new Vector3(0.18f, 1.3f, 0.18f), palette.DeskWood);
+                stake.transform.localRotation = Quaternion.Euler(-22f, 0f, 0f);
+                stake.AddComponent<BoxCollider>();
+            }
+
+            BoxCollider col = root.AddComponent<BoxCollider>();
+            col.center = new Vector3(0f, 0.6f, 0f);
+            col.size = new Vector3(2.8f, 1.2f, 0.8f);
+
+            root.AddComponent<BuildableStructure>().Configure(
+                "Defensive Barricade", 2,
+                "Defensive Barricade constructed! Infected movement blocked.",
+                ghost, built, StructureCategory.DefensiveBarricade);
+
+            clearance.Reserve(root.transform.position, 2.2f, "Buildable_DefensiveBarricade");
+        }
+
+        private static void PlaceBuildableWatchtower(
+            Transform env,
+            Terrain terrain,
+            SpatialPlacementUtility.ClearanceTracker clearance,
+            UrpMaterialConverter.MaterialPalette palette,
+            float x,
+            float z,
+            float yaw)
+        {
+            float y = SpatialPlacementUtility.SampleSurfaceY(terrain, x, z);
+            GameObject root = new GameObject("Buildable_Watchtower");
+            root.transform.SetParent(env, false);
+            root.transform.position = new Vector3(x, y, z);
+            root.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+
+            GameObject ghost = new GameObject("WatchtowerGhost");
+            ghost.transform.SetParent(root.transform, false);
+            CreateVisualBox(ghost.transform, "Post_FL", new Vector3(-1.1f, 0.55f, 1.1f), new Vector3(0.2f, 1.1f, 0.2f), palette.DeskWood);
+            CreateVisualBox(ghost.transform, "Post_FR", new Vector3(1.1f, 0.55f, 1.1f), new Vector3(0.2f, 1.1f, 0.2f), palette.DeskWood);
+            CreateVisualBox(ghost.transform, "Post_BL", new Vector3(-1.1f, 0.55f, -1.1f), new Vector3(0.2f, 1.1f, 0.2f), palette.DeskWood);
+            CreateVisualBox(ghost.transform, "Post_BR", new Vector3(1.1f, 0.55f, -1.1f), new Vector3(0.2f, 1.1f, 0.2f), palette.DeskWood);
+
+            GameObject built = new GameObject("BuiltWatchtower");
+            built.transform.SetParent(root.transform, false);
+            Vector3[] legs =
+            {
+                new Vector3(-1.1f, 1.3f, 1.1f), new Vector3(1.1f, 1.3f, 1.1f),
+                new Vector3(-1.1f, 1.3f, -1.1f), new Vector3(1.1f, 1.3f, -1.1f)
+            };
+            for (int i = 0; i < legs.Length; i++)
+            {
+                GameObject leg = CreateVisualBox(built.transform, $"TowerLeg_{i}", legs[i], new Vector3(0.24f, 2.6f, 0.24f), palette.DeskWood);
+                leg.AddComponent<BoxCollider>();
+            }
+
+            GameObject deck = CreateVisualBox(built.transform, "TowerDeck", new Vector3(0f, 2.62f, 0f), new Vector3(2.8f, 0.18f, 2.8f), palette.BridgeWood);
+            deck.AddComponent<BoxCollider>();
+
+            // Walkable access ramp
+            GameObject ramp = CreateVisualBox(built.transform, "TowerRamp", new Vector3(0f, 1.32f, -2.55f), new Vector3(1.35f, 0.16f, 3.7f), palette.BridgeWood);
+            ramp.transform.localRotation = Quaternion.Euler(-41f, 0f, 0f);
+            ramp.AddComponent<BoxCollider>();
+
+            // Safety railing & warning lantern
+            CreateVisualBox(built.transform, "Rail_Front", new Vector3(0f, 3.25f, 1.32f), new Vector3(2.8f, 0.12f, 0.12f), palette.DeskWood);
+            GameObject torchLamp = CreateVisualBox(built.transform, "TowerLantern", new Vector3(1.1f, 3.45f, 1.1f), new Vector3(0.24f, 0.28f, 0.24f),
+                UrpMaterialConverter.GetOrCreateEmissiveIndicator("LS_TowerLantern", new Color(1f, 0.78f, 0.28f)));
+            Light tl = torchLamp.AddComponent<Light>();
+            tl.type = LightType.Point;
+            tl.color = new Color(1f, 0.78f, 0.35f);
+            tl.range = 16f;
+            tl.intensity = 3.2f;
+
+            BoxCollider col = root.AddComponent<BoxCollider>();
+            col.center = new Vector3(0f, 0.7f, 0f);
+            col.size = new Vector3(2.2f, 1.4f, 2.2f);
+
+            root.AddComponent<BuildableStructure>().Configure(
+                "Lookout Watchtower", 3,
+                "Watchtower Platform built! Climb the ramp for high ground over the Quarantine Zone.",
+                ghost, built, StructureCategory.WatchtowerPlatform);
+
+            clearance.Reserve(root.transform.position, 2.8f, "Buildable_Watchtower");
+        }
+
+        private static void PlaceChapterTrigger(
+            Transform env,
+            Terrain terrain,
+            string triggerName,
+            float x,
+            float z,
+            Vector3 boxSize,
+            StoryChapter chapter,
+            string objectiveText,
+            string bannerText = "")
+        {
+            float y = SpatialPlacementUtility.SampleSurfaceY(terrain, x, z);
+            GameObject go = new GameObject(triggerName);
+            go.transform.SetParent(env, false);
+            go.transform.position = new Vector3(x, y + boxSize.y * 0.35f, z);
+
+            BoxCollider col = go.AddComponent<BoxCollider>();
+            col.isTrigger = true;
+            col.size = boxSize;
+
+            go.AddComponent<StoryZoneTrigger>().Configure(chapter, objectiveText, bannerText, once: true);
+        }
+
+        private static void PlaceQuarantineZone(
+            Transform env,
+            Terrain terrain,
+            SpatialPlacementUtility.ClearanceTracker clearance,
+            UrpMaterialConverter.MaterialPalette palette,
+            string zoneName,
+            float x,
+            float z,
+            float zoneRadius,
+            float aggroRadius,
+            int zombieCount)
+        {
+            float y = SpatialPlacementUtility.SampleSurfaceY(terrain, x, z);
+            GameObject zoneRoot = new GameObject(zoneName);
+            zoneRoot.transform.SetParent(env, false);
+            zoneRoot.transform.position = new Vector3(x, y, z);
+
+            // Visual quarantine warning post + red strobe beacon on zone perimeter
+            Vector3 postOffset = new Vector3(-Mathf.Min(zoneRadius * 0.65f, 5.2f), 0f, 0f);
+            float postX = x + postOffset.x;
+            float postZ = z + postOffset.z;
+            float postY = SpatialPlacementUtility.SampleSurfaceY(terrain, postX, postZ);
+            GameObject warnPost = new GameObject($"{zoneName}_WarningPost");
+            warnPost.transform.SetParent(env, false);
+            warnPost.transform.position = new Vector3(postX, postY, postZ);
+            CreateVisualCylinder(warnPost.transform, "WarnPole", new Vector3(0f, 0.9f, 0f), new Vector3(0.1f, 0.9f, 0.1f), Quaternion.identity, palette.CorrugatedMetal);
+            CreateVisualBox(warnPost.transform, "WarnBoard", new Vector3(0f, 1.55f, 0f), new Vector3(0.95f, 0.52f, 0.08f), palette.Flag);
+            GameObject beacon = CreateVisualBox(warnPost.transform, "WarnBeacon", new Vector3(0f, 1.95f, 0f), new Vector3(0.24f, 0.24f, 0.24f),
+                UrpMaterialConverter.GetOrCreateEmissiveIndicator("LS_QuarantineWarn", new Color(1f, 0.22f, 0.12f)));
+            Light wl = beacon.AddComponent<Light>();
+            wl.type = LightType.Point;
+            wl.color = new Color(1f, 0.26f, 0.12f);
+            wl.range = 10f;
+            wl.intensity = 2.4f;
+            beacon.AddComponent<LighthouseBeaconRotor>().ConfigureFlicker(wl, 2.4f, 1.4f);
+
+            ZombieZoneSpawner spawner = zoneRoot.AddComponent<ZombieZoneSpawner>();
+            spawner.Configure(zoneName, zoneRadius, aggroRadius, zombieCount, spawnImmediately: false);
+
+            clearance.Reserve(warnPost.transform.position, 1.2f, warnPost.name);
         }
     }
 }

@@ -45,6 +45,13 @@ namespace Gamora.LastSignal
                 "sword_swing" => BuildNoiseBurst("SFX_SwordSwing", 0.14f, 420f, 0.55f),
                 "wood_chop" => BuildNoiseBurst("SFX_WoodChop", 0.18f, 145f, 0.95f),
                 "build" => BuildTone("SFX_Build", 0.28f, 260f, 520f),
+                "minigame_tick" => BuildTone("SFX_MiniGameTick", 0.08f, 740f, 880f),
+                "minigame_lock" => BuildChord("SFX_MiniGameLock", 0.36f, new[] { 587.33f, 880f, 1174.66f }),
+                "minigame_fail" => BuildTone("SFX_MiniGameFail", 0.25f, 220f, 120f),
+                "zombie_groan" => BuildHumStart("SFX_ZombieGroan", 0.45f, 92f, 68f),
+                "zombie_hit" => BuildNoiseBurst("SFX_ZombieHit", 0.16f, 120f, 0.9f),
+                "player_hurt" => BuildTone("SFX_PlayerHurt", 0.24f, 190f, 85f),
+                "heal" => BuildChord("SFX_Heal", 0.35f, new[] { 440f, 554.37f, 659.25f }),
                 _ => null
             };
 

@@ -1,0 +1,175 @@
+using System;
+using UnityEngine;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
+
+namespace Gamora.LastSignal
+{
+    /// <summary>
+    /// Player health, damage vignette feedback, Medkit quick-heal [H], and campfire warmth recovery.
+    /// </summary>
+    public class PlayerHealth : MonoBehaviour
+    {
+        [Header("Health")]
+        [SerializeField] private float maxHealth = 100f;
+        [SerializeField] private float currentHealth = 100f;
+        [SerializeField] private float invulnerabilitySeconds = 0.5f;
+        [SerializeField] private float medkitHealAmount = 45f;
+
+        private float invulnTimer;
+        private float damageFlashAlpha;
+        private InventorySystem inventory;
+
+        public float MaxHealth => maxHealth;
+        public float CurrentHealth => currentHealth;
+        public float Health01 => maxHealth > 0f ? Mathf.Clamp01(currentHealth / maxHealth) : 0f;
+        public float DamageFlashAlpha => damageFlashAlpha;
+        public bool IsDead => currentHealth <= 0f;
+
+        public event Action<float, float> OnHealthChanged;
+
+        private void Awake()
+        {
+            currentHealth = maxHealth;
+            invulnTimer = 0f;
+            damageFlashAlpha = 0f;
+            inventory = GetComponent<InventorySystem>() ?? GetComponentInParent<InventorySystem>();
+            OnHealthChanged?.Invoke(currentHealth, maxHealth);
+        }
+
+        private void Update()
+        {
+            if (damageFlashAlpha > 0f)
+            {
+                damageFlashAlpha = Mathf.Max(0f, damageFlashAlpha - Time.deltaTime * 2.2f);
+            }
+
+            if (invulnTimer > 0f)
+            {
+                invulnTimer -= Time.deltaTime;
+            }
+
+            if (GameStateManager.Instance != null && !GameStateManager.Instance.IsGameplayInputAllowed)
+            {
+                return;
+            }
+
+            if (IsDead)
+            {
+                return;
+            }
+
+            // Warmth heal near lit campfires / bonfires
+            if (currentHealth < maxHealth && CampfireInteractable.IsPointNearLitFire(transform.position, 4.6f))
+            {
+                Heal(6f * Time.deltaTime, silent: true);
+            }
+
+            // [H] Quick-use Medkit
+            if (ReadHealPressed())
+            {
+                TryUseMedkit();
+            }
+        }
+
+        public bool TryUseMedkit()
+        {
+            if (inventory == null)
+            {
+                inventory = GetComponent<InventorySystem>() ?? GetComponentInParent<InventorySystem>();
+            }
+
+            if (inventory == null || !inventory.HasItem(ItemId.Medkit))
+            {
+                FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage(
+                    "No Medkits! Break Wooden Crates or defeat Infected for Medkits.", 2.4f);
+                return false;
+            }
+
+            if (currentHealth >= maxHealth - 0.5f)
+            {
+                FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage("Health is already full.", 1.8f);
+                return false;
+            }
+
+            inventory.RemoveItemAmount(ItemId.Medkit, 1);
+            Heal(medkitHealAmount, silent: false);
+            FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage(
+                $"Used Medkit (+{Mathf.RoundToInt(medkitHealAmount)} HP)!", 2.2f);
+            return true;
+        }
+
+        public void Heal(float amount, bool silent = false)
+        {
+            if (IsDead || amount <= 0f) return;
+
+            float next = Mathf.Min(maxHealth, currentHealth + amount);
+            if (Mathf.Approximately(next, currentHealth)) return;
+
+            currentHealth = next;
+            OnHealthChanged?.Invoke(currentHealth, maxHealth);
+
+            if (!silent)
+            {
+                ProceduralSfx.PlayAtPoint("heal", transform.position, 0.7f);
+            }
+        }
+
+        public void TakeDamage(float amount, Vector3 sourceWorldPos, string deathBanner = null, bool bypassInvulnerability = false)
+        {
+            if (IsDead || amount <= 0f) return;
+
+            if (!bypassInvulnerability && invulnTimer > 0f)
+            {
+                return;
+            }
+
+            if (GameStateManager.Instance != null && !GameStateManager.Instance.IsGameplayInputAllowed)
+            {
+                return;
+            }
+
+            if (!bypassInvulnerability)
+            {
+                invulnTimer = invulnerabilitySeconds;
+            }
+
+            currentHealth = Mathf.Max(0f, currentHealth - amount);
+            damageFlashAlpha = Mathf.Clamp01(Mathf.Max(damageFlashAlpha, 0.58f));
+            OnHealthChanged?.Invoke(currentHealth, maxHealth);
+
+            ProceduralSfx.PlayAtPoint("player_hurt", transform.position, 0.75f);
+
+            // Light directional knockback away from threat
+            CharacterController cc = GetComponent<CharacterController>();
+            if (cc != null && cc.enabled && sourceWorldPos != Vector3.zero)
+            {
+                Vector3 push = transform.position - sourceWorldPos;
+                push.y = 0f;
+                if (push.sqrMagnitude > 0.001f)
+                {
+                    cc.Move(push.normalized * 0.45f);
+                }
+            }
+
+            if (currentHealth <= 0f)
+            {
+                if (!string.IsNullOrWhiteSpace(deathBanner))
+                {
+                    FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage(deathBanner, 3f);
+                }
+
+                GameStateManager.Instance?.TriggerGameOver();
+            }
+        }
+
+        private static bool ReadHealPressed()
+        {
+#if ENABLE_INPUT_SYSTEM
+            if (Keyboard.current != null && Keyboard.current.hKey.wasPressedThisFrame) return true;
+#endif
+            return Input.GetKeyDown(KeyCode.H);
+        }
+    }
+}

@@ -10,12 +10,16 @@ namespace Gamora.LastSignal
     {
         [Header("Prompt")]
         [SerializeField] private string closedPrompt = "Break / Open Crate [E] or [Click]";
+        [SerializeField] private string lockedPrompt = "Unlock Supply Cache Relay [E]";
         [SerializeField] private string openedPrompt = "Empty Crate";
 
         [Header("Contents")]
         [SerializeField] private ItemId containedItem = ItemId.Fuse;
         [SerializeField] private CollectibleItem worldItemToEnable;
         [SerializeField] private bool grantItemDirectly = false;
+        [SerializeField] private int bonusWood = 0;
+        [SerializeField] private int bonusMedkits = 0;
+        [SerializeField] private bool requireLockMiniGame = false;
 
         [Header("Visual")]
         [SerializeField] private GameObject intactVisual;
@@ -28,14 +32,17 @@ namespace Gamora.LastSignal
 
         public bool IsOpened => opened;
         public ItemId ContainedItem => containedItem;
-        public string InteractionPrompt => opened ? openedPrompt : $"{closedPrompt}";
+        public string InteractionPrompt => opened ? openedPrompt : (requireLockMiniGame ? lockedPrompt : closedPrompt);
 
-        public void Configure(ItemId item, CollectibleItem revealItem, GameObject visualRoot, bool directGrant = false)
+        public void Configure(ItemId item, CollectibleItem revealItem, GameObject visualRoot, bool directGrant = false, int woodBonus = 0, int medkitBonus = 0, bool lockedMiniGame = false)
         {
             containedItem = item;
             worldItemToEnable = revealItem;
             intactVisual = visualRoot;
             grantItemDirectly = directGrant;
+            bonusWood = Mathf.Max(0, woodBonus);
+            bonusMedkits = Mathf.Max(0, medkitBonus);
+            requireLockMiniGame = lockedMiniGame;
         }
 
         public bool CanInteract(PlayerInteractor interactor)
@@ -46,6 +53,33 @@ namespace Gamora.LastSignal
         public void Interact(PlayerInteractor interactor)
         {
             if (!CanInteract(interactor))
+            {
+                return;
+            }
+
+            if (requireLockMiniGame)
+            {
+                MiniGameOverlayController overlay = MiniGameOverlayController.EnsureOnCanvas(null);
+                if (overlay != null)
+                {
+                    overlay.OpenRelayCircuit(
+                        "MILITARY SUPPLY LOCK — MATCH VOLTAGE",
+                        onCompleted: () => OpenCrateNow(interactor),
+                        onCancelled: () =>
+                        {
+                            FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage(
+                                "Supply crate remains locked. Press [E] to retry breaker alignment.", 2.4f);
+                        });
+                    return;
+                }
+            }
+
+            OpenCrateNow(interactor);
+        }
+
+        private void OpenCrateNow(PlayerInteractor interactor)
+        {
+            if (opened || interactor == null)
             {
                 return;
             }
@@ -85,12 +119,25 @@ namespace Gamora.LastSignal
                 interactor.Inventory.AddItem(containedItem);
             }
 
+            if (interactor.Inventory != null)
+            {
+                if (bonusWood > 0) interactor.Inventory.AddItemAmount(ItemId.Wood, bonusWood);
+                if (bonusMedkits > 0) interactor.Inventory.AddItemAmount(ItemId.Medkit, bonusMedkits);
+            }
+
             ObjectiveTracker tracker = FindAnyObjectByType<ObjectiveTracker>();
             if (tracker != null)
             {
                 if (grantItemDirectly || worldItemToEnable == null)
                 {
                     tracker.NotifyCrateOpened(containedItem, interactor.Inventory);
+                    if (bonusMedkits > 0 || bonusWood > 0)
+                    {
+                        string extra = bonusMedkits > 0 && bonusWood > 0
+                            ? $"+{bonusWood} Wood & +{bonusMedkits} Medkit"
+                            : (bonusMedkits > 0 ? $"+{bonusMedkits} Medkit ([H] to heal)" : $"+{bonusWood} Wood");
+                        tracker.ShowTransientMessage($"Crate opened! Found {extra}!", 2.8f);
+                    }
                 }
                 else
                 {

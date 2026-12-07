@@ -36,6 +36,10 @@ namespace Gamora.LastSignal
         [SerializeField] private float walkStepInterval = 0.48f;
         [SerializeField] private float sprintStepInterval = 0.33f;
 
+        [Header("Stamina")]
+        [SerializeField] private float staminaDrainPerSecond = 0.22f;
+        [SerializeField] private float staminaRecoverPerSecond = 0.30f;
+
         private float pitch;
         private Vector3 velocity;
         private bool cursorLocked = true;
@@ -44,10 +48,13 @@ namespace Gamora.LastSignal
         private float stepTimer;
         private int stepIndex;
         private AudioSource stepAudio;
+        private float stamina01 = 1f;
+        private bool sprintExhausted;
 
         public bool IsCursorLocked => cursorLocked;
         public bool HasSafeGround => hasSafeGround;
         public Vector3 LastSafePosition => lastSafePosition;
+        public float Stamina01 => stamina01;
 
         private void Awake()
         {
@@ -250,7 +257,26 @@ namespace Gamora.LastSignal
             }
 
             Vector2 moveInput = ReadMoveInput();
-            bool sprint = ReadSprint();
+            bool wantSprint = ReadSprint() && !inWater && moveInput.sqrMagnitude > 0.05f;
+            if (sprintExhausted && stamina01 >= 0.25f)
+            {
+                sprintExhausted = false;
+            }
+
+            bool sprint = wantSprint && !sprintExhausted && stamina01 > 0.01f;
+            if (sprint)
+            {
+                stamina01 = Mathf.Max(0f, stamina01 - staminaDrainPerSecond * Time.deltaTime);
+                if (stamina01 <= 0.01f)
+                {
+                    sprintExhausted = true;
+                }
+            }
+            else if (stamina01 < 1f)
+            {
+                stamina01 = Mathf.Min(1f, stamina01 + staminaRecoverPerSecond * Time.deltaTime);
+            }
+
             bool jump = ReadJump();
 
             float speed = inWater ? walkSpeed * 0.72f : (sprint ? sprintSpeed : walkSpeed);

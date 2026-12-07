@@ -56,6 +56,13 @@ namespace Gamora.LastSignal
             PlayerInteractor buyer = thrower != null ? thrower : FindAnyObjectByType<PlayerInteractor>();
             if (buyer == null) return;
 
+            ZombieEnemy zombie = collision.collider.GetComponentInParent<ZombieEnemy>();
+            if (zombie != null && !zombie.IsDead)
+            {
+                zombie.TakeHit(60f, transform.position);
+                return;
+            }
+
             WoodenCrateInteractable crate = collision.collider.GetComponentInParent<WoodenCrateInteractable>();
             if (crate != null && crate.CanInteract(buyer))
             {

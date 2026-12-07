@@ -48,7 +48,9 @@ namespace Gamora.LastSignal
             }
 
             ProceduralSfx.PlayAtPoint("pickup", transform.position, 0.55f);
-            FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage($"[{noteTitle}] {noteText}", 6.5f);
+            ObjectiveTracker tracker = FindAnyObjectByType<ObjectiveTracker>();
+            tracker?.NotifyLogRead(noteTitle, notesReadCount, totalNotesCount);
+            tracker?.ShowTransientMessage($"[{noteTitle}] {noteText}", 6.5f);
         }
     }
 }

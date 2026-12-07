@@ -14,16 +14,21 @@
   - **Central Lagoon & Official Bridge:** Custom URP animated water shader (`LastSignal/URPWater`) with depth gradients, vertex waves, and shoreline surf foam rings spanned by the official `Bridge.fbx` with walkable deck and guardrails.
   - **East Settlement & Industrial Camp:** Wooden survivor cabins with porch torches, industrial diesel generator assembly, and sequential `Power_Cable` route climbing up to the **Radio Overlook** and **Lighthouse** cliff promontory.
   - **Living Tropical Sky:** Drifting 3D cumulus clouds (`CloudDrifter`) and circling flocks of animated birds (`BirdFlockAgent`), plus ambient fireflies (`VFX_Fireflies`).
-- **Survival Sword, Tree Chopping & Building:**
-  - Swing your first-person **Survival Sword / Machete** (`Left-Click`) to smash **Wooden Crates** and chop down **Choppable Trees** (`3` hits) to harvest **Wood**.
-  - Spend **Wood** to build a **Wooden Cove Pier** and light a **Rescue Signal Bonfire** (`BuildableStructure`).
-- **Drowning & Swimming Challenge:**
-  - Deep ocean and channel waters drain your **Oxygen / Breath Bar** (`100% → 0%`) if you stay submerged. Hold/press `Space` to swim up back to shore or drown (`SIGNAL LOST` with Retry).
+- **Ordered 5-Chapter GAMORA Storyline (`ObjectiveTracker` + `StoryZoneTrigger` + 5 Survivor Logs):**
+  1. **Ch 1 — Stranded & First Light:** Wake on the Beach Crash Site, read Log #1, chop palms for Wood, break starter crates, and light a fire.
+  2. **Ch 2 — Lagoon Crossing & Quarantine Zone:** Cross the grounded `Bridge.fbx` into the marked **Infected Quarantine Zones** (Ruins & North Trail), fight/evade zone-bound Zombies (`ZombieEnemy`), and open guarded crates.
+  3. **Ch 3 — Powering the Grid:** Insert the `Fuse` at the Diesel Generator and connect all 4 sequential `Power_Cable` junctions (solving the **Power Relay Voltage Match Mini-Game** at the final relay).
+  4. **Ch 4 — Restore Military Radio & Signal Lock:** Climb to the Radio Overlook, install `PowerCell` + `RadioModule` on `SM_Radio.fbx`, and align carrier frequency & phase in the **Signal Tuning Mini-Game**.
+  5. **Ch 5 — Last Signal Sent:** Trigger the emerald rescue sky-beacon and view complete run stats (`VictoryPanel` + Replay).
+- **Survival Vitals, Combat & Crafting (`PlayerHealth`, `SurvivalSwordController`, `BuildableStructure`):**
+  - Health (`HP`), Sprint Stamina, and Oxygen (`O2`) bars on the HUD, with red hit-flash vignette, passive campfire warmth healing, and `[H]` Quick-Use **Medkits** looted from crates/zombies.
+  - Swing (`Left-Click`) or throw (`G`) your 3D **Survival Sword** to chop **Choppable Trees**, smash crates, and defeat Infected (`ZombieEnemy` drop Wood/Medkits).
+  - Build a **Wooden Cove Pier**, **Defensive Barricade**, **Lookout Watchtower**, and **Rescue Signal Bonfire** using chopped **Wood**.
 - **Official Fab Assets Integrated:**
-  - `WoodenCrate` (`Crate.fbx`) — Break/open with `[E]` or `Left-Click` to reveal glowing `Fuse`, `PowerCell`, `RadioModule`, and `CableConnector` pickups.
+  - `WoodenCrate` (`Crate.fbx`) — Break/open with `[E]` or `Left-Click` (plus a Relay-Locked Supply Cache) to reveal `Fuse`, `PowerCell`, `RadioModule`, `CableConnector`, `Wood`, and `Medkit` pickups.
   - `Bridge` (`Bridge.fbx`) — Grounded and aligned across the central water channel.
   - `PowerCable` (`Power_Cable_vgyiea1aw_Low.fbx`) — 4 sequential `PowerCableNode` junctions energizing from the Diesel Generator up to the Military Radio.
-  - `MilitaryRadio` (`SM_Radio.fbx` + kit props) — Repair with `PowerCell` + `RadioModule` once powered, transmit the Rescue Signal `0% → 100%`, and trigger **Victory (`LAST SIGNAL SENT`)** with Replay.
+  - `MilitaryRadio` (`SM_Radio.fbx` + kit props) — Repair with `PowerCell` + `RadioModule` once powered, tune the rescue frequency mini-game, transmit `0% → 100%`, and trigger **Victory (`LAST SIGNAL SENT`)** with run summary & Replay.
 
 ---
 
@@ -34,9 +39,11 @@
 | Move | `W A S D` / Arrow Keys |
 | Sprint | `Left Shift` |
 | Jump / Swim Up (in water) | `Space` |
-| Swing Survival Sword / Chop Tree / Smash Crate | `Left Click` |
+| Swing Survival Sword / Chop Tree / Strike Infected | `Left Click` |
 | Throw Survival Sword | `G` |
+| Quick-Heal with Medkit (+45 HP) | `H` |
 | Interact / Pick Up Sword & Items / Read Logs / Build / Light Fire | `E` or `F` |
+| Mini-Games (Tuning / Relays) | Mouse Drag/Click or `A/D`, `W/S`, `1/2/3`, `Space`, `Esc` |
 | Pause / Resume | `P` (or `Esc` while paused) |
 | Unlock / Re-lock Mouse Cursor | `Esc` / Click Game Window |
 
@@ -56,11 +63,12 @@
 ## Project Structure (`My project/Assets/Scripts/`)
 
 - `Core/` — `GameStateManager`, `InventorySystem`, `ItemId`, `ProceduralSfx`, `LastSignalIslandBuilder`, `OfficialAssetTag`, `BirdFlockAgent`, `CloudDrifter`, `LighthouseBeaconRotor`, `WaterSurfaceAnimator`
-- `Player/` — `FirstPersonPlayerController`, `SurvivalSwordController`
+- `Player/` — `FirstPersonPlayerController`, `PlayerHealth`, `SurvivalSwordController`, `SwordMeshFactory`, `WorldSwordPickup`
+- `Enemies/` — `ZombieEnemy`, `ZombieZoneSpawner`, `ZombieMeshFactory`
 - `Interaction/` — `IInteractable`, `PlayerInteractor`, `CollectibleItem`, `SimpleInteractable`
-- `Puzzles/` — `WoodenCrateInteractable`, `ChoppableTree`, `BuildableStructure`, `HazardZone`
+- `Puzzles/` — `WoodenCrateInteractable`, `ChoppableTree`, `BuildableStructure`, `CampfireInteractable`, `SurvivorNoteInteractable`, `HazardZone`, `StoryZoneTrigger`
 - `Radio/` — `GeneratorStation`, `PowerCableNetwork`, `PowerCableNode`, `MilitaryRadioStation`
-- `UI/` — `GameHUD`, `ObjectiveTracker`
+- `UI/` — `GameHUD`, `ObjectiveTracker`, `MiniGameOverlayController`
 - `Editor/` — `LastSignalFullSceneBuilder`, `SpatialPlacementUtility`, `UrpMaterialConverter`, `ProceduralIslandMeshes`, `EnvironmentBeautifier`, `OfficialMeshInstaller`, `LastSignalEditorMenu`
 
 ---

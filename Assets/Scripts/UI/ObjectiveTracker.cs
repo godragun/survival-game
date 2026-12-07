@@ -1,38 +1,71 @@
+using System;
 using System.Text;
 using UnityEngine;
 
 namespace Gamora.LastSignal
 {
+    public enum StoryChapter
+    {
+        Chapter1_StrandedAndFirstLight = 1,
+        Chapter2_CrossingAndQuarantine = 2,
+        Chapter3_PoweringTheGrid = 3,
+        Chapter4_RadioAndSignalLock = 4,
+        Chapter5_LastSignalSent = 5
+    }
+
     /// <summary>
-    /// Tracks mission objectives & HUD inventory summary across crates, generator, power cables, and radio.
+    /// Tracks ordered GAMORA 5-Chapter storyline, run statistics, HUD inventory summary, and transient cues.
     /// </summary>
     public class ObjectiveTracker : MonoBehaviour
     {
+        [SerializeField] private StoryChapter currentChapter = StoryChapter.Chapter1_StrandedAndFirstLight;
         [SerializeField] private string currentObjective =
-            "Explore the beach, break Wooden Crates for parts, cross the Bridge, and power the Generator.";
+            "Read Beach Log #1 [E], chop palms for Wood [Click], light Campfire or open crates, then cross the Bridge.";
         [SerializeField] private float transientMessageTimeLeft;
         [SerializeField] private string transientMessage = string.Empty;
 
+        public StoryChapter CurrentChapter => currentChapter;
         public string CurrentObjective => string.IsNullOrEmpty(transientMessage) ? currentObjective : transientMessage;
+        public bool HasTransientMessage => !string.IsNullOrEmpty(transientMessage);
 
-        public void SetObjective(string objective)
+        public float ElapsedSeconds { get; private set; }
+        public int CratesOpenedCount { get; private set; }
+        public int ZombiesDefeatedCount { get; private set; }
+        public int StructuresBuiltCount { get; private set; }
+        public int CampfiresLitCount { get; private set; }
+        public int MiniGamesCompletedCount { get; private set; }
+
+        public event Action<StoryChapter, StoryChapter> OnChapterChanged;
+
+        public string CurrentChapterTitle => currentChapter switch
         {
-            if (string.IsNullOrWhiteSpace(objective))
-            {
-                return;
-            }
+            StoryChapter.Chapter1_StrandedAndFirstLight => "CH 1 • STRANDED & FIRST LIGHT",
+            StoryChapter.Chapter2_CrossingAndQuarantine => "CH 2 • LAGOON & QUARANTINE ZONE",
+            StoryChapter.Chapter3_PoweringTheGrid => "CH 3 • POWERING THE GRID",
+            StoryChapter.Chapter4_RadioAndSignalLock => "CH 4 • RADIO & SIGNAL LOCK",
+            StoryChapter.Chapter5_LastSignalSent => "CH 5 • LAST SIGNAL SENT",
+            _ => "LAST SIGNAL"
+        };
 
-            currentObjective = objective;
-        }
-
-        public void ShowTransientMessage(string message, float seconds)
+        private void Awake()
         {
-            transientMessage = message;
-            transientMessageTimeLeft = Mathf.Max(0.1f, seconds);
+            ElapsedSeconds = 0f;
+            CratesOpenedCount = 0;
+            ZombiesDefeatedCount = 0;
+            StructuresBuiltCount = 0;
+            CampfiresLitCount = 0;
+            MiniGamesCompletedCount = 0;
+            currentChapter = StoryChapter.Chapter1_StrandedAndFirstLight;
         }
 
         private void Update()
         {
+            GameState state = GameStateManager.Instance != null ? GameStateManager.Instance.CurrentState : GameState.Exploring;
+            if (state == GameState.Exploring || state == GameState.SignalTransmitting || state == GameState.MiniGame)
+            {
+                ElapsedSeconds += Time.unscaledDeltaTime;
+            }
+
             if (transientMessageTimeLeft <= 0f)
             {
                 return;
@@ -45,46 +78,159 @@ namespace Gamora.LastSignal
             }
         }
 
+        public void SetObjective(string objective)
+        {
+            if (string.IsNullOrWhiteSpace(objective))
+            {
+                return;
+            }
+
+            currentObjective = objective;
+        }
+
+        public void AdvanceToChapter(StoryChapter chapter, string newObjective = null, bool showChapterBanner = true)
+        {
+            if (chapter > currentChapter)
+            {
+                StoryChapter previous = currentChapter;
+                currentChapter = chapter;
+                OnChapterChanged?.Invoke(previous, currentChapter);
+
+                if (showChapterBanner)
+                {
+                    ShowTransientMessage($"[{CurrentChapterTitle}] {newObjective ?? currentObjective}", 3.6f);
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(newObjective))
+            {
+                currentObjective = newObjective;
+            }
+        }
+
+        public void ShowTransientMessage(string message, float seconds)
+        {
+            transientMessage = message;
+            transientMessageTimeLeft = Mathf.Max(0.1f, seconds);
+        }
+
+        public void NotifyLogRead(string noteTitle, int notesRead, int totalNotes)
+        {
+            if (currentChapter == StoryChapter.Chapter1_StrandedAndFirstLight && notesRead == 1)
+            {
+                SetObjective("Gather supplies from Crates, light a Campfire or Bonfire, and cross the Bridge east.");
+            }
+        }
+
+        public void NotifyCampfireLit()
+        {
+            CampfiresLitCount++;
+            if (currentChapter == StoryChapter.Chapter1_StrandedAndFirstLight)
+            {
+                SetObjective("First light lit! Grab crate supplies and cross the Lagoon Bridge into the Quarantine Zone.");
+            }
+        }
+
+        public void NotifyStructureBuilt(string structureName)
+        {
+            StructuresBuiltCount++;
+            if (currentChapter == StoryChapter.Chapter1_StrandedAndFirstLight)
+            {
+                SetObjective($"{structureName} built! Cross the Lagoon Bridge to explore the Quarantine Zone & Generator.");
+            }
+        }
+
         public void NotifyCrateOpened(ItemId item, InventorySystem inventory = null)
         {
+            CratesOpenedCount++;
             NotifyItemCollected(item, inventory);
         }
 
         public void NotifyItemCollected(ItemId item, InventorySystem inventory = null)
         {
             string name = CollectibleItem.FormatItemName(item);
-            if (inventory != null && inventory.HasItem(ItemId.Fuse))
+            if (item == ItemId.Medkit)
             {
-                SetObjective($"Collected {name}! Cross the Bridge and insert the Fuse into the Generator.");
+                ShowTransientMessage("Collected Medkit! Press [H] anytime to heal +45 HP.", 2.8f);
+                return;
+            }
+
+            if (item == ItemId.Wood)
+            {
+                return;
+            }
+
+            if (inventory != null && inventory.HasItem(ItemId.Fuse) && currentChapter < StoryChapter.Chapter3_PoweringTheGrid)
+            {
+                SetObjective($"Collected {name}! Cross the Bridge to the Generator Station and insert the Fuse [E].");
             }
             else if (inventory != null && inventory.HasItem(ItemId.PowerCell) && inventory.HasItem(ItemId.RadioModule))
             {
-                SetObjective($"Collected {name}! Power the Generator & Cable Nodes, then repair the Military Radio.");
+                if (currentChapter >= StoryChapter.Chapter4_RadioAndSignalLock)
+                {
+                    SetObjective($"Collected {name}! Climb to the Radio Overlook to repair & tune the Military Radio.");
+                }
+                else
+                {
+                    SetObjective($"Collected {name}! Power the Generator & Cable Nodes, then restore the Military Radio.");
+                }
             }
             else
             {
-                SetObjective($"Collected {name}. Search Wooden Crates for Fuse, Power Cell & Radio Module.");
+                SetObjective($"Collected {name}. Search Crates across the island for Fuse, Power Cell & Radio Module.");
             }
+        }
+
+        public void NotifyEnteredZone(StoryChapter chapter, string objectiveText)
+        {
+            AdvanceToChapter(chapter, objectiveText);
+        }
+
+        public void NotifyZombieDefeated()
+        {
+            ZombiesDefeatedCount++;
         }
 
         public void NotifyGeneratorStarted()
         {
-            SetObjective("Generator online! Follow the Power Cable path and connect each node [E].");
+            AdvanceToChapter(
+                StoryChapter.Chapter3_PoweringTheGrid,
+                "Generator online! Follow the Power Cable path and connect each node [E].");
         }
 
         public void NotifyCableProgress(int connected, int total)
         {
-            SetObjective($"Power Cable connected ({connected}/{total}). Follow the cable toward the Military Radio.");
+            AdvanceToChapter(
+                StoryChapter.Chapter3_PoweringTheGrid,
+                $"Power Cable connected ({connected}/{total}). Connect the remaining relays toward the Radio Overlook.");
         }
 
         public void NotifyPowerRestored()
         {
-            SetObjective("Radio powered! Climb to the Radio Overlook, repair the Military Radio, and transmit.");
+            AdvanceToChapter(
+                StoryChapter.Chapter4_RadioAndSignalLock,
+                "Grid powered! Climb to the Radio Overlook, repair Military Radio [E], and lock the rescue frequency.");
+        }
+
+        public void NotifyMiniGameCompleted(string miniGameName)
+        {
+            MiniGamesCompletedCount++;
+            ShowTransientMessage($"{miniGameName} Complete!", 2.4f);
         }
 
         public void NotifyRadioRepaired()
         {
-            SetObjective("Military Radio repaired! Transmitting rescue signal...");
+            AdvanceToChapter(
+                StoryChapter.Chapter4_RadioAndSignalLock,
+                "Radio repaired! Align the frequency on the Tuning Console to transmit the Last Signal.");
+        }
+
+        public void NotifyVictory()
+        {
+            AdvanceToChapter(
+                StoryChapter.Chapter5_LastSignalSent,
+                "LAST SIGNAL SENT! Coast Guard rescue beacon locked — extraction inbound.",
+                showChapterBanner: false);
         }
 
         public string BuildInventorySummary(InventorySystem inventory, GeneratorStation generator = null, PowerCableNetwork network = null)
@@ -96,7 +242,8 @@ namespace Gamora.LastSignal
                 bool hasCell = inventory.HasItem(ItemId.PowerCell);
                 bool hasMod = inventory.HasItem(ItemId.RadioModule);
                 int wood = inventory.GetCount(ItemId.Wood);
-                sb.Append($"Parts: {(hasFuse ? "[OK]" : "[  ]")} Fuse  |  {(hasCell ? "[OK]" : "[  ]")} Power Cell  |  {(hasMod ? "[OK]" : "[  ]")} Radio Module  |  Wood: {wood}");
+                int medkits = inventory.GetCount(ItemId.Medkit);
+                sb.Append($"Parts: {(hasFuse ? "[OK]" : "[  ]")} Fuse  |  {(hasCell ? "[OK]" : "[  ]")} Cell  |  {(hasMod ? "[OK]" : "[  ]")} Module  |  Wood: {wood}  |  Medkits: {medkits}");
             }
             else
             {
@@ -109,8 +256,20 @@ namespace Gamora.LastSignal
             }
 
             sb.Append($"    •    Logs: {SurvivorNoteInteractable.NotesReadCount}/{SurvivorNoteInteractable.TotalNotesCount}");
-            sb.Append($"    •    Oxygen: {Mathf.RoundToInt(HazardZone.CurrentOxygen01 * 100f)}%");
+            sb.Append($"    •    O2: {Mathf.RoundToInt(HazardZone.CurrentOxygen01 * 100f)}%");
             return sb.ToString();
+        }
+
+        public string BuildRunStatsSummary(InventorySystem inventory = null)
+        {
+            int totalSecs = Mathf.Max(0, Mathf.RoundToInt(ElapsedSeconds));
+            int mins = totalSecs / 60;
+            int secs = totalSecs % 60;
+            int wood = inventory != null ? inventory.GetCount(ItemId.Wood) : 0;
+
+            return
+                $"Time: {mins:00}:{secs:00}   |   Logs Read: {SurvivorNoteInteractable.NotesReadCount}/{SurvivorNoteInteractable.TotalNotesCount}   |   Crates Opened: {CratesOpenedCount}\n" +
+                $"Infected Defeated: {ZombiesDefeatedCount}   |   Structures Built: {StructuresBuiltCount}   |   Relays Solved: {MiniGamesCompletedCount}   |   Wood Left: {wood}";
         }
     }
 }

@@ -20,6 +20,8 @@ namespace Gamora.LastSignal
         [SerializeField] private float swingCooldown = 0.34f;
         [SerializeField] private float swingDuration = 0.24f;
         [SerializeField] private float throwSpeed = 16f;
+        [SerializeField] private float swordDamage = 35f;
+        [SerializeField] private float meleeHitRange = 3.0f;
         [SerializeField] private bool hasSword = true;
 
         private Vector3 baseLocalPos;
@@ -143,6 +145,24 @@ namespace Gamora.LastSignal
             swingTimer = swingDuration;
             swingActive = true;
             ProceduralSfx.PlayAtPoint("sword_swing", transform.position, 0.45f);
+            PerformMeleeHitCheck();
+        }
+
+        private void PerformMeleeHitCheck()
+        {
+            Camera cam = Camera.main;
+            if (cam == null) return;
+
+            Vector3 origin = cam.transform.position;
+            Vector3 forward = cam.transform.forward;
+            if (Physics.SphereCast(origin, 0.55f, forward, out RaycastHit hit, meleeHitRange, ~0, QueryTriggerInteraction.Ignore))
+            {
+                ZombieEnemy zombie = hit.collider.GetComponentInParent<ZombieEnemy>();
+                if (zombie != null && !zombie.IsDead)
+                {
+                    zombie.TakeHit(swordDamage, origin);
+                }
+            }
         }
 
         private void RefreshVisibility()

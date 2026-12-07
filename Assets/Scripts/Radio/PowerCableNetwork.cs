@@ -13,6 +13,7 @@ namespace Gamora.LastSignal
         [SerializeField] private PowerCableNode[] nodes = Array.Empty<PowerCableNode>();
         [SerializeField] private Renderer[] finalCableRenderers = Array.Empty<Renderer>();
         [SerializeField] private bool requireSequentialOrder = true;
+        [SerializeField] private bool requireRelayMiniGameOnFinalNode = true;
         [SerializeField] private int nextExpectedIndex;
 
         private MaterialPropertyBlock propertyBlock;
@@ -105,6 +106,48 @@ namespace Gamora.LastSignal
             {
                 FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage(
                     $"Connect Power Cable Node #{nextExpectedIndex + 1} first (start from the Generator).", 2.5f);
+                return;
+            }
+
+            bool isFinalRemaining = CountRemainingNodes() == 1;
+            if (requireRelayMiniGameOnFinalNode && isFinalRemaining)
+            {
+                MiniGameOverlayController overlay = MiniGameOverlayController.EnsureOnCanvas(null);
+                if (overlay != null)
+                {
+                    overlay.OpenRelayCircuit(
+                        $"FINAL RELAY JUNCTION #{node.NodeIndex + 1} — VOLTAGE MATCH",
+                        onCompleted: () => CompleteNodeConnection(node),
+                        onCancelled: () =>
+                        {
+                            FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage(
+                                "Final relay alignment cancelled. Interact [E] to finish restoring grid power.", 2.6f);
+                        });
+                    return;
+                }
+            }
+
+            CompleteNodeConnection(node);
+        }
+
+        private int CountRemainingNodes()
+        {
+            if (nodes == null) return 0;
+            int remaining = 0;
+            for (int i = 0; i < nodes.Length; i++)
+            {
+                if (nodes[i] != null && !nodes[i].IsConnected)
+                {
+                    remaining++;
+                }
+            }
+            return remaining;
+        }
+
+        private void CompleteNodeConnection(PowerCableNode node)
+        {
+            if (node == null || node.IsConnected)
+            {
                 return;
             }
 

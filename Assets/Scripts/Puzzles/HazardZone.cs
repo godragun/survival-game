@@ -83,9 +83,20 @@ namespace Gamora.LastSignal
                 oxygen01 = Mathf.Max(0f, oxygen01 - (Time.deltaTime / Mathf.Max(1f, drownSeconds)));
                 if (oxygen01 <= 0f)
                 {
-                    submergedZoneCount = 0;
-                    FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage("Drowned in deep water!", 2.5f);
-                    GameStateManager.Instance?.TriggerGameOver();
+                    PlayerHealth health = playerTransform != null
+                        ? (playerTransform.GetComponent<PlayerHealth>() ?? playerTransform.GetComponentInParent<PlayerHealth>())
+                        : null;
+
+                    if (health != null)
+                    {
+                        health.TakeDamage(38f * Time.deltaTime, playerTransform.position, "Drowned in deep water!", bypassInvulnerability: true);
+                    }
+                    else
+                    {
+                        submergedZoneCount = 0;
+                        FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage("Drowned in deep water!", 2.5f);
+                        GameStateManager.Instance?.TriggerGameOver();
+                    }
                 }
             }
             else if (oxygen01 < 1f)
