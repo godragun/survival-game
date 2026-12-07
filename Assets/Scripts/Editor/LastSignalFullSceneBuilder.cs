@@ -174,8 +174,8 @@ namespace Gamora.LastSignal.EditorTools
                 StoryChapter.Chapter4_RadioAndSignalLock,
                 "Reached Radio Overlook! Restore grid power, repair SM_Radio [E], and tune the rescue frequency.");
 
-            PlaceQuarantineZone(env.transform, terrain, clearance, palette, "Quarantine_Ruins_South", 19.5f, -10.5f, zoneRadius: 12.5f, aggroRadius: 10.5f, zombieCount: 3);
-            PlaceQuarantineZone(env.transform, terrain, clearance, palette, "Quarantine_Trail_North", 22.0f, 12.5f, zoneRadius: 11.0f, aggroRadius: 9.2f, zombieCount: 2);
+            PlaceQuarantineZone(env.transform, terrain, clearance, palette, "Quarantine_Ruins_South", 21.5f, -12.5f, zoneRadius: 9.5f, aggroRadius: 8.5f, zombieCount: 3);
+            PlaceQuarantineZone(env.transform, terrain, clearance, palette, "Quarantine_Trail_North", 19.0f, 12.5f, zoneRadius: 8.8f, aggroRadius: 8.0f, zombieCount: 2);
 
             // 9. Tropical Vegetation, Choppable Trees, Rocks, Clouds, Birds & Offshore Islets
             PopulateEnvironmentDecor(env.transform, terrain, clearance, palette);

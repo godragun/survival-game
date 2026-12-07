@@ -88,6 +88,12 @@ namespace Gamora.LastSignal
 
             lastSafePosition = transform.position;
             hasSafeGround = true;
+
+            if (GetComponent<PlayerHealth>() == null)
+            {
+                gameObject.AddComponent<PlayerHealth>();
+            }
+
             stepAudio = GetComponent<AudioSource>();
             if (stepAudio == null && footstepClips != null && footstepClips.Length > 0)
             {
@@ -132,14 +138,14 @@ namespace Gamora.LastSignal
                 }
             }
 
-            HandleCursorToggle();
-
-            if (Cursor.lockState == CursorLockMode.Locked)
+            bool allowGameplay = GameStateManager.Instance == null || GameStateManager.Instance.IsGameplayInputAllowed;
+            if (allowGameplay)
             {
-                cursorLocked = true;
+                cursorLocked = (Cursor.lockState == CursorLockMode.Locked);
             }
 
-            bool allowGameplay = GameStateManager.Instance == null || GameStateManager.Instance.IsGameplayInputAllowed;
+            HandleCursorToggle();
+
             if (!allowGameplay)
             {
                 return;

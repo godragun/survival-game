@@ -202,6 +202,95 @@ namespace Gamora.LastSignal
             if (gameStateManager == null) gameStateManager = FindAnyObjectByType<GameStateManager>();
             if (playerController == null) playerController = FindAnyObjectByType<FirstPersonPlayerController>();
             if (playerHealth == null) playerHealth = FindAnyObjectByType<PlayerHealth>();
+
+            if (Application.isPlaying)
+            {
+                MiniGameOverlayController.EnsureOnCanvas(transform);
+                EnsureRuntimeVitalsFallback();
+            }
+        }
+
+        private void EnsureRuntimeVitalsFallback()
+        {
+            if (gameplayHudRoot == null || healthSlider != null)
+            {
+                return;
+            }
+
+            Font font = objectiveText != null ? objectiveText.font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+
+            GameObject vitalsBg = new GameObject("VitalsCard");
+            vitalsBg.transform.SetParent(gameplayHudRoot.transform, false);
+            RectTransform vRt = vitalsBg.AddComponent<RectTransform>();
+            vRt.anchorMin = new Vector2(0.76f, 0.87f);
+            vRt.anchorMax = new Vector2(0.98f, 0.97f);
+            vRt.offsetMin = Vector2.zero;
+            vRt.offsetMax = Vector2.zero;
+            Image vImg = vitalsBg.AddComponent<Image>();
+            vImg.color = new Color(0.05f, 0.08f, 0.12f, 0.76f);
+            vImg.raycastTarget = false;
+
+            GameObject lblGo = new GameObject("HealthLabel");
+            lblGo.transform.SetParent(vitalsBg.transform, false);
+            RectTransform lRt = lblGo.AddComponent<RectTransform>();
+            lRt.anchorMin = new Vector2(0.04f, 0.56f);
+            lRt.anchorMax = new Vector2(0.96f, 0.96f);
+            lRt.offsetMin = Vector2.zero;
+            lRt.offsetMax = Vector2.zero;
+            healthLabel = lblGo.AddComponent<Text>();
+            healthLabel.font = font;
+            healthLabel.fontSize = 17;
+            healthLabel.fontStyle = FontStyle.Bold;
+            healthLabel.alignment = TextAnchor.MiddleLeft;
+            healthLabel.color = new Color(0.98f, 0.86f, 0.86f);
+            healthLabel.raycastTarget = false;
+
+            healthSlider = CreateRuntimeBar(vitalsBg.transform, "HealthBar", new Vector2(0.04f, 0.34f), new Vector2(0.96f, 0.56f),
+                new Color(0.14f, 0.06f, 0.06f, 0.95f), new Color(0.86f, 0.22f, 0.22f, 1f));
+            staminaSlider = CreateRuntimeBar(vitalsBg.transform, "StaminaBar", new Vector2(0.04f, 0.10f), new Vector2(0.96f, 0.24f),
+                new Color(0.08f, 0.12f, 0.16f, 0.95f), new Color(0.96f, 0.78f, 0.24f, 1f));
+        }
+
+        private static Slider CreateRuntimeBar(Transform parent, string name, Vector2 min, Vector2 max, Color bgCol, Color fillCol)
+        {
+            GameObject bar = new GameObject(name);
+            bar.transform.SetParent(parent, false);
+            RectTransform bRt = bar.AddComponent<RectTransform>();
+            bRt.anchorMin = min;
+            bRt.anchorMax = max;
+            bRt.offsetMin = Vector2.zero;
+            bRt.offsetMax = Vector2.zero;
+            Image bImg = bar.AddComponent<Image>();
+            bImg.color = bgCol;
+            bImg.raycastTarget = false;
+
+            Slider s = bar.AddComponent<Slider>();
+            s.minValue = 0f;
+            s.maxValue = 1f;
+            s.value = 1f;
+            s.interactable = false;
+
+            GameObject fillArea = new GameObject("Fill Area");
+            fillArea.transform.SetParent(bar.transform, false);
+            RectTransform faRt = fillArea.AddComponent<RectTransform>();
+            faRt.anchorMin = new Vector2(0.01f, 0.12f);
+            faRt.anchorMax = new Vector2(0.99f, 0.88f);
+            faRt.offsetMin = Vector2.zero;
+            faRt.offsetMax = Vector2.zero;
+
+            GameObject fill = new GameObject("Fill");
+            fill.transform.SetParent(fillArea.transform, false);
+            RectTransform fRt = fill.AddComponent<RectTransform>();
+            fRt.anchorMin = Vector2.zero;
+            fRt.anchorMax = Vector2.one;
+            fRt.offsetMin = Vector2.zero;
+            fRt.offsetMax = Vector2.zero;
+            Image fImg = fill.AddComponent<Image>();
+            fImg.color = fillCol;
+            fImg.raycastTarget = false;
+            s.fillRect = fRt;
+            return s;
         }
 
         private void HookEvents()

@@ -155,13 +155,44 @@ namespace Gamora.LastSignal
 
             Vector3 origin = cam.transform.position;
             Vector3 forward = cam.transform.forward;
-            if (Physics.SphereCast(origin, 0.55f, forward, out RaycastHit hit, meleeHitRange, ~0, QueryTriggerInteraction.Ignore))
+
+            ZombieEnemy bestTarget = null;
+            float bestDistSq = float.MaxValue;
+
+            // Point-blank overlap check so zombies right in front of the player always register hits
+            Collider[] nearCols = Physics.OverlapSphere(origin + forward * 1.1f, 1.05f, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < nearCols.Length; i++)
             {
-                ZombieEnemy zombie = hit.collider.GetComponentInParent<ZombieEnemy>();
-                if (zombie != null && !zombie.IsDead)
+                ZombieEnemy z = nearCols[i].GetComponentInParent<ZombieEnemy>();
+                if (z == null || z.IsDead) continue;
+                float dSq = (z.transform.position - origin).sqrMagnitude;
+                if (dSq < bestDistSq)
                 {
-                    zombie.TakeHit(swordDamage, origin);
+                    bestDistSq = dSq;
+                    bestTarget = z;
                 }
+            }
+
+            // Extended forward sweep past props/terrain
+            if (bestTarget == null)
+            {
+                RaycastHit[] hits = Physics.SphereCastAll(origin, 0.58f, forward, meleeHitRange, ~0, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < hits.Length; i++)
+                {
+                    ZombieEnemy z = hits[i].collider.GetComponentInParent<ZombieEnemy>();
+                    if (z == null || z.IsDead) continue;
+                    float dSq = (z.transform.position - origin).sqrMagnitude;
+                    if (dSq < bestDistSq)
+                    {
+                        bestDistSq = dSq;
+                        bestTarget = z;
+                    }
+                }
+            }
+
+            if (bestTarget != null)
+            {
+                bestTarget.TakeHit(swordDamage, origin);
             }
         }
 
