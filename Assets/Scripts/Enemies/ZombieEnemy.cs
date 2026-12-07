@@ -86,6 +86,14 @@ namespace Gamora.LastSignal
         private Vector3 patrolTarget;
         private float patrolPauseTimer;
         private Transform targetPlayer;
+        private int idlePoseVariant;
+        private float idlePoseTimer;
+        private bool searching;
+        private float searchTimer;
+        private float alertTelegraph;
+        private bool isBruteVariant;
+        private Light alertEyeLight;
+        private Color baseBodyTint = Color.white;
 
         public bool IsDead => dead;
 
@@ -115,6 +123,14 @@ namespace Gamora.LastSignal
             patrolSpeed = 1.85f * Mathf.Clamp(speedMultiplier, 0.6f, 1.6f);
             chaseSpeed = 4.15f * Mathf.Clamp(speedMultiplier, 0.6f, 1.6f);
             targetModelHeight = 1.82f * Mathf.Clamp(scaleMultiplier, 0.85f, 1.25f);
+            isBruteVariant = healthMultiplier >= 1.3f;
+            idlePoseVariant = Random.Range(0, 3);
+            idlePoseTimer = Random.Range(1.2f, 3.4f);
+            patrolRadius = Mathf.Clamp(patrolRadius * Random.Range(0.85f, 1.2f), 3.2f, 6.5f);
+            if (bodyRenderers != null)
+            {
+                ApplyVariantLook();
+            }
         }
 
         private void Awake()
@@ -183,6 +199,7 @@ namespace Gamora.LastSignal
 
             bodyRenderers = visualRoot.GetComponentsInChildren<Renderer>(true);
             propertyBlock = new MaterialPropertyBlock();
+            ApplyVariantLook();
 
             // Cache skeleton bones if this is the rigged ZombieMale_AAB hierarchy
             Transform upperArmL = FindBoneRecursive(visualRoot, "upperarm_l");
@@ -193,6 +210,14 @@ namespace Gamora.LastSignal
                 OrientSkeletalVisualForward();
                 CacheRigBones();
                 ApplyPose(armPitchOffset: 0f, swingPhase: 0f, strideAmount: 0f, attackSwing: 0f);
+
+                ZombieFootIK footIk = GetComponent<ZombieFootIK>();
+                if (footIk == null) footIk = gameObject.AddComponent<ZombieFootIK>();
+                footIk.Bind(
+                    thighLBone.valid ? thighLBone.transform : null,
+                    calfLBone.valid ? calfLBone.transform : null,
+                    thighRBone.valid ? thighRBone.transform : null,
+                    calfRBone.valid ? calfRBone.transform : null);
             }
             else
             {
@@ -201,6 +226,44 @@ namespace Gamora.LastSignal
                 if (fallbackArmR == null) fallbackArmR = visualRoot.Find("ArmPivot_R");
                 if (fallbackHead == null) fallbackHead = visualRoot.Find("HeadPivot");
             }
+
+            EnsureAlertEye();
+        }
+
+        private void ApplyVariantLook()
+        {
+            if (bodyRenderers == null || propertyBlock == null) return;
+            baseBodyTint = isBruteVariant
+                ? new Color(0.72f, 0.42f, 0.38f)
+                : Color.Lerp(Color.white, new Color(0.78f, 0.86f, 0.72f), Random.Range(0.15f, 0.45f));
+
+            for (int i = 0; i < bodyRenderers.Length; i++)
+            {
+                Renderer r = bodyRenderers[i];
+                if (r == null) continue;
+                r.GetPropertyBlock(propertyBlock);
+                propertyBlock.SetColor("_BaseColor", baseBodyTint);
+                propertyBlock.SetColor("_Color", baseBodyTint);
+                if (isBruteVariant)
+                {
+                    propertyBlock.SetColor("_EmissionColor", new Color(0.35f, 0.05f, 0.02f) * 0.45f);
+                }
+
+                r.SetPropertyBlock(propertyBlock);
+            }
+        }
+
+        private void EnsureAlertEye()
+        {
+            if (alertEyeLight != null) return;
+            GameObject go = new GameObject("AlertEyeGlow");
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(0f, 1.55f, 0.28f);
+            alertEyeLight = go.AddComponent<Light>();
+            alertEyeLight.type = LightType.Point;
+            alertEyeLight.color = new Color(1f, 0.18f, 0.08f);
+            alertEyeLight.range = 3.2f;
+            alertEyeLight.intensity = 0f;
         }
 
         private void NormalizeModelScaleAndGround(GameObject inst)
@@ -342,6 +405,8 @@ namespace Gamora.LastSignal
                     if (!aggroed)
                     {
                         aggroed = true;
+                        searching = false;
+                        alertTelegraph = 0.55f;
                         ProceduralSfx.PlayAtPoint("zombie_groan", transform.position + Vector3.up * 1.4f, 0.55f);
                         AlertNearbyPack(8.0f);
                     }
@@ -352,18 +417,38 @@ namespace Gamora.LastSignal
                 {
                     shouldChase = true;
                 }
-                else
+                else if (aggroed)
                 {
+                    // Lost line-of-sight / left aggro — brief search before returning to patrol
                     aggroed = false;
+                    searching = true;
+                    searchTimer = Random.Range(1.8f, 3.4f);
+                    PickNextPatrolPoint();
                 }
+            }
+
+            if (alertTelegraph > 0f)
+            {
+                alertTelegraph -= Time.deltaTime;
+            }
+
+            if (alertEyeLight != null)
+            {
+                float eyeTarget = (aggroed || alertTelegraph > 0f) ? (isBruteVariant ? 2.4f : 1.6f) : 0f;
+                alertEyeLight.intensity = Mathf.MoveTowards(alertEyeLight.intensity, eyeTarget, Time.deltaTime * 8f);
             }
 
             if (shouldChase && targetPlayer != null && !windingUp)
             {
-                FaceTarget(targetPlayer.position);
-
-                if (playerDist <= attackRange)
+                // Brief telegraph pose before charging
+                if (alertTelegraph > 0.2f)
                 {
+                    FaceTarget(targetPlayer.position);
+                    ApplyPose(armPitchOffset: -28f, swingPhase: Time.time * 3f, strideAmount: 0.15f, attackSwing: -0.6f);
+                }
+                else if (playerDist <= attackRange)
+                {
+                    FaceTarget(targetPlayer.position);
                     if (attackCooldownTimer <= 0f)
                     {
                         StartCoroutine(AttackRoutine());
@@ -375,19 +460,29 @@ namespace Gamora.LastSignal
                 }
                 else
                 {
+                    FaceTarget(targetPlayer.position);
                     MoveToward(targetPlayer.position, chaseSpeed);
                     AnimateWalk(chaseSpeed, agroArms: true);
                 }
             }
+            else if (searching && !windingUp)
+            {
+                searchTimer -= Time.deltaTime;
+                UpdatePatrol(searchPace: true);
+                if (searchTimer <= 0f)
+                {
+                    searching = false;
+                }
+            }
             else if (!windingUp)
             {
-                UpdatePatrol();
+                UpdatePatrol(searchPace: false);
             }
 
             SnapToGround();
         }
 
-        private void UpdatePatrol()
+        private void UpdatePatrol(bool searchPace)
         {
             if (patrolPauseTimer > 0f)
             {
@@ -399,20 +494,26 @@ namespace Gamora.LastSignal
             float dist = HorizontalDistance(transform.position, patrolTarget);
             if (dist < 0.7f)
             {
-                patrolPauseTimer = Random.Range(0.9f, 2.2f);
+                patrolPauseTimer = searchPace
+                    ? Random.Range(0.25f, 0.7f)
+                    : Random.Range(0.7f, 2.6f);
+                idlePoseVariant = Random.Range(0, 3);
                 PickNextPatrolPoint();
                 return;
             }
 
             FaceTarget(patrolTarget);
-            MoveToward(patrolTarget, patrolSpeed);
-            AnimateWalk(patrolSpeed * 0.72f, agroArms: false);
+            float speed = searchPace ? patrolSpeed * 1.35f : patrolSpeed;
+            MoveToward(patrolTarget, speed);
+            AnimateWalk(speed * 0.72f, agroArms: searchPace);
         }
 
         private void PickNextPatrolPoint()
         {
-            Vector2 rnd = Random.insideUnitCircle * patrolRadius;
-            Vector3 candidate = spawnAnchor + new Vector3(rnd.x, 0f, rnd.y);
+            // Prefer varied arcs instead of pure random disk for more natural pacing
+            float angle = Random.Range(0f, Mathf.PI * 2f);
+            float dist = Random.Range(patrolRadius * 0.35f, patrolRadius);
+            Vector3 candidate = spawnAnchor + new Vector3(Mathf.Cos(angle) * dist, 0f, Mathf.Sin(angle) * dist);
             Vector3 fromCenter = candidate - zoneCenter;
             fromCenter.y = 0f;
             if (fromCenter.magnitude > zoneRadius - 1.5f)
@@ -687,7 +788,20 @@ namespace Gamora.LastSignal
         private void AnimateIdle()
         {
             animPhase += Time.deltaTime * 1.9f;
-            ApplyPose(armPitchOffset: 10f, swingPhase: animPhase, strideAmount: 0f, attackSwing: 0f);
+            idlePoseTimer -= Time.deltaTime;
+            if (idlePoseTimer <= 0f)
+            {
+                idlePoseVariant = (idlePoseVariant + 1 + Random.Range(0, 2)) % 3;
+                idlePoseTimer = Random.Range(1.4f, 3.8f);
+            }
+
+            float arm = idlePoseVariant switch
+            {
+                0 => 10f + Mathf.Sin(animPhase) * 4f,          // sway / breathe
+                1 => -6f + Mathf.Sin(animPhase * 1.4f) * 8f,   // look-around reach
+                _ => 18f + Mathf.Abs(Mathf.Sin(animPhase * 2.1f)) * 10f // scratch / stumble
+            };
+            ApplyPose(armPitchOffset: arm, swingPhase: animPhase, strideAmount: idlePoseVariant == 2 ? 0.15f : 0f, attackSwing: 0f);
         }
 
         private void ApplyPose(float armPitchOffset, float swingPhase, float strideAmount, float attackSwing)
@@ -741,14 +855,15 @@ namespace Gamora.LastSignal
         {
             if (bodyRenderers == null || propertyBlock == null) return;
             Color flash = Color.Lerp(Color.black, new Color(0.95f, 0.14f, 0.1f) * 1.85f, amount);
-            Color baseTint = Color.Lerp(Color.white, new Color(1f, 0.48f, 0.48f), amount);
+            Color tint = Color.Lerp(baseBodyTint, new Color(1f, 0.48f, 0.48f), amount);
             for (int i = 0; i < bodyRenderers.Length; i++)
             {
                 Renderer r = bodyRenderers[i];
                 if (r == null) continue;
                 r.GetPropertyBlock(propertyBlock);
                 propertyBlock.SetColor("_EmissionColor", flash);
-                propertyBlock.SetColor("_BaseColor", baseTint);
+                propertyBlock.SetColor("_BaseColor", tint);
+                propertyBlock.SetColor("_Color", tint);
                 r.SetPropertyBlock(propertyBlock);
             }
         }

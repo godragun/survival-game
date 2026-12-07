@@ -28,6 +28,8 @@ namespace Gamora.LastSignal
         [SerializeField] private Light statusLight;
         [SerializeField] private Renderer statusIndicatorRenderer;
         [SerializeField] private GameObject victoryBeaconRoot;
+        [SerializeField] private Renderer[] deskAccentRenderers;
+        [SerializeField] private Light[] deskAccentLights;
 
         [Header("Prompts")]
         [SerializeField] private string needsPowerPrompt = "Radio Offline — Restore Generator & Power Cables";
@@ -133,7 +135,34 @@ namespace Gamora.LastSignal
             statusIndicatorRenderer = indicator;
             victoryBeaconRoot = victoryBeacon;
             if (victoryBeaconRoot != null) victoryBeaconRoot.SetActive(completed);
+            AutoBindDeskAccents();
             UpdateVisualState();
+        }
+
+        private void AutoBindDeskAccents()
+        {
+            if (deskAccentRenderers != null && deskAccentRenderers.Length > 0) return;
+
+            var renderers = new System.Collections.Generic.List<Renderer>();
+            var lights = new System.Collections.Generic.List<Light>();
+            Transform[] children = GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < children.Length; i++)
+            {
+                Transform t = children[i];
+                if (t == null) continue;
+                string n = t.name;
+                if (n.Contains("Amp") || n.Contains("Battery") || n.Contains("Module") ||
+                    n.Contains("SignalMast") || n.Contains("DeskLamp") || n.Contains("RadioAccent"))
+                {
+                    Renderer r = t.GetComponentInChildren<Renderer>();
+                    if (r != null) renderers.Add(r);
+                    Light l = t.GetComponentInChildren<Light>();
+                    if (l != null) lights.Add(l);
+                }
+            }
+
+            deskAccentRenderers = renderers.ToArray();
+            deskAccentLights = lights.ToArray();
         }
 
         public void SetRequiredItems(params ItemId[] items)
@@ -238,8 +267,13 @@ namespace Gamora.LastSignal
             }
 
             partsInstalled = true;
+            AutoBindDeskAccents();
             UpdateVisualState();
+            ProceduralVfxFactory.SpawnElectricArcBurst(transform.position + Vector3.up * 1.1f);
+            ProceduralSfx.PlayAtPoint("cable_connect", transform.position, 0.55f);
             FindAnyObjectByType<ObjectiveTracker>()?.NotifyRadioRepaired();
+            FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage(
+                "Radio Module & Power Cell installed! Align frequency [E] to transmit.", 3.0f);
             Debug.Log("[MilitaryRadioStation] Parts installed.");
 
             if (autoTransmitWhenReady)
@@ -365,6 +399,39 @@ namespace Gamora.LastSignal
                 propertyBlock.SetColor("_Color", c);
                 propertyBlock.SetColor("_EmissionColor", c * intensity);
                 statusIndicatorRenderer.SetPropertyBlock(propertyBlock);
+            }
+
+            // Desk / kit accents light up as parts install and transmission progresses
+            if (deskAccentRenderers != null)
+            {
+                if (propertyBlock == null) propertyBlock = new MaterialPropertyBlock();
+                Color accent = partsInstalled || transmitting || completed
+                    ? c
+                    : (IsPowered ? new Color(0.85f, 0.55f, 0.12f) : new Color(0.25f, 0.22f, 0.2f));
+                float accentEm = (partsInstalled || transmitting || completed) ? intensity * 0.65f : (IsPowered ? 0.55f : 0.05f);
+                for (int i = 0; i < deskAccentRenderers.Length; i++)
+                {
+                    Renderer r = deskAccentRenderers[i];
+                    if (r == null) continue;
+                    r.GetPropertyBlock(propertyBlock);
+                    propertyBlock.SetColor("_BaseColor", accent);
+                    propertyBlock.SetColor("_Color", accent);
+                    propertyBlock.SetColor("_EmissionColor", accent * accentEm);
+                    r.SetPropertyBlock(propertyBlock);
+                }
+            }
+
+            if (deskAccentLights != null)
+            {
+                for (int i = 0; i < deskAccentLights.Length; i++)
+                {
+                    Light l = deskAccentLights[i];
+                    if (l == null) continue;
+                    l.color = c;
+                    l.intensity = (partsInstalled || transmitting || completed)
+                        ? Mathf.Lerp(1.2f, intensity, pulse)
+                        : (IsPowered ? 0.6f : 0.15f);
+                }
             }
         }
     }

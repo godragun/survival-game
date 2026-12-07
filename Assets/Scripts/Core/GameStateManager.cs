@@ -67,9 +67,16 @@ namespace Gamora.LastSignal
                 if (Keyboard.current.escapeKey.wasPressedThisFrame) pressedEsc = true;
             }
 #endif
-            // P toggles pause when not in mini-game or end screens; Escape resumes if currently paused.
-            if (currentState != GameState.MiniGame &&
-                (pressedP || (currentState == GameState.Paused && pressedEsc)))
+            // P or Esc toggles pause while exploring/transmitting; Esc also resumes from Pause.
+            // Mini-game Esc is owned by MiniGameOverlayController cancel.
+            if (currentState == GameState.MiniGame ||
+                currentState == GameState.Victory ||
+                currentState == GameState.GameOver)
+            {
+                return;
+            }
+
+            if (pressedP || pressedEsc)
             {
                 TogglePause();
             }
@@ -185,12 +192,14 @@ namespace Gamora.LastSignal
         public void TriggerVictory()
         {
             Time.timeScale = 1f;
+            MiniGameOverlayController.Instance?.ForceClose(silent: true);
             SetState(GameState.Victory);
         }
 
         public void TriggerGameOver()
         {
             Time.timeScale = 1f;
+            MiniGameOverlayController.Instance?.ForceClose(silent: true);
             SetState(GameState.GameOver);
         }
 
@@ -201,6 +210,9 @@ namespace Gamora.LastSignal
         public void RestartGame()
         {
             Time.timeScale = 1f;
+            MiniGameOverlayController.Instance?.ForceClose(silent: true);
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
             OnStateChanged = null;
 
             string sceneToLoad = string.IsNullOrWhiteSpace(gameplaySceneName)

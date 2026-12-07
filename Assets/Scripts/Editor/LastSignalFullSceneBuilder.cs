@@ -60,6 +60,30 @@ namespace Gamora.LastSignal.EditorTools
             "Assets/Art/Environment/YughuesFreePalmTrees/Yughues Free Palm Trees/Meshes/PalmTreeDualBended.FBX"
         };
 
+        private const string PolyWoodBoatFbx = "Assets/Art/Environment/BoatsPolyPack/Alstra Infinite/Boats LowPoly/Models/1.2 Version/Wood_BoatV1.fbx";
+        private const string PolyFisherBoatFbx = "Assets/Art/Environment/BoatsPolyPack/Alstra Infinite/Boats LowPoly/Models/1.2 Version/Fisher_Boat.fbx";
+        private const string PolyKayakFbx = "Assets/Art/Environment/BoatsPolyPack/Alstra Infinite/Boats LowPoly/Models/1.2 Version/KayakV1.fbx";
+        private const string PolyPaddleFbx = "Assets/Art/Environment/BoatsPolyPack/Alstra Infinite/Boats LowPoly/Models/1.2 Version/Paddle.fbx";
+        private const string IslandDockFbx = "Assets/Art/Environment/IslandAssetsURP/Island/Meshes/Dock.fbx";
+        private const string IslandChestFbx = "Assets/Art/Environment/IslandAssetsURP/Island/Meshes/Chest.fbx";
+        private const string IslandCoconutFbx = "Assets/Art/Environment/IslandAssetsURP/Island/Meshes/Coconut.fbx";
+        private const string IslandBranchFbx = "Assets/Art/Environment/IslandAssetsURP/Island/Meshes/Branch.fbx";
+        private const string IslandTreeAPrefab = "Assets/Art/Environment/IslandAssetsURP/Island/Prefabs/Tree_a.prefab";
+        private const string IslandTreeBPrefab = "Assets/Art/Environment/IslandAssetsURP/Island/Prefabs/Tree_b.prefab";
+        private static readonly string[] LowPolyFishFbx =
+        {
+            "Assets/Art/Environment/LowPolyFish/Floreswa/Models/fish01.fbx",
+            "Assets/Art/Environment/LowPolyFish/Floreswa/Models/fish02.fbx",
+            "Assets/Art/Environment/LowPolyFish/Floreswa/Models/fish03.fbx"
+        };
+        private static readonly string[] NvFishPrefabs =
+        {
+            "Assets/Art/Environment/SimpleBoids/#NVJOB Boids/Simple Boids/Prefabs/Fish/Fish 0 Pref.prefab",
+            "Assets/Art/Environment/SimpleBoids/#NVJOB Boids/Simple Boids/Prefabs/Fish/Fish 1 Pref.prefab",
+            "Assets/Art/Environment/SimpleBoids/#NVJOB Boids/Simple Boids/Prefabs/Fish/Fish 2 Pref.prefab",
+            "Assets/Art/Environment/SimpleBoids/#NVJOB Boids/Simple Boids/Prefabs/Fish/Fish 2a Pref.prefab"
+        };
+
         public static void BuildAndSaveFullScene()
         {
             Time.timeScale = 1f;
@@ -69,12 +93,13 @@ namespace Gamora.LastSignal.EditorTools
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             GameObject root = new GameObject("LAST_SIGNAL_ISLAND");
-            SetupLightingAndAtmosphere(root.transform, palette);
+            Light sunLight = SetupLightingAndAtmosphere(root.transform, palette);
 
             GameObject managers = new GameObject("GameManagers");
             managers.transform.SetParent(root.transform, false);
             GameStateManager gsm = managers.AddComponent<GameStateManager>();
             ObjectiveTracker objectives = managers.AddComponent<ObjectiveTracker>();
+            DayNightCycle.EnsureInScene(sunLight);
 
             GameObject env = new GameObject("Environment");
             env.transform.SetParent(root.transform, false);
@@ -153,6 +178,11 @@ namespace Gamora.LastSignal.EditorTools
             CreateSurvivorHouse(env.transform, terrain, clearance, palette, "Island_House_EastB", 24f, 17f, -145f);
             CreateEastCampOutpost(env.transform, terrain, clearance, palette, 16.8f, 11.6f, -155f);
             CreateBridgeLanterns(env.transform, terrain, clearance, palette);
+            PlaceLandmarkStorytellingProps(env.transform, terrain, clearance, palette);
+            CreateBoatAndDocks(env.transform, terrain, clearance, palette);
+            PlaceIslandPackDecor(env.transform, terrain, clearance, palette);
+            SpawnSeaFishSchools(env.transform, terrain, palette);
+            PlaceVisibleSurvivalMedkit(env.transform, terrain, clearance, palette);
 
             // Storyline Survivor Journal Logs & Interactive Campfire Braziers
             CreateStoryJournals(env.transform, terrain, clearance, palette);
@@ -186,7 +216,8 @@ namespace Gamora.LastSignal.EditorTools
             SpawnSkyClouds(env.transform, palette);
             SpawnBirdFlocks(env.transform, palette);
 
-            // 10. HUD & Validation
+            // 10. Atmosphere director + HUD & Validation
+            AtmosphereDirector.EnsureInScene();
             LastSignalIslandBuilder.BuildHUD(root.transform, objectives, interactor, inventory, radio, gsm, generator, powerNetwork);
             SpatialPlacementUtility.ValidateSceneSpatialIntegrity(terrain, clearance);
 
@@ -206,7 +237,7 @@ namespace Gamora.LastSignal.EditorTools
             }
         }
 
-        private static void SetupLightingAndAtmosphere(Transform root, UrpMaterialConverter.MaterialPalette palette)
+        private static Light SetupLightingAndAtmosphere(Transform root, UrpMaterialConverter.MaterialPalette palette)
         {
             GameObject lightGo = new GameObject("Directional Light");
             lightGo.transform.SetParent(root, false);
@@ -236,6 +267,7 @@ namespace Gamora.LastSignal.EditorTools
             RenderSettings.fogColor = new Color(0.60f, 0.77f, 0.86f);
             RenderSettings.fogDensity = 0.0058f;
             DynamicGI.UpdateEnvironment();
+            return light;
         }
 
         private static void BuildOceanAndHazards(Transform env, UrpMaterialConverter.MaterialPalette palette, out HazardZone channelHazard, out HazardZone outerHazard)
@@ -244,7 +276,7 @@ namespace Gamora.LastSignal.EditorTools
             ocean.transform.SetParent(env, false);
             ocean.transform.position = new Vector3(0f, SpatialPlacementUtility.WaterLevelY, 0f);
             MeshFilter oceanMf = ocean.AddComponent<MeshFilter>();
-            oceanMf.sharedMesh = ProceduralIslandMeshes.GetOrCreateOceanGrid(640f, 112);
+            oceanMf.sharedMesh = ProceduralIslandMeshes.GetOrCreateOceanGrid(640f, 72);
             MeshRenderer or = ocean.AddComponent<MeshRenderer>();
             or.sharedMaterial = palette.Water;
             or.shadowCastingMode = ShadowCastingMode.Off;
@@ -651,21 +683,34 @@ namespace Gamora.LastSignal.EditorTools
             CreateVisualBox(stationRoot.transform, "RadioDeskLeg_BR", new Vector3(1.25f, 0.40f, -0.55f), new Vector3(0.12f, 0.80f, 0.12f), palette.DeskWood);
 
             // Main Hero SM_Radio.fbx centered on desk
-            MountOnParent(stationRoot.transform, RadioFbx, "OfficialVisual_SM_Radio", new Vector3(0f, deskTopLocalY, 0.05f), 0.72f, palette.MilitaryRadio);
+            MountOnParent(stationRoot.transform, RadioFbx, "OfficialVisual_SM_Radio", new Vector3(0f, deskTopLocalY, 0.05f), 0.95f, palette.MilitaryRadio);
 
-            // Arranged Radio Kit Props neatly seated ON the desk surface (zero overlaps, zero buried parts)
-            MountOnParent(stationRoot.transform, RadioAntennaFbx, "Prop_Antenna", new Vector3(0.55f, deskTopLocalY, 0.18f), 0.95f, palette.MilitaryRadio);
-            MountOnParent(stationRoot.transform, RadioAmpFbx, "Prop_Ampfilter", new Vector3(-0.78f, deskTopLocalY, 0.08f), 0.42f, palette.MilitaryRadio);
-            MountOnParent(stationRoot.transform, RadioBatteryFbx, "Prop_Battery", new Vector3(-0.78f, deskTopLocalY, -0.36f), 0.28f, palette.MilitaryRadio);
-            MountOnParent(stationRoot.transform, RadioHeadphonesFbx, "Prop_Headphones", new Vector3(0.88f, deskTopLocalY, -0.18f), 0.28f, palette.MilitaryRadio);
-            MountOnParent(stationRoot.transform, RadioHeadphonesHolderFbx, "Prop_HeadphonesHolder", new Vector3(1.12f, deskTopLocalY, 0.12f), 0.34f, palette.MilitaryRadio);
-            MountOnParent(stationRoot.transform, RadioTelephoneFbx, "Prop_Telephone", new Vector3(-0.34f, deskTopLocalY, -0.35f), 0.26f, palette.MilitaryRadio);
-            MountOnParent(stationRoot.transform, RadioHandFbx, "Prop_HandRadio", new Vector3(0.45f, deskTopLocalY, -0.34f), 0.28f, palette.MilitaryRadio);
-            MountOnParent(stationRoot.transform, RadioWalkieGpsFbx, "Prop_WalkieGPS", new Vector3(0.85f, deskTopLocalY, 0.35f), 0.25f, palette.MilitaryRadio);
+            // Larger, spaced radio kit props so they read clearly on the desk
+            MountOnParent(stationRoot.transform, RadioAntennaFbx, "Prop_Antenna", new Vector3(0.72f, deskTopLocalY, 0.22f), 1.25f, palette.MilitaryRadio);
+            MountOnParent(stationRoot.transform, RadioAmpFbx, "Prop_Ampfilter", new Vector3(-0.95f, deskTopLocalY, 0.12f), 0.58f, palette.MilitaryRadio);
+            MountOnParent(stationRoot.transform, RadioBatteryFbx, "Prop_Battery", new Vector3(-0.95f, deskTopLocalY, -0.42f), 0.40f, palette.MilitaryRadio);
+            MountOnParent(stationRoot.transform, RadioHeadphonesFbx, "Prop_Headphones", new Vector3(1.05f, deskTopLocalY, -0.22f), 0.40f, palette.MilitaryRadio);
+            MountOnParent(stationRoot.transform, RadioHeadphonesHolderFbx, "Prop_HeadphonesHolder", new Vector3(1.28f, deskTopLocalY, 0.18f), 0.46f, palette.MilitaryRadio);
+            MountOnParent(stationRoot.transform, RadioTelephoneFbx, "Prop_Telephone", new Vector3(-0.42f, deskTopLocalY, -0.42f), 0.38f, palette.MilitaryRadio);
+            MountOnParent(stationRoot.transform, RadioHandFbx, "Prop_HandRadio", new Vector3(0.52f, deskTopLocalY, -0.42f), 0.40f, palette.MilitaryRadio);
+            MountOnParent(stationRoot.transform, RadioWalkieGpsFbx, "Prop_WalkieGPS", new Vector3(0.95f, deskTopLocalY, 0.42f), 0.36f, palette.MilitaryRadio);
 
             // Compact Metallic Communications Mast + Status LED behind desk
             CreateVisualCylinder(stationRoot.transform, "RadioSignalMast", new Vector3(0f, 1.45f, 0.52f), new Vector3(0.08f, 1.15f, 0.08f), Quaternion.identity, palette.CorrugatedMetal);
             CreateVisualBox(stationRoot.transform, "RadioCrossArm", new Vector3(0f, 2.35f, 0.52f), new Vector3(0.75f, 0.06f, 0.06f), palette.CorrugatedMetal);
+
+            // Diegetic desk lamp accents (lit via MilitaryRadioStation part/power state)
+            GameObject deskLamp = CreateVisualBox(stationRoot.transform, "DeskLamp_Housing", new Vector3(-1.15f, deskTopLocalY + 0.22f, 0.42f), new Vector3(0.16f, 0.28f, 0.16f), palette.CorrugatedMetal);
+            GameObject deskLampBulb = CreateVisualBox(stationRoot.transform, "RadioAccent_DeskLamp", new Vector3(-1.15f, deskTopLocalY + 0.38f, 0.42f), new Vector3(0.12f, 0.10f, 0.12f),
+                UrpMaterialConverter.GetOrCreateEmissiveIndicator("LS_LanternGlow", new Color(1f, 0.78f, 0.35f)));
+            Light deskLampLight = deskLampBulb.AddComponent<Light>();
+            deskLampLight.type = LightType.Point;
+            deskLampLight.color = new Color(1f, 0.82f, 0.45f);
+            deskLampLight.range = 5.5f;
+            deskLampLight.intensity = 1.55f;
+            CreateVisualBox(stationRoot.transform, "RadioAccent_ModuleSlot", new Vector3(0.62f, deskTopLocalY + 0.08f, -0.42f), new Vector3(0.34f, 0.08f, 0.22f),
+                UrpMaterialConverter.GetOrCreateEmissiveIndicator("LS_StatusIndicator", new Color(0.95f, 0.25f, 0.15f)));
+            _ = deskLamp;
             GameObject beacon = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             beacon.name = "RadioStatusBeacon";
             beacon.transform.SetParent(stationRoot.transform, false);
@@ -884,7 +929,7 @@ namespace Gamora.LastSignal.EditorTools
 
             // 5. Lush 3D Tropical Ferns & Grass Tufts around vegetated areas
             SpawnTropicalFerns(decor.transform, terrain, clearance, palette, 46);
-            SpawnGrassTufts(decor.transform, terrain, clearance, palette, 55);
+            SpawnGrassTufts(decor.transform, terrain, clearance, palette, 28);
         }
 
         private static void SpawnRockCluster(Transform parent, Terrain terrain, float cx, float cz, int seed, UrpMaterialConverter.MaterialPalette palette)
@@ -1690,7 +1735,7 @@ namespace Gamora.LastSignal.EditorTools
             GameObject cloudsRoot = new GameObject("SkyClouds");
             cloudsRoot.transform.SetParent(env, false);
 
-            for (int i = 0; i < 14; i++)
+            for (int i = 0; i < 8; i++)
             {
                 float cx = ((i * 53) % 360) - 180f;
                 float cz = ((i * 89) % 320) - 160f;
@@ -1721,7 +1766,6 @@ namespace Gamora.LastSignal.EditorTools
             Vector3[] flockCenters =
             {
                 new Vector3(-28f, 20f, 4f),
-                new Vector3(0f, 18f, 0f),
                 new Vector3(34f, 24f, 16f)
             };
 
@@ -1732,7 +1776,7 @@ namespace Gamora.LastSignal.EditorTools
             int birdIdx = 0;
             for (int f = 0; f < flockCenters.Length; f++)
             {
-                for (int b = 0; b < 5; b++)
+                for (int b = 0; b < 3; b++)
                 {
                     birdIdx++;
                     GameObject bird = new GameObject($"IslandBird_{birdIdx}");
@@ -2014,6 +2058,632 @@ namespace Gamora.LastSignal.EditorTools
             go.AddComponent<StoryZoneTrigger>().Configure(chapter, objectiveText, bannerText, once: true);
         }
 
+        private static void CreateBoatAndDocks(
+            Transform env,
+            Terrain terrain,
+            SpatialPlacementUtility.ClearanceTracker clearance,
+            UrpMaterialConverter.MaterialPalette palette)
+        {
+            // One natural lagoon dock on the west channel shore + one boat floating in open water.
+            if (!TryFindLagoonDockSite(terrain, clearance, out Vector3 shorePos, out float yawTowardWater, out Vector3 boatPos))
+            {
+                shorePos = new Vector3(-8.6f, Mathf.Max(0.12f, SpatialPlacementUtility.SampleSurfaceY(terrain, -8.6f, -10.2f)), -10.2f);
+                yawTowardWater = 90f; // face +X into lagoon
+                boatPos = new Vector3(-4.8f, SpatialPlacementUtility.WaterLevelY - 0.04f, -10.2f);
+            }
+
+            Material dockMat = palette.DockPlank != null ? palette.DockPlank : palette.BoatWood;
+            GameObject dock = BuildNaturalLagoonDock(env, clearance, dockMat, shorePos, yawTowardWater);
+
+            float waterY = SpatialPlacementUtility.WaterLevelY - 0.04f;
+            // Park boat at the OUTER dock end so player can walk the planks and press [E]
+            Vector3 dockEnd = dock.transform.TransformPoint(new Vector3(0f, 0f, 5.6f));
+            boatPos = dockEnd + dock.transform.forward * 2.2f;
+            boatPos.y = waterY;
+
+            float terrainAtBoat = SpatialPlacementUtility.EvaluateIslandWorldHeight(boatPos.x, boatPos.z);
+            int safety = 0;
+            while (terrainAtBoat > -0.35f && safety < 8)
+            {
+                boatPos += dock.transform.forward * 0.6f;
+                boatPos.y = waterY;
+                terrainAtBoat = SpatialPlacementUtility.EvaluateIslandWorldHeight(boatPos.x, boatPos.z);
+                safety++;
+            }
+
+            // Bow faces the dock so boarding feels natural
+            float boatYaw = yawTowardWater + 180f;
+            CreateRideableBoat(
+                env, clearance, palette, "Survivor_Skiff", PolyWoodBoatFbx,
+                boatPos.x, boatPos.z, boatYaw, waterY, 1.35f,
+                seatLocal: new Vector3(0f, 0.85f, -0.2f));
+        }
+
+        private static bool TryFindLagoonDockSite(
+            Terrain terrain,
+            SpatialPlacementUtility.ClearanceTracker clearance,
+            out Vector3 shorePos,
+            out float yawTowardWater,
+            out Vector3 boatPos)
+        {
+            shorePos = Vector3.zero;
+            boatPos = Vector3.zero;
+            yawTowardWater = 90f;
+
+            // Prefer south-west lagoon bank (away from bridge + buildable pier)
+            float bestScore = float.MinValue;
+            bool found = false;
+
+            for (float z = -14f; z <= -6f; z += 0.5f)
+            {
+                for (float x = -10.5f; x <= -7.2f; x += 0.4f)
+                {
+                    float h = SpatialPlacementUtility.SampleSurfaceY(terrain, x, z);
+                    if (h < 0.08f || h > 0.55f) continue;
+                    if (clearance.HasOverlap(x, z, 3.2f, out _)) continue;
+
+                    // Water should open toward +X (central channel)
+                    float waterH = SpatialPlacementUtility.EvaluateIslandWorldHeight(x + 4.2f, z);
+                    if (waterH > -0.45f) continue;
+
+                    float score = (0.35f - Mathf.Abs(h - 0.22f)) * 10f - Mathf.Abs(z + 10f) * 0.15f;
+                    if (score > bestScore)
+                    {
+                        bestScore = score;
+                        found = true;
+                        shorePos = new Vector3(x, Mathf.Max(h, SpatialPlacementUtility.WaterLevelY + 0.1f), z);
+                        yawTowardWater = 90f;
+                        boatPos = new Vector3(x + 4.6f, SpatialPlacementUtility.WaterLevelY - 0.04f, z);
+                    }
+                }
+            }
+
+            return found;
+        }
+
+        private static GameObject BuildNaturalLagoonDock(
+            Transform env,
+            SpatialPlacementUtility.ClearanceTracker clearance,
+            Material dockMat,
+            Vector3 shorePos,
+            float yawTowardWater)
+        {
+            GameObject dock = new GameObject("Dock_Lagoon");
+            dock.transform.SetParent(env, false);
+            dock.transform.position = shorePos;
+            dock.transform.rotation = Quaternion.Euler(0f, yawTowardWater, 0f);
+
+            const int planks = 5;
+            for (int i = 0; i < planks; i++)
+            {
+                float z = 0.55f + i * 1.15f;
+                GameObject plank = CreateVisualBox(
+                    dock.transform, $"DockPlank_{i}",
+                    new Vector3(0f, 0.07f, z),
+                    new Vector3(2.05f, 0.12f, 1.05f),
+                    dockMat);
+                plank.AddComponent<BoxCollider>();
+
+                CreateVisualCylinder(
+                    dock.transform, $"Pile_L_{i}",
+                    new Vector3(-0.85f, -0.45f, z),
+                    new Vector3(0.14f, 0.85f, 0.14f),
+                    Quaternion.identity, dockMat);
+                CreateVisualCylinder(
+                    dock.transform, $"Pile_R_{i}",
+                    new Vector3(0.85f, -0.45f, z),
+                    new Vector3(0.14f, 0.85f, 0.14f),
+                    Quaternion.identity, dockMat);
+            }
+
+            // End bumper + rope cleat for readability
+            CreateVisualBox(dock.transform, "DockBumper", new Vector3(0f, 0.18f, planks * 1.15f + 0.2f), new Vector3(2.1f, 0.2f, 0.18f), dockMat);
+            CreateVisualBox(dock.transform, "Cleat", new Vector3(-0.55f, 0.2f, 1.1f), new Vector3(0.28f, 0.1f, 0.16f), dockMat);
+
+            GameObject lantern = CreateVisualBox(
+                dock.transform, "DockLantern",
+                new Vector3(0.8f, 1.05f, 0.7f),
+                new Vector3(0.16f, 0.2f, 0.16f),
+                UrpMaterialConverter.GetOrCreateEmissiveIndicator("LS_LanternGlow", new Color(1f, 0.78f, 0.35f)));
+            Light dl = lantern.AddComponent<Light>();
+            dl.type = LightType.Point;
+            dl.color = new Color(1f, 0.82f, 0.42f);
+            dl.range = 7f;
+            dl.intensity = 1.4f;
+            lantern.AddComponent<LighthouseBeaconRotor>().ConfigureFlicker(dl, 4.2f, 0.7f);
+
+            clearance.Reserve(dock.transform.position, 3.4f, "Dock_Lagoon");
+            clearance.Reserve(dock.transform.TransformPoint(new Vector3(0f, 0f, 3.5f)), 2.4f, "Dock_Lagoon_End");
+            return dock;
+        }
+
+        private static void CreateRideableBoat(
+            Transform env,
+            SpatialPlacementUtility.ClearanceTracker clearance,
+            UrpMaterialConverter.MaterialPalette palette,
+            string name,
+            string boatFbx,
+            float x,
+            float z,
+            float yaw,
+            float waterY,
+            float targetHeight,
+            Vector3 seatLocal)
+        {
+            GameObject boat = new GameObject(name);
+            boat.transform.SetParent(env, false);
+            boat.transform.position = new Vector3(x, waterY, z);
+            boat.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+
+            GameObject source = AssetDatabase.LoadAssetAtPath<GameObject>(boatFbx);
+            if (source != null)
+            {
+                GameObject visual = Object.Instantiate(source);
+                visual.name = "BoatVisual";
+                visual.transform.SetParent(boat.transform, false);
+                visual.transform.localPosition = Vector3.zero;
+                visual.transform.localRotation = Quaternion.identity;
+
+                Collider[] cols = visual.GetComponentsInChildren<Collider>(true);
+                for (int i = 0; i < cols.Length; i++)
+                {
+                    if (cols[i] != null) Object.DestroyImmediate(cols[i]);
+                }
+
+                // Convert pack materials to URP (keep PolyPack albedo) — do not wipe with flat wood
+                UrpMaterialConverter.EnsureUrpMaterials(visual, null);
+                if (palette.PolyBoat != null)
+                {
+                    // If conversion left blank/pink slots, paint with textured PolyBoat
+                    Renderer[] rs = visual.GetComponentsInChildren<Renderer>(true);
+                    for (int i = 0; i < rs.Length; i++)
+                    {
+                        if (rs[i] == null) continue;
+                        Material[] mats = rs[i].sharedMaterials;
+                        bool need = mats == null || mats.Length == 0;
+                        if (!need)
+                        {
+                            for (int m = 0; m < mats.Length; m++)
+                            {
+                                if (mats[m] == null || mats[m].shader == null || !mats[m].shader.name.Contains("Universal"))
+                                {
+                                    need = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if (need) rs[i].sharedMaterial = palette.PolyBoat;
+                    }
+                }
+
+                Bounds b = SpatialPlacementUtility.MeasureRendererBounds(visual);
+                float h = Mathf.Max(0.05f, b.size.y);
+                float scale = targetHeight / h;
+                visual.transform.localScale = Vector3.one * scale;
+                b = SpatialPlacementUtility.MeasureRendererBounds(visual);
+                visual.transform.position += new Vector3(
+                    boat.transform.position.x - b.center.x,
+                    (waterY + 0.02f) - b.min.y,
+                    boat.transform.position.z - b.center.z);
+            }
+            else
+            {
+                Debug.LogWarning($"[LAST SIGNAL] Missing boat FBX {boatFbx}, using procedural hull.");
+                Transform visualRoot = new GameObject("BoatVisual").transform;
+                visualRoot.SetParent(boat.transform, false);
+                CreateVisualBox(visualRoot, "Hull", new Vector3(0f, 0.18f, 0f), new Vector3(1.55f, 0.28f, 3.6f), palette.PolyBoat != null ? palette.PolyBoat : palette.BoatWood);
+            }
+
+            GameObject seat = new GameObject("SeatPoint");
+            seat.transform.SetParent(boat.transform, false);
+            seat.transform.localPosition = seatLocal;
+
+            GameObject exit = new GameObject("ExitPoint");
+            exit.transform.SetParent(boat.transform, false);
+            exit.transform.localPosition = new Vector3(1.7f, 0.25f, 0f);
+
+            BoxCollider col = boat.AddComponent<BoxCollider>();
+            col.center = new Vector3(0f, 0.5f, 0f);
+            col.size = new Vector3(1.9f, 1.2f, 3.8f);
+
+            IslandBoatController controller = boat.AddComponent<IslandBoatController>();
+            controller.Configure(seat.transform, exit.transform, waterY);
+            clearance.Reserve(boat.transform.position, 2.8f, name);
+        }
+
+        private static void PlaceIslandPackDecor(
+            Transform env,
+            Terrain terrain,
+            SpatialPlacementUtility.ClearanceTracker clearance,
+            UrpMaterialConverter.MaterialPalette palette)
+        {
+            GameObject root = new GameObject("IslandPackDecor");
+            root.transform.SetParent(env, false);
+
+            // Sparse beach props only — keep clear of dock / boat / trees
+            Material chestMat = palette.DeskWood;
+            PlaceOptionalGrounded(root.transform, terrain, clearance, IslandChestFbx, "Island_Chest_Camp", -28.4f, -6.8f, 25f, 0.55f, chestMat, 1.1f);
+            PlaceOptionalGrounded(root.transform, terrain, clearance, IslandCoconutFbx, "Coconut_A", -27.2f, -5.6f, 10f, 0.25f, palette.BoatWood, 0.45f);
+            PlaceOptionalGrounded(root.transform, terrain, clearance, IslandCoconutFbx, "Coconut_B", -25.8f, -7.1f, 70f, 0.25f, palette.BoatWood, 0.45f);
+            PlaceOptionalGrounded(root.transform, terrain, clearance, IslandBranchFbx, "Driftwood_Branch", -31.2f, -1.5f, 120f, 0.35f, palette.DeskWood, 0.8f);
+
+            // Trees far inland only
+            PlaceOptionalPrefab(root.transform, terrain, clearance, IslandTreeAPrefab, "IslandTree_A1", -36.5f, -12.5f, 25f, 1.05f);
+            PlaceOptionalPrefab(root.transform, terrain, clearance, IslandTreeBPrefab, "IslandTree_B2", 30.5f, 15.8f, -100f, 1.15f);
+        }
+
+        private static void PlaceOptionalGrounded(
+            Transform parent,
+            Terrain terrain,
+            SpatialPlacementUtility.ClearanceTracker clearance,
+            string assetPath,
+            string name,
+            float x,
+            float z,
+            float yaw,
+            float height,
+            Material fallback,
+            float reserve)
+        {
+            if (clearance.HasOverlap(x, z, reserve, out _)) return;
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(assetPath) == null) return;
+            GameObject go = SpatialPlacementUtility.PlaceGroundedModel(
+                assetPath, parent, name, terrain, x, z, yaw,
+                targetHeight: height, sinkOffset: 0.01f, fallbackMat: fallback);
+            if (go != null) clearance.Reserve(go.transform.position, reserve, name);
+        }
+
+        private static void PlaceOptionalPrefab(
+            Transform parent,
+            Terrain terrain,
+            SpatialPlacementUtility.ClearanceTracker clearance,
+            string prefabPath,
+            string name,
+            float x,
+            float z,
+            float yaw,
+            float scaleMul)
+        {
+            if (clearance.HasOverlap(x, z, 1.8f, out _)) return;
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+            if (prefab == null) return;
+
+            float y = SpatialPlacementUtility.SampleSurfaceY(terrain, x, z);
+            if (y < 0.8f) return; // never plant trees on beach/dock shore
+            GameObject go = Object.Instantiate(prefab);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.position = new Vector3(x, y, z);
+            go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            go.transform.localScale *= scaleMul;
+            UrpMaterialConverter.EnsureUrpMaterials(go, null);
+            clearance.Reserve(go.transform.position, 1.8f, name);
+        }
+
+        private static void SpawnSeaFishSchools(
+            Transform env,
+            Terrain terrain,
+            UrpMaterialConverter.MaterialPalette palette)
+        {
+            GameObject root = new GameObject("SeaLife_FishSchools");
+            root.transform.SetParent(env, false);
+
+            // Only deep lagoon channel water (visible under the bridge)
+            Vector3[] centers =
+            {
+                new Vector3(0f, -0.35f, -4.5f),
+                new Vector3(0.5f, -0.32f, 5.5f)
+            };
+
+            for (int s = 0; s < centers.Length; s++)
+            {
+                float seabed = SpatialPlacementUtility.EvaluateIslandWorldHeight(centers[s].x, centers[s].z);
+                if (seabed > -0.8f)
+                {
+                    centers[s] = new Vector3(0f, -0.35f, s == 0 ? -3f : 3f);
+                }
+
+                GameObject school = new GameObject($"FishSchool_{s + 1}");
+                school.transform.SetParent(root.transform, false);
+                school.transform.position = centers[s];
+
+                int count = 6;
+                var fishTf = new System.Collections.Generic.List<Transform>(count);
+                for (int i = 0; i < count; i++)
+                {
+                    Transform fish = SpawnOneFish(school.transform, centers[s], i, palette);
+                    if (fish != null) fishTf.Add(fish);
+                }
+
+                SeaFishSchool ai = school.AddComponent<SeaFishSchool>();
+                ai.Configure(fishTf.ToArray(), centers[s], radius: 4.2f, speed: 1.55f + s * 0.25f);
+            }
+
+            _ = terrain;
+        }
+
+        private static Transform SpawnOneFish(Transform parent, Vector3 center, int index, UrpMaterialConverter.MaterialPalette palette)
+        {
+            GameObject fishGo = null;
+            Material bodyMat = (index % 3) switch
+            {
+                0 => palette.FishBodyA,
+                1 => palette.FishBodyB,
+                _ => palette.FishBodyC
+            };
+
+            string[] prefabPaths =
+            {
+                "Assets/Art/Environment/LowPolyFish/Floreswa/Prefabs/fish01.prefab",
+                "Assets/Art/Environment/LowPolyFish/Floreswa/Prefabs/fish02.prefab",
+                "Assets/Art/Environment/LowPolyFish/Floreswa/Prefabs/fish03.prefab"
+            };
+
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPaths[index % prefabPaths.Length]);
+            if (prefab != null)
+            {
+                fishGo = Object.Instantiate(prefab);
+                fishGo.name = $"LP_Fish_{index + 1}";
+            }
+            else
+            {
+                string lowPath = LowPolyFishFbx[index % LowPolyFishFbx.Length];
+                GameObject lowSrc = AssetDatabase.LoadAssetAtPath<GameObject>(lowPath);
+                if (lowSrc != null)
+                {
+                    fishGo = Object.Instantiate(lowSrc);
+                    fishGo.name = $"LP_Fish_{index + 1}";
+                }
+            }
+
+            if (fishGo == null)
+            {
+                fishGo = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                fishGo.name = $"FishProxy_{index + 1}";
+                Object.DestroyImmediate(fishGo.GetComponent<Collider>());
+                fishGo.transform.localScale = new Vector3(0.22f, 0.14f, 0.55f);
+            }
+
+            // Opaque bright fish body — never water material (invisible underwater)
+            UrpMaterialConverter.EnsureUrpMaterials(fishGo, bodyMat);
+            Renderer[] rs = fishGo.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < rs.Length; i++)
+            {
+                if (rs[i] == null) continue;
+                rs[i].sharedMaterial = bodyMat;
+                rs[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                rs[i].receiveShadows = false;
+            }
+
+            Bounds b = SpatialPlacementUtility.MeasureRendererBounds(fishGo);
+            float longest = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+            float targetLen = Random.Range(0.85f, 1.25f);
+            if (longest > 0.001f)
+            {
+                fishGo.transform.localScale = fishGo.transform.localScale * (targetLen / longest);
+            }
+
+            fishGo.transform.SetParent(parent, false);
+            Vector2 xz = Random.insideUnitCircle * 2.4f;
+            fishGo.transform.position = center + new Vector3(xz.x, Random.Range(-0.12f, 0.12f), xz.y);
+            fishGo.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+            return fishGo.transform;
+        }
+
+        private static void PlaceVisibleSurvivalMedkit(
+            Transform env,
+            Terrain terrain,
+            SpatialPlacementUtility.ClearanceTracker clearance,
+            UrpMaterialConverter.MaterialPalette palette)
+        {
+            float x = -28.8f;
+            float z = -3.4f;
+            if (clearance.HasOverlap(x, z, 0.9f, out _))
+            {
+                x = -27.5f;
+                z = -1.8f;
+            }
+
+            float y = SpatialPlacementUtility.SampleSurfaceY(terrain, x, z);
+            GameObject kit = new GameObject("SurvivalMedkit_Camp");
+            kit.transform.SetParent(env, false);
+            kit.transform.position = new Vector3(x, y + 0.35f, z);
+
+            GameObject box = CreateVisualBox(kit.transform, "MedkitCase", Vector3.zero, new Vector3(0.55f, 0.28f, 0.4f), palette.MedkitBright);
+            CreateVisualBox(kit.transform, "MedkitCross", new Vector3(0f, 0.16f, 0.21f), new Vector3(0.22f, 0.06f, 0.04f), palette.MedkitBright);
+            CreateVisualBox(kit.transform, "MedkitCrossV", new Vector3(0f, 0.16f, 0.21f), new Vector3(0.06f, 0.22f, 0.04f), palette.MedkitBright);
+            _ = box;
+
+            Light glow = kit.AddComponent<Light>();
+            glow.type = LightType.Point;
+            glow.color = new Color(1f, 0.35f, 0.35f);
+            glow.range = 4.5f;
+            glow.intensity = 1.3f;
+
+            SphereCollider col = kit.AddComponent<SphereCollider>();
+            col.isTrigger = false;
+            col.radius = 0.55f;
+
+            CollectibleItem item = kit.AddComponent<CollectibleItem>();
+            item.Configure(ItemId.Medkit);
+            clearance.Reserve(kit.transform.position, 0.9f, "SurvivalMedkit_Camp");
+        }
+
+        private static void PlaceLandmarkStorytellingProps(
+            Transform env,
+            Terrain terrain,
+            SpatialPlacementUtility.ClearanceTracker clearance,
+            UrpMaterialConverter.MaterialPalette palette)
+        {
+            GameObject root = new GameObject("LandmarkStoryProps");
+            root.transform.SetParent(env, false);
+
+            // Beach Start — washed-up crates, warning stake, lantern clutter
+            PlaceGroundedDrum(root.transform, terrain, clearance, palette, "Beach_OilDrum_A", -28.8f, -1.6f, palette.RustMetal, tip: true);
+            PlaceGroundedDrum(root.transform, terrain, clearance, palette, "Beach_OilDrum_B", -24.2f, 2.4f, palette.CorrugatedMetal, tip: false);
+            PlaceWarningSign(root.transform, terrain, clearance, palette, "Beach_SalvageSign", -29.5f, 5.2f, "SALVAGE", 35f);
+            PlaceGroundedLantern(root.transform, terrain, clearance, palette, "Beach_CampLantern", -26.0f, -6.2f);
+            PlaceRockProp(root.transform, terrain, clearance, palette, "Beach_RockPile", -31.2f, 1.5f, 0.85f);
+
+            // Bridge approaches
+            PlaceWarningSign(root.transform, terrain, clearance, palette, "Bridge_WestWarn", -8.4f, 1.8f, "BRIDGE", -20f);
+            PlaceWarningSign(root.transform, terrain, clearance, palette, "Bridge_EastWarn", 8.6f, -1.6f, "QUARANTINE", 160f);
+            PlaceGroundedLantern(root.transform, terrain, clearance, palette, "Bridge_EastLantern", 7.8f, 1.4f);
+            PlaceGroundedDrum(root.transform, terrain, clearance, palette, "Bridge_EastDrum", 10.2f, -2.4f, palette.GeneratorMetal, tip: false);
+
+            // Generator Station industrial clutter
+            PlaceGroundedDrum(root.transform, terrain, clearance, palette, "Gen_FuelDrum_A", 13.8f, -4.2f, palette.RustMetal, tip: false);
+            PlaceGroundedDrum(root.transform, terrain, clearance, palette, "Gen_FuelDrum_B", 11.0f, -7.1f, palette.Flag, tip: true);
+            PlaceWarningSign(root.transform, terrain, clearance, palette, "Gen_HighVoltageSign", 14.4f, -6.8f, "HIGH VOLT", -40f);
+            PlaceGroundedCrateProp(root.transform, terrain, clearance, palette, "Gen_ToolCrate", 10.6f, -3.8f, 25f);
+            PlaceGroundedLantern(root.transform, terrain, clearance, palette, "Gen_WorkLantern", 13.0f, -6.6f);
+
+            // Quarantine Ruins / Trail storytelling fill
+            PlaceWarningSign(root.transform, terrain, clearance, palette, "Ruins_BiohazardSign", 18.6f, -10.2f, "INFECTED", 40f);
+            PlaceGroundedDrum(root.transform, terrain, clearance, palette, "Ruins_HazardDrum", 23.4f, -14.0f, palette.Flag, tip: false);
+            PlaceGroundedCrateProp(root.transform, terrain, clearance, palette, "Ruins_SupplyScatter", 19.8f, -15.2f, -55f);
+            PlaceRockProp(root.transform, terrain, clearance, palette, "Ruins_Rubble", 22.8f, -10.5f, 1.1f);
+            PlaceWarningSign(root.transform, terrain, clearance, palette, "Trail_NorthWarn", 16.4f, 10.8f, "KEEP OUT", -110f);
+            PlaceGroundedDrum(root.transform, terrain, clearance, palette, "Trail_Barrel", 21.2f, 14.0f, palette.RustMetal, tip: true);
+            PlaceGroundedLantern(root.transform, terrain, clearance, palette, "Trail_Lantern", 17.6f, 13.2f);
+
+            // Radio Overlook & Lighthouse headland
+            PlaceGroundedCrateProp(root.transform, terrain, clearance, palette, "Overlook_SpareParts", 27.6f, 7.2f, 70f);
+            PlaceGroundedDrum(root.transform, terrain, clearance, palette, "Overlook_Drum", 31.2f, 4.0f, palette.CorrugatedMetal, tip: false);
+            PlaceGroundedLantern(root.transform, terrain, clearance, palette, "Overlook_Lantern", 28.4f, 3.6f);
+            PlaceWarningSign(root.transform, terrain, clearance, palette, "Overlook_SignalSign", 30.6f, 7.4f, "TX SITE", -90f);
+            PlaceRockProp(root.transform, terrain, clearance, palette, "Lighthouse_CliffRock_A", 32.6f, 19.4f, 1.25f);
+            PlaceRockProp(root.transform, terrain, clearance, palette, "Lighthouse_CliffRock_B", 35.8f, 18.2f, 0.95f);
+            PlaceGroundedLantern(root.transform, terrain, clearance, palette, "Lighthouse_PathLantern", 32.2f, 16.5f);
+        }
+
+        private static void PlaceGroundedDrum(
+            Transform parent,
+            Terrain terrain,
+            SpatialPlacementUtility.ClearanceTracker clearance,
+            UrpMaterialConverter.MaterialPalette palette,
+            string name,
+            float x,
+            float z,
+            Material bodyMat,
+            bool tip)
+        {
+            if (clearance.HasOverlap(x, z, 0.85f, out _)) return;
+            float y = SpatialPlacementUtility.SampleSurfaceY(terrain, x, z);
+            GameObject drum = new GameObject(name);
+            drum.transform.SetParent(parent, false);
+            drum.transform.position = new Vector3(x, y, z);
+            if (tip) drum.transform.rotation = Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 78f);
+            else drum.transform.rotation = Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f);
+
+            GameObject body = CreateVisualCylinder(drum.transform, "DrumBody", tip ? new Vector3(0f, 0.28f, 0f) : new Vector3(0f, 0.48f, 0f),
+                new Vector3(0.58f, tip ? 0.32f : 0.48f, 0.58f), Quaternion.identity, bodyMat);
+            body.AddComponent<CapsuleCollider>();
+            CreateVisualCylinder(drum.transform, "DrumRim", tip ? new Vector3(0f, 0.55f, 0f) : new Vector3(0f, 0.94f, 0f),
+                new Vector3(0.62f, 0.03f, 0.62f), Quaternion.identity, palette.CorrugatedMetal);
+            clearance.Reserve(drum.transform.position, 0.85f, name);
+        }
+
+        private static void PlaceWarningSign(
+            Transform parent,
+            Terrain terrain,
+            SpatialPlacementUtility.ClearanceTracker clearance,
+            UrpMaterialConverter.MaterialPalette palette,
+            string name,
+            float x,
+            float z,
+            string label,
+            float yaw)
+        {
+            if (clearance.HasOverlap(x, z, 0.7f, out _)) return;
+            float y = SpatialPlacementUtility.SampleSurfaceY(terrain, x, z);
+            GameObject sign = new GameObject(name);
+            sign.transform.SetParent(parent, false);
+            sign.transform.position = new Vector3(x, y, z);
+            sign.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            CreateVisualCylinder(sign.transform, "Post", new Vector3(0f, 0.75f, 0f), new Vector3(0.07f, 0.75f, 0.07f), Quaternion.identity, palette.CorrugatedMetal);
+            CreateVisualBox(sign.transform, "Board", new Vector3(0f, 1.45f, 0f), new Vector3(0.85f, 0.48f, 0.06f), palette.Flag);
+            CreateVisualBox(sign.transform, "BoardAccent", new Vector3(0f, 1.45f, -0.04f), new Vector3(0.72f, 0.08f, 0.02f),
+                UrpMaterialConverter.GetOrCreateEmissiveIndicator("LS_QuarantineWarn", new Color(1f, 0.35f, 0.12f)));
+            CapsuleCollider col = sign.AddComponent<CapsuleCollider>();
+            col.center = new Vector3(0f, 0.85f, 0f);
+            col.radius = 0.22f;
+            col.height = 1.7f;
+            clearance.Reserve(sign.transform.position, 0.7f, name);
+            _ = label;
+        }
+
+        private static void PlaceGroundedLantern(
+            Transform parent,
+            Terrain terrain,
+            SpatialPlacementUtility.ClearanceTracker clearance,
+            UrpMaterialConverter.MaterialPalette palette,
+            string name,
+            float x,
+            float z)
+        {
+            if (clearance.HasOverlap(x, z, 0.55f, out _)) return;
+            float y = SpatialPlacementUtility.SampleSurfaceY(terrain, x, z);
+            GameObject lantern = new GameObject(name);
+            lantern.transform.SetParent(parent, false);
+            lantern.transform.position = new Vector3(x, y, z);
+            CreateVisualCylinder(lantern.transform, "Pole", new Vector3(0f, 0.55f, 0f), new Vector3(0.06f, 0.55f, 0.06f), Quaternion.identity, palette.DeskWood);
+            GameObject bulb = CreateVisualBox(lantern.transform, "LanternBulb", new Vector3(0f, 1.15f, 0f), new Vector3(0.18f, 0.22f, 0.18f),
+                UrpMaterialConverter.GetOrCreateEmissiveIndicator("LS_LanternGlow", new Color(1f, 0.78f, 0.35f)));
+            Light light = bulb.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = new Color(1f, 0.82f, 0.42f);
+            light.range = 7.5f;
+            light.intensity = 1.8f;
+            bulb.AddComponent<LighthouseBeaconRotor>().ConfigureFlicker(light, 4.5f, 0.85f);
+            clearance.Reserve(lantern.transform.position, 0.55f, name);
+            _ = palette;
+        }
+
+        private static void PlaceRockProp(
+            Transform parent,
+            Terrain terrain,
+            SpatialPlacementUtility.ClearanceTracker clearance,
+            UrpMaterialConverter.MaterialPalette palette,
+            string name,
+            float x,
+            float z,
+            float scale)
+        {
+            if (clearance.HasOverlap(x, z, 0.9f * scale, out _)) return;
+            float y = SpatialPlacementUtility.SampleSurfaceY(terrain, x, z);
+            GameObject rock = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            rock.name = name;
+            rock.transform.SetParent(parent, false);
+            rock.transform.position = new Vector3(x, y + 0.18f * scale, z);
+            rock.transform.localScale = new Vector3(1.1f, 0.55f, 0.9f) * scale;
+            rock.transform.rotation = Quaternion.Euler(UnityEngine.Random.Range(-12f, 12f), UnityEngine.Random.Range(0f, 360f), UnityEngine.Random.Range(-8f, 8f));
+            Renderer r = rock.GetComponent<Renderer>();
+            if (r != null) r.sharedMaterial = palette.MossRock != null ? palette.MossRock : palette.Cliff;
+            clearance.Reserve(rock.transform.position, 0.9f * scale, name);
+        }
+
+        private static void PlaceGroundedCrateProp(
+            Transform parent,
+            Terrain terrain,
+            SpatialPlacementUtility.ClearanceTracker clearance,
+            UrpMaterialConverter.MaterialPalette palette,
+            string name,
+            float x,
+            float z,
+            float yaw)
+        {
+            if (clearance.HasOverlap(x, z, 0.75f, out _)) return;
+            float y = SpatialPlacementUtility.SampleSurfaceY(terrain, x, z);
+            GameObject crate = CreateVisualBox(parent, name, Vector3.zero, new Vector3(0.75f, 0.55f, 0.65f), palette.OfficialCrate != null ? palette.OfficialCrate : palette.DeskWood);
+            crate.transform.position = new Vector3(x, y + 0.28f, z);
+            crate.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            BoxCollider col = crate.AddComponent<BoxCollider>();
+            col.center = Vector3.zero;
+            col.size = Vector3.one;
+            clearance.Reserve(crate.transform.position, 0.75f, name);
+        }
+
         private static void PlaceQuarantineZone(
             Transform env,
             Terrain terrain,
@@ -2091,7 +2761,9 @@ namespace Gamora.LastSignal.EditorTools
                 MakeGroundedSocket(terrain, clearance, -20.0f,   4.5f,  25f, "CrateSocket_WestA"),
                 MakeGroundedSocket(terrain, clearance, -15.5f, -10.5f, -35f, "CrateSocket_WestB"),
                 MakeGroundedSocket(terrain, clearance, -33.0f,  -9.0f,  60f, "CrateSocket_WestC"),
-                MakeGroundedSocket(terrain, clearance, -14.0f,   7.5f, -75f, "CrateSocket_WestD")
+                MakeGroundedSocket(terrain, clearance, -14.0f,   7.5f, -75f, "CrateSocket_WestD"),
+                MakeGroundedSocket(terrain, clearance, -22.5f,  -7.8f,  12f, "CrateSocket_WestE"),
+                MakeGroundedSocket(terrain, clearance, -36.0f,  -2.5f, -48f, "CrateSocket_WestF")
             };
 
             CrateLayoutShuffler.CrateSocket[] eastSockets =
@@ -2099,16 +2771,49 @@ namespace Gamora.LastSignal.EditorTools
                 MakeGroundedSocket(terrain, clearance, 15.0f,   8.5f,  145f, "CrateSocket_EastA"),
                 MakeGroundedSocket(terrain, clearance, 23.5f,  -8.5f, -120f, "CrateSocket_EastB"),
                 MakeGroundedSocket(terrain, clearance, 21.0f, -14.0f,   18f, "CrateSocket_EastC"),
-                MakeGroundedSocket(terrain, clearance, 12.5f,  10.5f,  -55f, "CrateSocket_EastD")
+                MakeGroundedSocket(terrain, clearance, 12.5f,  10.5f,  -55f, "CrateSocket_EastD"),
+                MakeGroundedSocket(terrain, clearance, 18.5f,  -4.5f,  90f, "CrateSocket_EastE"),
+                MakeGroundedSocket(terrain, clearance, 26.0f,  11.0f, -30f, "CrateSocket_EastF")
             };
 
             GameObject go = new GameObject("CrateRandomizer");
             go.transform.SetParent(env, false);
-            go.AddComponent<CrateLayoutShuffler>().Configure(
+            CrateLayoutShuffler shuffler = go.AddComponent<CrateLayoutShuffler>();
+            shuffler.Configure(
                 new[] { westFuse, westCell },
                 westSockets,
                 new[] { eastModule, eastSupply },
                 eastSockets);
+
+            // Secondary prop sockets for subtle camp clutter reshuffle each run
+            Transform[] secondary = new Transform[0];
+            var secondaryList = new System.Collections.Generic.List<Transform>();
+            Transform storyRoot = env.Find("LandmarkStoryProps");
+            if (storyRoot != null)
+            {
+                for (int i = 0; i < storyRoot.childCount; i++)
+                {
+                    Transform c = storyRoot.GetChild(i);
+                    if (c != null && (c.name.Contains("Lantern") || c.name.Contains("Crate") || c.name.Contains("Drum")))
+                    {
+                        secondaryList.Add(c);
+                    }
+                }
+            }
+
+            secondary = secondaryList.ToArray();
+            CrateLayoutShuffler.CrateSocket[] secondarySockets =
+            {
+                MakeGroundedSocket(terrain, clearance, -27.5f, -3.2f, 20f, "SecSocket_A"),
+                MakeGroundedSocket(terrain, clearance, -23.8f, 4.5f, -40f, "SecSocket_B"),
+                MakeGroundedSocket(terrain, clearance, 11.5f, -4.8f, 55f, "SecSocket_C"),
+                MakeGroundedSocket(terrain, clearance, 14.8f, -7.2f, -15f, "SecSocket_D"),
+                MakeGroundedSocket(terrain, clearance, 20.2f, -11.5f, 100f, "SecSocket_E"),
+                MakeGroundedSocket(terrain, clearance, 18.0f, 13.5f, -70f, "SecSocket_F"),
+                MakeGroundedSocket(terrain, clearance, 28.8f, 6.5f, 35f, "SecSocket_G"),
+                MakeGroundedSocket(terrain, clearance, 31.5f, 16.8f, -100f, "SecSocket_H")
+            };
+            shuffler.ConfigureSecondary(secondary, secondarySockets);
         }
 
         private static CrateLayoutShuffler.CrateSocket MakeGroundedSocket(

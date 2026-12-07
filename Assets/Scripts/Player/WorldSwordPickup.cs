@@ -4,15 +4,19 @@ namespace Gamora.LastSignal
 {
     /// <summary>
     /// Physical thrown/dropped Survival Sword in the world.
-    /// Can hit crates/trees when thrown, and be picked back up with [E].
+    /// Can hit crates/trees when thrown, be recalled with [G], or picked up with [E].
     /// </summary>
     public class WorldSwordPickup : MonoBehaviour, IInteractable
     {
-        [SerializeField] private string pickupPrompt = "Pick up Survival Sword [E]";
+        [SerializeField] private string pickupPrompt = "Pick up Survival Sword [E]  |  [G] Recall";
         private bool canStrikeOnImpact = true;
         private PlayerInteractor thrower;
+        private SurvivalSwordController ownerSword;
         private TrailRenderer flightTrail;
         private Light beaconLight;
+        private Rigidbody body;
+        private bool settled;
+        private float settleTimer;
 
         public string InteractionPrompt => pickupPrompt;
 
@@ -20,9 +24,12 @@ namespace Gamora.LastSignal
         {
             thrower = owner;
             canStrikeOnImpact = enableThrowImpact;
+            body = GetComponent<Rigidbody>();
+            settleTimer = 0f;
+            settled = false;
 
             Transform visual = transform.Find("SwordVisual");
-            if (visual != null)
+            if (visual != null && enableThrowImpact)
             {
                 flightTrail = ProceduralVfxFactory.AttachBladeTrail(visual, new Vector3(0f, 0.64f, 0f));
                 if (flightTrail != null) flightTrail.emitting = true;
@@ -33,17 +40,60 @@ namespace Gamora.LastSignal
                 beaconLight = gameObject.AddComponent<Light>();
                 beaconLight.type = LightType.Point;
                 beaconLight.color = new Color(0.58f, 0.86f, 1f);
-                beaconLight.range = 4.2f;
-                beaconLight.intensity = 1.6f;
+                beaconLight.range = 3.6f;
+                beaconLight.intensity = 1.25f;
             }
+        }
+
+        public void BindOwnerSword(SurvivalSwordController owner)
+        {
+            ownerSword = owner;
+            ownerSword?.RegisterThrownSword(this);
+        }
+
+        private void OnDestroy()
+        {
+            ownerSword?.ClearThrownSword(this);
         }
 
         private void Update()
         {
             if (beaconLight != null)
             {
-                beaconLight.intensity = 1.25f + 0.65f * Mathf.Sin(Time.time * 4.5f);
+                beaconLight.intensity = 1.05f + 0.45f * Mathf.Sin(Time.time * 4.5f);
             }
+
+            if (settled || body == null) return;
+
+            // After a short settle window, freeze so the sword cannot bounce away
+            if (body.linearVelocity.magnitude < 0.35f && body.angularVelocity.magnitude < 0.8f)
+            {
+                settleTimer += Time.deltaTime;
+                if (settleTimer >= 0.18f)
+                {
+                    FreezeOnGround();
+                }
+            }
+            else
+            {
+                settleTimer = 0f;
+            }
+
+            // Hard clamp runaway velocities from bad terrain collisions
+            if (body.linearVelocity.magnitude > 6f)
+            {
+                body.linearVelocity = body.linearVelocity.normalized * 2.2f;
+            }
+        }
+
+        private void FreezeOnGround()
+        {
+            settled = true;
+            if (flightTrail != null) flightTrail.emitting = false;
+            body.linearVelocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
+            body.isKinematic = true;
+            body.collisionDetectionMode = CollisionDetectionMode.Discrete;
         }
 
         public bool CanInteract(PlayerInteractor interactor)
@@ -63,6 +113,7 @@ namespace Gamora.LastSignal
 
             if (sword != null)
             {
+                sword.ClearThrownSword(this);
                 sword.EquipSword();
             }
 
@@ -73,7 +124,17 @@ namespace Gamora.LastSignal
 
         private void OnCollisionEnter(Collision collision)
         {
-            if (!canStrikeOnImpact || collision.relativeVelocity.magnitude < 3.0f)
+            // Soft drops settle immediately on first solid hit
+            if (!canStrikeOnImpact)
+            {
+                if (!settled && body != null && collision.relativeVelocity.magnitude < 4.5f)
+                {
+                    FreezeOnGround();
+                }
+                return;
+            }
+
+            if (collision.relativeVelocity.magnitude < 3.0f)
             {
                 return;
             }

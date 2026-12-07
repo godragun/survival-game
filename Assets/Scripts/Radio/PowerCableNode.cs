@@ -22,6 +22,8 @@ namespace Gamora.LastSignal
 
         private bool connected;
         private MaterialPropertyBlock propertyBlock;
+        private float energyPhase;
+        private float wrongFlash;
 
         public int NodeIndex => nodeIndex;
         public bool IsConnected => connected;
@@ -55,6 +57,24 @@ namespace Gamora.LastSignal
             ApplyVisual();
         }
 
+        private void Update()
+        {
+            if (wrongFlash > 0f)
+            {
+                wrongFlash -= Time.deltaTime;
+            }
+
+            energyPhase += Time.deltaTime * (connected ? 4.5f : 1.8f);
+            if (connected || (network != null && network.IsSourcePowered && network.CanConnect(this)))
+            {
+                ApplyVisual();
+            }
+            else if (wrongFlash > 0f)
+            {
+                ApplyVisual();
+            }
+        }
+
         public void Configure(PowerCableNetwork owner, int index)
         {
             network = owner;
@@ -79,6 +99,12 @@ namespace Gamora.LastSignal
             if (connected || network == null)
             {
                 return;
+            }
+
+            if (network.IsSourcePowered && !network.CanConnect(this))
+            {
+                wrongFlash = 0.55f;
+                ProceduralSfx.PlayAtPoint("minigame_tick", transform.position, 0.45f);
             }
 
             network.TryConnect(this);
@@ -113,15 +139,24 @@ namespace Gamora.LastSignal
             }
 
             bool sourceReady = network != null && network.IsSourcePowered;
+            bool isNext = sourceReady && network != null && network.CanConnect(this);
             Color nodeColor = connected ? connectedColor : (sourceReady ? readyColor : disconnectedColor);
+            if (wrongFlash > 0f && !connected)
+            {
+                nodeColor = Color.Lerp(nodeColor, new Color(1f, 0.15f, 0.1f), Mathf.PingPong(wrongFlash * 10f, 1f));
+            }
+
+            float chase = 0.55f + 0.45f * Mathf.Sin(energyPhase + nodeIndex * 0.85f);
             Color emission = connected
-                ? connectedColor * 1.9f
-                : (sourceReady && network.CanConnect(this) ? readyColor * 0.9f : Color.black);
+                ? connectedColor * (1.4f + chase * 0.9f)
+                : (isNext ? readyColor * (0.55f + chase * 0.7f) : Color.black);
 
             if (statusLight != null)
             {
                 statusLight.color = nodeColor;
-                statusLight.intensity = connected ? 2.4f : (sourceReady ? 1.1f : 0.3f);
+                statusLight.intensity = connected
+                    ? 2.0f + chase * 1.1f
+                    : (isNext ? 1.0f + chase * 0.8f : (sourceReady ? 0.55f : 0.25f));
             }
 
             if (targetRenderer == null)
@@ -140,13 +175,19 @@ namespace Gamora.LastSignal
 
             if (linkedCableRenderers != null)
             {
-                Color cableColor = connected ? connectedColor : new Color(0.20f, 0.20f, 0.22f);
-                Color cableEmission = connected ? connectedColor * 1.4f : Color.black;
-
                 for (int i = 0; i < linkedCableRenderers.Length; i++)
                 {
                     Renderer r = linkedCableRenderers[i];
                     if (r == null) continue;
+
+                    float segChase = 0.5f + 0.5f * Mathf.Sin(energyPhase * 1.4f - i * 0.9f + nodeIndex);
+                    Color cableColor = connected
+                        ? Color.Lerp(new Color(0.12f, 0.45f, 0.28f), connectedColor, 0.55f + segChase * 0.45f)
+                        : new Color(0.20f, 0.20f, 0.22f);
+                    Color cableEmission = connected
+                        ? connectedColor * (0.9f + segChase * 1.2f)
+                        : Color.black;
+
                     r.GetPropertyBlock(propertyBlock);
                     propertyBlock.SetColor("_BaseColor", cableColor);
                     propertyBlock.SetColor("_Color", cableColor);

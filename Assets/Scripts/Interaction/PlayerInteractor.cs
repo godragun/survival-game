@@ -138,6 +138,16 @@ namespace Gamora.LastSignal
                 }
             }
 
+            // Nearby rideable boat assist (no need to aim perfectly at the hull)
+            if (found == null)
+            {
+                IslandBoatController nearBoat = FindNearbyBoat(transform.position, 5.5f);
+                if (nearBoat != null && nearBoat.CanInteract(this))
+                {
+                    found = nearBoat;
+                }
+            }
+
             if (drawDebugRay)
             {
                 Debug.DrawRay(rayOrigin.position, rayOrigin.forward * interactRange, found != null ? Color.green : Color.red);
@@ -194,6 +204,27 @@ namespace Gamora.LastSignal
         private void OnDisable()
         {
             ClearTarget();
+        }
+
+        private static IslandBoatController FindNearbyBoat(Vector3 origin, float radius)
+        {
+            Collider[] cols = Physics.OverlapSphere(origin, radius, ~0, QueryTriggerInteraction.Collide);
+            IslandBoatController best = null;
+            float bestDist = float.MaxValue;
+            for (int i = 0; i < cols.Length; i++)
+            {
+                if (cols[i] == null) continue;
+                IslandBoatController boat = cols[i].GetComponentInParent<IslandBoatController>();
+                if (boat == null || boat.IsOccupied) continue;
+                float d = (boat.transform.position - origin).sqrMagnitude;
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    best = boat;
+                }
+            }
+
+            return best;
         }
     }
 }

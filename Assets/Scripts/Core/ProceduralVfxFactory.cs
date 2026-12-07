@@ -185,7 +185,10 @@ namespace Gamora.LastSignal
             fx.transform.position = worldPos;
 
             ParticleSystem ps = fx.AddComponent<ParticleSystem>();
+            // Configure while stopped to avoid "duration while playing" console spam
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = ps.main;
+            main.playOnAwake = false;
             main.duration = lifetime;
             main.loop = false;
             main.startLifetime = new ParticleSystem.MinMaxCurve(lifetime * 0.65f, lifetime * 1.15f);

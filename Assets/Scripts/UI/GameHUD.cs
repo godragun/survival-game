@@ -4,8 +4,8 @@ using UnityEngine.UI;
 namespace Gamora.LastSignal
 {
     /// <summary>
-    /// Full offline HUD: objective card, prompt, parts/cable/safety bar, signal progress,
-    /// Pause panel (P), Victory panel (Replay), and GameOver panel (Retry).
+    /// Full offline HUD: objective card, toast layer, prompt, parts/cable/safety bar, signal progress,
+    /// Pause panel (P/Esc), Victory panel (Replay), and GameOver panel (Retry).
     /// </summary>
     public class GameHUD : MonoBehaviour
     {
@@ -23,6 +23,7 @@ namespace Gamora.LastSignal
         [Header("HUD Widgets")]
         [SerializeField] private Text chapterText;
         [SerializeField] private Text objectiveText;
+        [SerializeField] private Text toastText;
         [SerializeField] private Text promptText;
         [SerializeField] private Text inventoryText;
         [SerializeField] private Text controlsHintText;
@@ -40,6 +41,13 @@ namespace Gamora.LastSignal
         private Image hitmarkerImage;
         private float hitmarkerTimer;
         private Color hitmarkerBaseColor = Color.white;
+        private float promptPulse;
+        private CanvasGroup pauseGroup;
+        private CanvasGroup victoryGroup;
+        private CanvasGroup gameOverGroup;
+        private float pauseAlpha;
+        private float victoryAlpha;
+        private float gameOverAlpha;
 
         [Header("End & Pause Screens")]
         [SerializeField] private GameObject pausePanel;
@@ -54,6 +62,7 @@ namespace Gamora.LastSignal
         private void Awake()
         {
             AutoWire();
+            EnsurePanelGroups();
             HookEvents();
             RefreshStaticVisibility(GameStateManager.Instance != null
                 ? GameStateManager.Instance.CurrentState
@@ -71,9 +80,11 @@ namespace Gamora.LastSignal
             {
                 Transform playerTf = playerController != null ? playerController.transform : null;
                 string nav = objectiveTracker.BuildNavigationHint(playerTf, inventory, generatorStation, powerNetwork, radioStation);
+                DayNightCycle dayNight = FindAnyObjectByType<DayNightCycle>();
+                string clock = dayNight != null ? $"   |   {dayNight.PhaseLabel}" : string.Empty;
                 chapterText.text = string.IsNullOrEmpty(nav)
-                    ? objectiveTracker.CurrentChapterTitle
-                    : $"{objectiveTracker.CurrentChapterTitle}   |   {nav}";
+                    ? $"{objectiveTracker.CurrentChapterTitle}{clock}"
+                    : $"{objectiveTracker.CurrentChapterTitle}   |   {nav}{clock}";
             }
 
             if (objectiveText != null && objectiveTracker != null)
@@ -81,14 +92,45 @@ namespace Gamora.LastSignal
                 objectiveText.text = objectiveTracker.CurrentObjective;
             }
 
+            // Separate toast layer so chapter objectives stay readable during cues
+            if (toastText != null && objectiveTracker != null)
+            {
+                bool showToast = objectiveTracker.HasTransientMessage;
+                toastText.enabled = showToast;
+                if (showToast)
+                {
+                    toastText.text = objectiveTracker.TransientMessage;
+                }
+
+                if (toastText.transform.parent != null && toastText.transform.parent.name == "ToastBackground")
+                {
+                    toastText.transform.parent.gameObject.SetActive(showToast);
+                }
+            }
+            else if (objectiveText != null && objectiveTracker != null && objectiveTracker.HasTransientMessage)
+            {
+                // Fallback if toast widget wasn't wired (older scenes)
+                objectiveText.text = objectiveTracker.TransientMessage;
+            }
+
             if (promptText != null)
             {
                 string prompt = playerInteractor != null ? playerInteractor.CurrentPrompt : string.Empty;
+                bool hasPrompt = !string.IsNullOrEmpty(prompt);
                 promptText.text = prompt;
-                promptText.enabled = !string.IsNullOrEmpty(prompt);
+                promptText.enabled = hasPrompt;
+                promptPulse = hasPrompt
+                    ? Mathf.MoveTowards(promptPulse, 1f, Time.unscaledDeltaTime * 6f)
+                    : Mathf.MoveTowards(promptPulse, 0f, Time.unscaledDeltaTime * 8f);
+
                 if (promptText.transform.parent != null && promptText.transform.parent.name == "PromptBackground")
                 {
-                    promptText.transform.parent.gameObject.SetActive(!string.IsNullOrEmpty(prompt));
+                    GameObject bg = promptText.transform.parent.gameObject;
+                    bg.SetActive(hasPrompt || promptPulse > 0.01f);
+                    CanvasGroup cg = bg.GetComponent<CanvasGroup>();
+                    if (cg == null) cg = bg.AddComponent<CanvasGroup>();
+                    cg.alpha = promptPulse;
+                    bg.transform.localScale = Vector3.one * Mathf.Lerp(0.96f, 1f, promptPulse);
                 }
             }
 
@@ -101,8 +143,8 @@ namespace Gamora.LastSignal
             {
                 bool unlocked = playerController != null && !playerController.IsCursorLocked;
                 controlsHintText.text = unlocked
-                    ? "Mouse Unlocked — Click to look  |  WASD Move  |  Click Sword  |  G Throw  |  H Heal  |  T Light  |  E Interact  |  P Pause"
-                    : "WASD Move  |  Shift Sprint  |  Space Jump/Swim  |  Click Sword  |  G Throw  |  H Heal  |  T Light  |  E Interact  |  P Pause";
+                    ? "Mouse Unlocked — Click to look  |  WASD Move  |  Click Sword  |  G Throw/Recall  |  H Heal  |  T Light  |  E Boat/Interact  |  P/Esc Pause"
+                    : "WASD Move  |  Shift Sprint  |  Space Jump/Swim  |  Click Sword  |  G Throw/Recall  |  H Heal  |  T Light  |  E Boat/Interact  |  P/Esc Pause";
             }
 
             if (healthSlider != null && playerHealth != null)
@@ -176,6 +218,38 @@ namespace Gamora.LastSignal
                     signalLabel.text = $"Transmitting Rescue Signal... {Mathf.RoundToInt(radioStation.SignalProgress * 100f)}%";
                 }
             }
+
+            UpdatePanelFades();
+        }
+
+        private void UpdatePanelFades()
+        {
+            GameState state = gameStateManager != null ? gameStateManager.CurrentState : GameState.Exploring;
+            float dt = Time.unscaledDeltaTime * 7.5f;
+            pauseAlpha = Mathf.MoveTowards(pauseAlpha, state == GameState.Paused ? 1f : 0f, dt);
+            victoryAlpha = Mathf.MoveTowards(victoryAlpha, state == GameState.Victory ? 1f : 0f, dt);
+            gameOverAlpha = Mathf.MoveTowards(gameOverAlpha, state == GameState.GameOver ? 1f : 0f, dt);
+
+            ApplyGroup(pausePanel, pauseGroup, pauseAlpha);
+            ApplyGroup(victoryPanel, victoryGroup, victoryAlpha);
+            ApplyGroup(gameOverPanel, gameOverGroup, gameOverAlpha);
+        }
+
+        private static void ApplyGroup(GameObject panel, CanvasGroup group, float alpha)
+        {
+            if (panel == null) return;
+            bool visible = alpha > 0.01f;
+            if (panel.activeSelf != visible)
+            {
+                panel.SetActive(visible);
+            }
+
+            if (group != null)
+            {
+                group.alpha = alpha;
+                group.interactable = alpha > 0.85f;
+                group.blocksRaycasts = alpha > 0.05f;
+            }
         }
 
         public void BindRuntime(
@@ -210,6 +284,7 @@ namespace Gamora.LastSignal
             if (oxLabel != null) oxygenLabel = oxLabel;
             if (waterTint != null) underwaterTint = waterTint;
             AutoWire();
+            EnsurePanelGroups();
             HookEvents();
         }
 
@@ -229,7 +304,58 @@ namespace Gamora.LastSignal
             {
                 MiniGameOverlayController.EnsureOnCanvas(transform);
                 EnsureRuntimeVitalsFallback();
+                EnsureToastWidget();
             }
+        }
+
+        private void EnsureToastWidget()
+        {
+            if (toastText != null || gameplayHudRoot == null) return;
+
+            Font font = objectiveText != null ? objectiveText.font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+
+            GameObject toastBg = new GameObject("ToastBackground");
+            toastBg.transform.SetParent(gameplayHudRoot.transform, false);
+            RectTransform rt = toastBg.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.18f, 0.72f);
+            rt.anchorMax = new Vector2(0.82f, 0.80f);
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            Image img = toastBg.AddComponent<Image>();
+            img.color = new Color(0.05f, 0.09f, 0.12f, 0.82f);
+            img.raycastTarget = false;
+
+            GameObject toastGo = new GameObject("ToastText");
+            toastGo.transform.SetParent(toastBg.transform, false);
+            RectTransform tRt = toastGo.AddComponent<RectTransform>();
+            tRt.anchorMin = Vector2.zero;
+            tRt.anchorMax = Vector2.one;
+            tRt.offsetMin = new Vector2(12f, 4f);
+            tRt.offsetMax = new Vector2(-12f, -4f);
+            toastText = toastGo.AddComponent<Text>();
+            toastText.font = font;
+            toastText.fontSize = 22;
+            toastText.fontStyle = FontStyle.Bold;
+            toastText.alignment = TextAnchor.MiddleCenter;
+            toastText.color = new Color(1f, 0.93f, 0.62f);
+            toastText.raycastTarget = false;
+            toastBg.SetActive(false);
+        }
+
+        private void EnsurePanelGroups()
+        {
+            pauseGroup = EnsureGroup(pausePanel);
+            victoryGroup = EnsureGroup(victoryPanel);
+            gameOverGroup = EnsureGroup(gameOverPanel);
+        }
+
+        private static CanvasGroup EnsureGroup(GameObject panel)
+        {
+            if (panel == null) return null;
+            CanvasGroup cg = panel.GetComponent<CanvasGroup>();
+            if (cg == null) cg = panel.AddComponent<CanvasGroup>();
+            return cg;
         }
 
         private void EnsureRuntimeVitalsFallback()
@@ -403,25 +529,31 @@ namespace Gamora.LastSignal
 
         private void RefreshStaticVisibility(GameState state)
         {
-            bool gameplay = state == GameState.Exploring || state == GameState.SignalTransmitting;
+            bool gameplay = state == GameState.Exploring || state == GameState.SignalTransmitting || state == GameState.MiniGame;
             if (gameplayHudRoot != null)
             {
-                gameplayHudRoot.SetActive(gameplay);
+                gameplayHudRoot.SetActive(gameplay || state == GameState.Paused);
             }
 
-            if (pausePanel != null)
+            // Soft fades are driven in UpdatePanelFades; keep active state in sync for first frame.
+            if (state == GameState.Paused)
             {
-                pausePanel.SetActive(state == GameState.Paused);
+                pauseAlpha = Mathf.Max(pauseAlpha, 0.05f);
+                if (pausePanel != null) pausePanel.transform.SetAsLastSibling();
             }
 
-            if (victoryPanel != null)
+            if (state == GameState.Victory)
             {
-                victoryPanel.SetActive(state == GameState.Victory);
+                victoryAlpha = Mathf.Max(victoryAlpha, 0.05f);
+                MiniGameOverlayController.Instance?.ForceClose(silent: true);
+                if (victoryPanel != null) victoryPanel.transform.SetAsLastSibling();
             }
 
-            if (gameOverPanel != null)
+            if (state == GameState.GameOver)
             {
-                gameOverPanel.SetActive(state == GameState.GameOver);
+                gameOverAlpha = Mathf.Max(gameOverAlpha, 0.05f);
+                MiniGameOverlayController.Instance?.ForceClose(silent: true);
+                if (gameOverPanel != null) gameOverPanel.transform.SetAsLastSibling();
             }
         }
 
@@ -435,12 +567,17 @@ namespace Gamora.LastSignal
 
         private void Restart()
         {
+            // Always clear the mini-game raycast blocker before scene reload so Replay is clickable
+            MiniGameOverlayController.Instance?.ForceClose(silent: true);
+            pauseAlpha = victoryAlpha = gameOverAlpha = 0f;
+
             if (gameStateManager != null)
             {
                 gameStateManager.RestartGame();
             }
             else
             {
+                Time.timeScale = 1f;
                 UnityEngine.SceneManagement.SceneManager.LoadScene(
                     UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
             }

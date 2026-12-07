@@ -203,6 +203,10 @@ namespace Gamora.LastSignal
 
             SurvivalSwordController sword = pivot.AddComponent<SurvivalSwordController>();
             sword.Bind(pivot.transform, model, interactor, startEquipped: true);
+
+            SwordViewmodelIK viewIk = pivot.AddComponent<SwordViewmodelIK>();
+            Transform camPivot = cameraTransform.parent != null ? cameraTransform.parent : cameraTransform;
+            viewIk.Bind(pivot.transform, camPivot);
         }
 
         private static void CreateCrate(Transform parent, string name, Vector3 position, ItemId item)
@@ -266,6 +270,12 @@ namespace Gamora.LastSignal
             GameObject promptBg = CreateUIPanel(gameplayRoot.transform, "PromptBackground", new Vector2(0.28f, 0.13f), new Vector2(0.72f, 0.20f), new Color(0.05f, 0.08f, 0.12f, 0.78f), false);
             Text promptText = CreateText(promptBg.transform, "PromptText", Vector2.zero, Vector2.one, 24, TextAnchor.MiddleCenter, FontStyle.Bold);
             promptText.color = new Color(1f, 0.92f, 0.55f);
+
+            // Separate toast/banner layer (does not overwrite chapter objective)
+            GameObject toastBg = CreateUIPanel(gameplayRoot.transform, "ToastBackground", new Vector2(0.18f, 0.72f), new Vector2(0.82f, 0.80f), new Color(0.05f, 0.09f, 0.12f, 0.82f), false);
+            Text toastText = CreateText(toastBg.transform, "ToastText", Vector2.zero, Vector2.one, 22, TextAnchor.MiddleCenter, FontStyle.Bold);
+            toastText.color = new Color(1f, 0.93f, 0.62f);
+            toastBg.SetActive(false);
 
             // Bottom-left Inventory & Status Card
             GameObject invBg = CreateUIPanel(gameplayRoot.transform, "InventoryCard", new Vector2(0.02f, 0.02f), new Vector2(0.66f, 0.105f), new Color(0.05f, 0.08f, 0.12f, 0.74f), false);
@@ -351,6 +361,7 @@ namespace Gamora.LastSignal
             GameHUD hud = canvasGo.AddComponent<GameHUD>();
             SetField(hud, "chapterText", chapterText);
             SetField(hud, "objectiveText", objectiveText);
+            SetField(hud, "toastText", toastText);
             SetField(hud, "promptText", promptText);
             SetField(hud, "inventoryText", inventoryText);
             SetField(hud, "signalSlider", slider);
@@ -366,8 +377,7 @@ namespace Gamora.LastSignal
             SetField(hud, "victoryReplayButton", victoryBtn);
             SetField(hud, "gameOverRetryButton", gameOverBtn);
             hud.BindRuntime(objectives, interactor, inventory, radio, gsm, generator, network, pausePanel, pauseResumeBtn, pauseRestartBtn, controlsHint, oxSlider, oxLabel, waterTint);
-            MiniGameOverlayController.EnsureOnCanvas(canvasGo.transform);
-            MiniGameOverlayController.EnsureOnCanvas(canvasGo.transform);
+            MiniGameOverlayController.EnsureOnCanvas(canvasGo.transform)?.ForceClose(silent: true);
         }
 
         private static GameObject CreatePausePanel(Transform parent)
@@ -375,7 +385,7 @@ namespace Gamora.LastSignal
             GameObject panel = CreateUIPanel(parent, "PausePanel", Vector2.zero, Vector2.one, new Color(0f, 0f, 0f, 0.76f), true);
             CreateText(panel.transform, "Title", new Vector2(0.25f, 0.65f), new Vector2(0.75f, 0.78f), 46, TextAnchor.MiddleCenter, FontStyle.Bold).text = "GAME PAUSED";
             CreateText(panel.transform, "Body", new Vector2(0.2f, 0.54f), new Vector2(0.8f, 0.64f), 22, TextAnchor.MiddleCenter, FontStyle.Normal).text =
-                "Press [P] or [Esc] to resume exploring the island.";
+                "Press [P] or [Esc] to resume. [G] recalls a thrown sword.";
 
             GameObject resumeGo = CreateUIPanel(panel.transform, "ResumeButton", new Vector2(0.38f, 0.40f), new Vector2(0.62f, 0.49f), new Color(0.15f, 0.55f, 0.35f, 1f), true);
             Button resumeBtn = resumeGo.AddComponent<Button>();

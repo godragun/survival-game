@@ -7,7 +7,7 @@ namespace Gamora.LastSignal
 {
     /// <summary>
     /// First-person Survival Sword controller: realistic 3D sword viewmodel, Left-Click slash,
-    /// [G] to throw the sword into the world, and [E] to pick it back up.
+    /// [G] to drop / recall the sword, and [E] to pick it back up.
     /// </summary>
     public class SurvivalSwordController : MonoBehaviour
     {
@@ -16,20 +16,26 @@ namespace Gamora.LastSignal
         [SerializeField] private PlayerInteractor interactor;
         [SerializeField] private GameObject swordVisualRoot;
 
-        [Header("Swing & Throw")]
+        [Header("Swing & Drop")]
         [SerializeField] private float swingCooldown = 0.34f;
         [SerializeField] private float swingDuration = 0.24f;
-        [SerializeField] private float throwSpeed = 16f;
         [SerializeField] private float swordDamage = 35f;
         [SerializeField] private float meleeHitRange = 3.0f;
         [SerializeField] private bool hasSword = true;
+        [SerializeField] private float recallMaxRange = 28f;
 
         private Vector3 baseLocalPos;
         private Quaternion baseLocalRot;
         private float cooldownTimer;
         private float swingTimer;
         private bool swingActive;
+        private bool meleeHitResolved;
         private TrailRenderer bladeTrail;
+        private WorldSwordPickup thrownSword;
+        private float equipBlend = 1f;
+        private bool equipTweening;
+        private float throwWindup;
+        private bool throwPending;
 
         public bool HasSword => hasSword;
         public bool IsSwinging => swingActive;
@@ -81,24 +87,59 @@ namespace Gamora.LastSignal
         public void EquipSword()
         {
             hasSword = true;
+            thrownSword = null;
+            equipBlend = 0f;
+            equipTweening = true;
             RefreshVisibility();
+            if (swordPivot != null)
+            {
+                swordPivot.localPosition = baseLocalPos + new Vector3(0.25f, -0.35f, -0.2f);
+                swordPivot.localRotation = baseLocalRot * Quaternion.Euler(55f, -20f, 10f);
+            }
+        }
+
+        public void RegisterThrownSword(WorldSwordPickup pickup)
+        {
+            thrownSword = pickup;
+        }
+
+        public void ClearThrownSword(WorldSwordPickup pickup)
+        {
+            if (thrownSword == pickup)
+            {
+                thrownSword = null;
+            }
         }
 
         public void ThrowSword()
         {
-            if (!hasSword) return;
+            if (!hasSword || throwPending) return;
 
+            throwPending = true;
+            throwWindup = 0.12f;
+            swingActive = false;
+            if (bladeTrail != null) bladeTrail.emitting = false;
+        }
+
+        private void CompleteThrow()
+        {
+            throwPending = false;
             hasSword = false;
             swingActive = false;
             RefreshVisibility();
 
-            Camera cam = Camera.main;
-            Vector3 origin = cam != null ? cam.transform.position + cam.transform.forward * 0.85f - cam.transform.up * 0.1f : transform.position + transform.forward;
-            Vector3 forward = cam != null ? cam.transform.forward : transform.forward;
+            // Soft drop at the player's feet — no launch bounce across the map
+            Transform body = transform.root != null ? transform.root : transform;
+            Vector3 forward = body.forward;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.001f) forward = Vector3.forward;
+            forward.Normalize();
 
-            GameObject worldSword = new GameObject("Thrown_SurvivalSword");
+            Vector3 origin = body.position + forward * 0.65f + Vector3.up * 0.95f;
+
+            GameObject worldSword = new GameObject("Dropped_SurvivalSword");
             worldSword.transform.position = origin;
-            worldSword.transform.rotation = Quaternion.LookRotation(forward) * Quaternion.Euler(75f, 0f, 0f);
+            worldSword.transform.rotation = Quaternion.Euler(12f, body.eulerAngles.y, 78f);
 
             SwordMeshFactory.BuildSwordVisualHierarchy(worldSword.transform, "SwordVisual");
 
@@ -106,17 +147,59 @@ namespace Gamora.LastSignal
             col.center = new Vector3(0f, 0.22f, 0f);
             col.size = new Vector3(0.18f, 0.92f, 0.22f);
 
+            PhysicsMaterial noBounce = new PhysicsMaterial("SwordDropNoBounce")
+            {
+                bounciness = 0f,
+                dynamicFriction = 0.95f,
+                staticFriction = 0.95f,
+                bounceCombine = PhysicsMaterialCombine.Minimum,
+                frictionCombine = PhysicsMaterialCombine.Maximum
+            };
+            col.material = noBounce;
+
             Rigidbody rb = worldSword.AddComponent<Rigidbody>();
-            rb.mass = 1.2f;
-            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-            rb.linearVelocity = forward * throwSpeed + Vector3.up * 2.4f;
-            rb.angularVelocity = worldSword.transform.right * 14f;
+            rb.mass = 2.4f;
+            rb.linearDamping = 4.5f;
+            rb.angularDamping = 6.5f;
+            rb.collisionDetectionMode = CollisionDetectionMode.Continuous;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+            rb.linearVelocity = Vector3.down * 1.2f + forward * 0.35f;
+            rb.angularVelocity = Vector3.zero;
+            rb.maxAngularVelocity = 4f;
 
             WorldSwordPickup pickup = worldSword.AddComponent<WorldSwordPickup>();
-            pickup.Initialize(interactor, enableThrowImpact: true);
+            pickup.Initialize(interactor, enableThrowImpact: false);
+            thrownSword = pickup;
+            pickup.BindOwnerSword(this);
 
-            ProceduralSfx.PlayAtPoint("sword_swing", origin, 0.65f);
-            FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage("Threw Survival Sword! Walk up and press [E] to pick it up.", 2.6f);
+            ProceduralSfx.PlayAtPoint("pickup", origin, 0.4f);
+            FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage("Sword dropped. [G] Recall  |  [E] Pick up", 2.2f);
+        }
+
+        public void RecallSword()
+        {
+            if (hasSword || thrownSword == null) return;
+
+            Vector3 from = thrownSword.transform.position;
+            float dist = Vector3.Distance(from, transform.position);
+            if (dist > recallMaxRange)
+            {
+                FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage("Sword too far to recall — walk closer or press [E].", 2.2f);
+                return;
+            }
+
+            WorldSwordPickup pickup = thrownSword;
+            thrownSword = null;
+            if (pickup != null)
+            {
+                ProceduralVfxFactory.SpawnSwordImpactBurst(from);
+                Destroy(pickup.gameObject);
+            }
+
+            EquipSword();
+            ProceduralSfx.PlayAtPoint("pickup", transform.position, 0.75f);
+            FindAnyObjectByType<FirstPersonPlayerController>()?.AddCameraImpulse(-0.45f, 0f, 0.2f);
+            FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage("Sword recalled!", 1.6f);
         }
 
         private void Update()
@@ -128,15 +211,38 @@ namespace Gamora.LastSignal
 
             if (cooldownTimer > 0f) cooldownTimer -= Time.deltaTime;
 
-            if (hasSword && Cursor.lockState == CursorLockMode.Locked)
+            if (throwPending)
+            {
+                throwWindup -= Time.deltaTime;
+                float t = 1f - Mathf.Clamp01(throwWindup / 0.12f);
+                swordPivot.localPosition = baseLocalPos + new Vector3(-0.12f * t, 0.08f * t, -0.18f * t);
+                swordPivot.localRotation = baseLocalRot * Quaternion.Euler(-28f * t, 18f * t, -12f * t);
+                if (throwWindup <= 0f)
+                {
+                    CompleteThrow();
+                }
+
+                return;
+            }
+
+            if (Cursor.lockState == CursorLockMode.Locked)
             {
                 if (ReadThrowPressed())
                 {
-                    ThrowSword();
-                    return;
+                    if (hasSword)
+                    {
+                        ThrowSword();
+                        return;
+                    }
+
+                    if (thrownSword != null)
+                    {
+                        RecallSword();
+                        return;
+                    }
                 }
 
-                if (ReadSwingPressed() && cooldownTimer <= 0f)
+                if (hasSword && ReadSwingPressed() && cooldownTimer <= 0f)
                 {
                     TriggerSwing();
                 }
@@ -154,9 +260,9 @@ namespace Gamora.LastSignal
             cooldownTimer = swingCooldown;
             swingTimer = swingDuration;
             swingActive = true;
+            meleeHitResolved = false;
             if (bladeTrail != null) bladeTrail.emitting = true;
             ProceduralSfx.PlayAtPoint("sword_swing", transform.position, 0.45f);
-            PerformMeleeHitCheck();
         }
 
         private void PerformMeleeHitCheck()
@@ -170,7 +276,6 @@ namespace Gamora.LastSignal
             ZombieEnemy bestTarget = null;
             float bestDistSq = float.MaxValue;
 
-            // Point-blank overlap check so zombies right in front of the player always register hits
             Collider[] nearCols = Physics.OverlapSphere(origin + forward * 1.1f, 1.05f, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < nearCols.Length; i++)
             {
@@ -184,7 +289,6 @@ namespace Gamora.LastSignal
                 }
             }
 
-            // Extended forward sweep past props/terrain
             if (bestTarget == null)
             {
                 RaycastHit[] hits = Physics.SphereCastAll(origin, 0.58f, forward, meleeHitRange, ~0, QueryTriggerInteraction.Ignore);
@@ -228,11 +332,38 @@ namespace Gamora.LastSignal
 
         private void AnimateSword()
         {
+            if (equipTweening)
+            {
+                equipBlend = Mathf.MoveTowards(equipBlend, 1f, Time.deltaTime * 7.5f);
+                float e = Mathf.SmoothStep(0f, 1f, equipBlend);
+                swordPivot.localPosition = Vector3.Lerp(
+                    baseLocalPos + new Vector3(0.25f, -0.35f, -0.2f),
+                    baseLocalPos,
+                    e);
+                swordPivot.localRotation = Quaternion.Slerp(
+                    baseLocalRot * Quaternion.Euler(55f, -20f, 10f),
+                    baseLocalRot,
+                    e);
+                if (equipBlend >= 0.999f)
+                {
+                    equipTweening = false;
+                }
+
+                return;
+            }
+
             if (swingActive)
             {
                 swingTimer -= Time.deltaTime;
                 float t = 1f - Mathf.Clamp01(swingTimer / Mathf.Max(0.01f, swingDuration));
                 float arc = Mathf.Sin(t * Mathf.PI);
+
+                // Resolve hit near mid-arc for satisfying timing
+                if (!meleeHitResolved && t >= 0.38f)
+                {
+                    meleeHitResolved = true;
+                    PerformMeleeHitCheck();
+                }
 
                 swordPivot.localPosition = baseLocalPos + new Vector3(-0.20f * arc, -0.08f * arc, 0.22f * arc);
                 swordPivot.localRotation = baseLocalRot * Quaternion.Euler(64f * arc, -48f * arc, 38f * arc);
@@ -240,8 +371,14 @@ namespace Gamora.LastSignal
                 if (swingTimer <= 0f)
                 {
                     swingActive = false;
+                    if (!meleeHitResolved)
+                    {
+                        PerformMeleeHitCheck();
+                    }
+
                     if (bladeTrail != null) bladeTrail.emitting = false;
                 }
+
                 return;
             }
 

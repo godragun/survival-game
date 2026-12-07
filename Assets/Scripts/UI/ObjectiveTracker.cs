@@ -25,7 +25,10 @@ namespace Gamora.LastSignal
         [SerializeField] private string transientMessage = string.Empty;
 
         public StoryChapter CurrentChapter => currentChapter;
-        public string CurrentObjective => string.IsNullOrEmpty(transientMessage) ? currentObjective : transientMessage;
+        /// <summary>Stable chapter objective — never overwritten by transient toasts.</summary>
+        public string CurrentObjective => currentObjective;
+        /// <summary>Ephemeral toast/banner text for HUD toast layer.</summary>
+        public string TransientMessage => transientMessage;
         public bool HasTransientMessage => !string.IsNullOrEmpty(transientMessage);
 
         public float ElapsedSeconds { get; private set; }

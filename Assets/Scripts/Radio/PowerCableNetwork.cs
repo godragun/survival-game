@@ -17,6 +17,7 @@ namespace Gamora.LastSignal
         [SerializeField] private int nextExpectedIndex;
 
         private MaterialPropertyBlock propertyBlock;
+        private float finalCablePhase;
 
         public event Action OnPowerRestored;
 
@@ -36,6 +37,17 @@ namespace Gamora.LastSignal
             IsSourcePowered = sourceGenerator == null || sourceGenerator.IsRunning;
             RebuildNodes();
             UpdateFinalCableVisual(false);
+        }
+
+        private void Update()
+        {
+            if (!HasPower || finalCableRenderers == null || finalCableRenderers.Length == 0)
+            {
+                return;
+            }
+
+            finalCablePhase += Time.deltaTime * 3.8f;
+            UpdateFinalCableVisual(true);
         }
 
         public void BindGenerator(GeneratorStation generator, Renderer[] finalSegments)
@@ -201,13 +213,19 @@ namespace Gamora.LastSignal
                 propertyBlock = new MaterialPropertyBlock();
             }
 
-            Color c = powered ? new Color(0.18f, 0.95f, 0.45f) : new Color(0.18f, 0.18f, 0.2f);
-            Color em = powered ? new Color(0.15f, 0.85f, 0.35f) * 1.6f : Color.black;
-
             for (int i = 0; i < finalCableRenderers.Length; i++)
             {
                 Renderer r = finalCableRenderers[i];
                 if (r == null) continue;
+
+                float chase = powered ? 0.55f + 0.45f * Mathf.Sin(finalCablePhase - i * 0.75f) : 0f;
+                Color c = powered
+                    ? Color.Lerp(new Color(0.10f, 0.42f, 0.26f), new Color(0.22f, 1f, 0.52f), chase)
+                    : new Color(0.18f, 0.18f, 0.2f);
+                Color em = powered
+                    ? new Color(0.15f, 0.95f, 0.42f) * (1.2f + chase * 1.4f)
+                    : Color.black;
+
                 r.GetPropertyBlock(propertyBlock);
                 propertyBlock.SetColor("_BaseColor", c);
                 propertyBlock.SetColor("_Color", c);

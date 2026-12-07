@@ -12,7 +12,6 @@ namespace Gamora.LastSignal
     /// Provides two tactical mini-games built procedurally inside HUD_Canvas:
     ///   1. Signal Tuning & Frequency Lock (MilitaryRadioStation finale)
     ///   2. Power Relay Circuit Alignment (final power relay or locked military crate)
-    /// Supports both Mouse UI sliders/buttons and Keyboard tuning (A/D, Q/E, 1/2/3, Space, Esc).
     /// </summary>
     public class MiniGameOverlayController : MonoBehaviour
     {
@@ -62,6 +61,7 @@ namespace Gamora.LastSignal
         private int targetVoltage = 12;
 
         private Font cachedFont;
+        private bool uiBuilt;
 
         public bool IsOpen => activeMode != Mode.None;
 
@@ -69,6 +69,8 @@ namespace Gamora.LastSignal
         {
             if (Instance != null)
             {
+                Instance.EnsureBuilt();
+                Instance.ForceClose(silent: true);
                 return Instance;
             }
 
@@ -76,6 +78,8 @@ namespace Gamora.LastSignal
             if (existing != null)
             {
                 Instance = existing;
+                Instance.EnsureBuilt();
+                Instance.ForceClose(silent: true);
                 return existing;
             }
 
@@ -95,7 +99,8 @@ namespace Gamora.LastSignal
 
             MiniGameOverlayController controller = canvasTransform.gameObject.AddComponent<MiniGameOverlayController>();
             Instance = controller;
-            controller.BuildUI(canvasTransform);
+            controller.EnsureBuilt();
+            controller.ForceClose(silent: true);
             return controller;
         }
 
@@ -108,57 +113,133 @@ namespace Gamora.LastSignal
             }
 
             Instance = this;
-            if (backdropPanel == null)
-            {
-                BuildUI(transform);
-            }
+            EnsureBuilt();
+            ForceClose(silent: true);
 
-            HideAll();
+            if (GameStateManager.Instance != null)
+            {
+                GameStateManager.Instance.OnStateChanged += HandleGameStateChanged;
+            }
+        }
+
+        private void OnEnable()
+        {
+            if (GameStateManager.Instance != null)
+            {
+                GameStateManager.Instance.OnStateChanged -= HandleGameStateChanged;
+                GameStateManager.Instance.OnStateChanged += HandleGameStateChanged;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (GameStateManager.Instance != null)
+            {
+                GameStateManager.Instance.OnStateChanged -= HandleGameStateChanged;
+            }
         }
 
         private void OnDestroy()
         {
+            if (GameStateManager.Instance != null)
+            {
+                GameStateManager.Instance.OnStateChanged -= HandleGameStateChanged;
+            }
+
             if (Instance == this)
             {
                 Instance = null;
             }
         }
 
+        private void HandleGameStateChanged(GameState previous, GameState next)
+        {
+            // Never leave the tuning console on top of Victory / GameOver / fresh Exploring after Replay.
+            if (next == GameState.Victory || next == GameState.GameOver || next == GameState.Paused)
+            {
+                ForceClose(silent: true);
+            }
+        }
+
+        /// <summary>
+        /// Hard-close used by Replay / Victory / scene boot so the overlay never blocks HUD buttons.
+        /// </summary>
+        public void ForceClose(bool silent = false)
+        {
+            activeMode = Mode.None;
+            onCompletedCallback = null;
+            onCancelledCallback = null;
+            HideAll();
+
+            if (!silent && GameStateManager.Instance != null && GameStateManager.Instance.IsInMiniGame)
+            {
+                GameStateManager.Instance.ExitMiniGame(GameState.Exploring);
+            }
+        }
+
+        private void EnsureBuilt()
+        {
+            if (uiBuilt && backdropPanel != null)
+            {
+                return;
+            }
+
+            Transform parent = transform;
+            Canvas canvas = GetComponent<Canvas>();
+            if (canvas == null)
+            {
+                canvas = GetComponentInParent<Canvas>();
+            }
+
+            if (canvas != null)
+            {
+                parent = canvas.transform;
+            }
+
+            // Destroy any leftover duplicates from older double-build bugs
+            for (int i = parent.childCount - 1; i >= 0; i--)
+            {
+                Transform child = parent.GetChild(i);
+                if (child != null && child.name == "MiniGameBackdrop")
+                {
+                    if (Application.isPlaying) Destroy(child.gameObject);
+                    else DestroyImmediate(child.gameObject);
+                }
+            }
+
+            BuildUI(parent);
+            uiBuilt = true;
+            HideAll();
+        }
+
         public void OpenSignalTuning(Action onCompleted, Action onCancelled = null)
         {
-            if (backdropPanel == null)
+            if (GameStateManager.Instance != null &&
+                (GameStateManager.Instance.CurrentState == GameState.Victory ||
+                 GameStateManager.Instance.CurrentState == GameState.GameOver))
             {
-                BuildUI(transform);
+                return;
             }
+
+            EnsureBuilt();
 
             onCompletedCallback = onCompleted;
             onCancelledCallback = onCancelled;
             activeMode = Mode.SignalTuning;
 
-            // Deterministic but lively target values outside initial slider positions
             driftSeed = Time.unscaledTime;
             targetFreq = 96.5f + Mathf.Sin(driftSeed * 1.7f) * 9.0f;
             targetPhase = 92f + Mathf.Cos(driftSeed * 2.1f) * 44f;
             lockCharge01 = 0f;
 
-            if (frequencySlider != null)
-            {
-                frequencySlider.SetValueWithoutNotify(84f);
-            }
-
-            if (phaseSlider != null)
-            {
-                phaseSlider.SetValueWithoutNotify(25f);
-            }
-
-            if (lockChargeSlider != null)
-            {
-                lockChargeSlider.value = 0f;
-            }
+            if (frequencySlider != null) frequencySlider.SetValueWithoutNotify(84f);
+            if (phaseSlider != null) phaseSlider.SetValueWithoutNotify(25f);
+            if (lockChargeSlider != null) lockChargeSlider.value = 0f;
 
             backdropPanel.SetActive(true);
             signalPanel.SetActive(true);
             relayPanel.SetActive(false);
+            backdropPanel.transform.SetAsLastSibling();
 
             GameStateManager.Instance?.EnterMiniGame();
             ProceduralSfx.PlayAtPoint("minigame_tick", Vector3.zero, 0.45f);
@@ -166,33 +247,36 @@ namespace Gamora.LastSignal
 
         public void OpenRelayCircuit(string title, Action onCompleted, Action onCancelled = null)
         {
-            if (backdropPanel == null)
+            if (GameStateManager.Instance != null &&
+                (GameStateManager.Instance.CurrentState == GameState.Victory ||
+                 GameStateManager.Instance.CurrentState == GameState.GameOver))
             {
-                BuildUI(transform);
+                return;
             }
+
+            EnsureBuilt();
 
             onCompletedCallback = onCompleted;
             onCancelledCallback = onCancelled;
             activeMode = Mode.RelayCircuit;
 
-            // Guaranteed solvable puzzle: pick 2 active switches as solution, start all OFF (or 1 wrong)
             int pattern = UnityEngine.Random.Range(0, 3);
             if (pattern == 0)
             {
                 switchWeights = new[] { 5, 7, 3 };
-                targetVoltage = 12; // A + B
+                targetVoltage = 12;
                 switchStates = new[] { false, false, true };
             }
             else if (pattern == 1)
             {
                 switchWeights = new[] { 4, 6, 8 };
-                targetVoltage = 14; // B + C
+                targetVoltage = 14;
                 switchStates = new[] { true, false, false };
             }
             else
             {
                 switchWeights = new[] { 9, 4, 3 };
-                targetVoltage = 12; // A + C
+                targetVoltage = 12;
                 switchStates = new[] { false, true, false };
             }
 
@@ -205,6 +289,7 @@ namespace Gamora.LastSignal
             backdropPanel.SetActive(true);
             signalPanel.SetActive(false);
             relayPanel.SetActive(true);
+            backdropPanel.transform.SetAsLastSibling();
 
             GameStateManager.Instance?.EnterMiniGame();
             ProceduralSfx.PlayAtPoint("minigame_tick", Vector3.zero, 0.45f);
@@ -255,6 +340,15 @@ namespace Gamora.LastSignal
                 return;
             }
 
+            // Safety: if somehow still open during end screens, close immediately
+            if (GameStateManager.Instance != null &&
+                (GameStateManager.Instance.CurrentState == GameState.Victory ||
+                 GameStateManager.Instance.CurrentState == GameState.GameOver))
+            {
+                ForceClose(silent: true);
+                return;
+            }
+
             if (ReadCancelPressed())
             {
                 CancelActiveMiniGame();
@@ -296,7 +390,6 @@ namespace Gamora.LastSignal
             float freq = frequencySlider != null ? frequencySlider.value : 80f;
             float phase = phaseSlider != null ? phaseSlider.value : 0f;
 
-            // Gentle ionospheric drift so the frequency feels alive
             float currentTargetFreq = targetFreq + Mathf.Sin(Time.unscaledTime * 0.55f + driftSeed) * 1.4f;
             float freqDiff = Mathf.Abs(freq - currentTargetFreq);
             float phaseDiff = Mathf.Abs(phase - targetPhase);
@@ -439,7 +532,6 @@ namespace Gamora.LastSignal
         {
             backdropPanel = CreatePanel(parent, "MiniGameBackdrop", Vector2.zero, Vector2.one, new Color(0.01f, 0.03f, 0.06f, 0.78f), true);
 
-            // 1. Signal Tuning Panel
             signalPanel = CreatePanel(backdropPanel.transform, "SignalTuningPanel", new Vector2(0.22f, 0.17f), new Vector2(0.78f, 0.84f), new Color(0.06f, 0.11f, 0.16f, 0.97f), true);
             signalHeaderText = CreateText(signalPanel.transform, "Title", new Vector2(0.05f, 0.84f), new Vector2(0.95f, 0.96f), 30, TextAnchor.MiddleCenter, FontStyle.Bold);
             signalHeaderText.text = "MILITARY RADIO — SIGNAL TUNING CONSOLE";
@@ -478,7 +570,6 @@ namespace Gamora.LastSignal
             CreateText(sigCancelGo.transform, "Label", Vector2.zero, Vector2.one, 20, TextAnchor.MiddleCenter, FontStyle.Bold).text = "Back [Esc]";
             sigCancelBtn.onClick.AddListener(CancelActiveMiniGame);
 
-            // 2. Relay Circuit Panel
             relayPanel = CreatePanel(backdropPanel.transform, "RelayCircuitPanel", new Vector2(0.24f, 0.23f), new Vector2(0.76f, 0.77f), new Color(0.06f, 0.10f, 0.15f, 0.97f), true);
             relayTitleText = CreateText(relayPanel.transform, "Title", new Vector2(0.06f, 0.82f), new Vector2(0.94f, 0.95f), 30, TextAnchor.MiddleCenter, FontStyle.Bold);
             relayTitleText.color = new Color(1f, 0.82f, 0.32f);
@@ -508,6 +599,8 @@ namespace Gamora.LastSignal
             relayCancelBtn.targetGraphic = relayCancelGo.GetComponent<Image>();
             CreateText(relayCancelGo.transform, "Label", Vector2.zero, Vector2.one, 20, TextAnchor.MiddleCenter, FontStyle.Bold).text = "Cancel [Esc]";
             relayCancelBtn.onClick.AddListener(CancelActiveMiniGame);
+
+            HideAll();
         }
 
         private GameObject CreatePanel(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax, Color color, bool raycastTarget)

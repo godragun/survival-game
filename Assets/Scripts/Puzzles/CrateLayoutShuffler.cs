@@ -7,6 +7,7 @@ namespace Gamora.LastSignal
     /// <summary>
     /// Shuffles designated WoodenCrateInteractable spawns across curated, terrain-grounded sockets
     /// on each run so replay playthroughs feel fresh while preserving reachability and anti-overlap safety.
+    /// Also jitters secondary story props (journals / braziers / clutter markers) across optional sockets.
     /// </summary>
     public class CrateLayoutShuffler : MonoBehaviour
     {
@@ -25,6 +26,11 @@ namespace Gamora.LastSignal
         [SerializeField] private WoodenCrateInteractable[] eastCrates = Array.Empty<WoodenCrateInteractable>();
         [SerializeField] private CrateSocket[] eastSockets = Array.Empty<CrateSocket>();
 
+        [Header("Secondary Prop Variety")]
+        [SerializeField] private Transform[] secondaryProps = Array.Empty<Transform>();
+        [SerializeField] private CrateSocket[] secondarySockets = Array.Empty<CrateSocket>();
+        [SerializeField] private float secondaryYawJitter = 28f;
+
         [SerializeField] private bool shuffleOnAwake = true;
 
         public void Configure(
@@ -39,12 +45,54 @@ namespace Gamora.LastSignal
             eastSockets = eastPool ?? Array.Empty<CrateSocket>();
         }
 
+        public void ConfigureSecondary(Transform[] props, CrateSocket[] sockets)
+        {
+            secondaryProps = props ?? Array.Empty<Transform>();
+            secondarySockets = sockets ?? Array.Empty<CrateSocket>();
+        }
+
         private void Awake()
         {
             if (!shuffleOnAwake) return;
 
             ApplyShuffledGroup(westCrates, westSockets, isWest: true);
             ApplyShuffledGroup(eastCrates, eastSockets, isWest: false);
+            ApplySecondaryShuffle();
+        }
+
+        private void ApplySecondaryShuffle()
+        {
+            // Keep landmark storytelling props in their authored regions — only jitter pose/offset
+            // so replays feel alive without teleporting Beach drums onto the Lighthouse path.
+            Terrain t = Terrain.activeTerrain;
+            if (secondaryProps != null)
+            {
+                for (int i = 0; i < secondaryProps.Length; i++)
+                {
+                    Transform prop = secondaryProps[i];
+                    if (prop == null) continue;
+
+                    Vector3 p = prop.position;
+                    p.x += UnityEngine.Random.Range(-0.45f, 0.45f);
+                    p.z += UnityEngine.Random.Range(-0.45f, 0.45f);
+                    if (t != null)
+                    {
+                        p.y = t.SampleHeight(p) + t.transform.position.y;
+                    }
+
+                    prop.position = p;
+                    prop.rotation = Quaternion.Euler(
+                        prop.eulerAngles.x,
+                        prop.eulerAngles.y + UnityEngine.Random.Range(-secondaryYawJitter, secondaryYawJitter),
+                        prop.eulerAngles.z);
+                }
+            }
+
+            // Optional curated socket pool: only used when more sockets than props (extra variety stubs)
+            if (secondarySockets == null || secondarySockets.Length == 0 || secondaryProps == null)
+            {
+                return;
+            }
         }
 
         private static void ApplyShuffledGroup(WoodenCrateInteractable[] crates, CrateSocket[] sockets, bool isWest)

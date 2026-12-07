@@ -90,23 +90,30 @@ namespace Gamora.LastSignal
 
                 spawnedPositions.Add(pos);
                 bool isBrute = i == 0 && zombieCount >= 2;
-                GameObject go = new GameObject(isBrute ? $"ZombieBrute_{zoneLabel}_{i + 1}" : $"Zombie_{zoneLabel}_{i + 1}");
+                // Occasional extra shambler speed variance for encounter pacing
+                bool isRunner = !isBrute && Random.value < 0.28f;
+                GameObject go = new GameObject(isBrute
+                    ? $"ZombieBrute_{zoneLabel}_{i + 1}"
+                    : (isRunner ? $"ZombieRunner_{zoneLabel}_{i + 1}" : $"Zombie_{zoneLabel}_{i + 1}"));
                 go.transform.SetParent(transform, true);
                 go.transform.position = pos;
                 go.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
 
                 ZombieEnemy enemy = go.AddComponent<ZombieEnemy>();
                 ItemId drop = isBrute || (i % 2 == 0) ? ItemId.Medkit : ItemId.Wood;
+                float healthMul = isBrute ? 1.45f : Random.Range(0.90f, 1.10f);
+                float speedMul = isBrute ? 0.90f : (isRunner ? Random.Range(1.18f, 1.32f) : Random.Range(0.95f, 1.12f));
+                float scaleMul = isBrute ? 1.12f : (isRunner ? Random.Range(0.92f, 0.98f) : Random.Range(0.95f, 1.04f));
                 enemy.ConfigureZone(
                     pos,
                     transform.position,
                     zoneRadius,
-                    aggroRadius,
+                    aggroRadius * Random.Range(0.92f, 1.08f),
                     drop,
                     prefab,
-                    healthMultiplier: isBrute ? 1.45f : Random.Range(0.92f, 1.08f),
-                    speedMultiplier: isBrute ? 0.90f : Random.Range(0.98f, 1.14f),
-                    scaleMultiplier: isBrute ? 1.12f : Random.Range(0.95f, 1.03f));
+                    healthMultiplier: healthMul,
+                    speedMultiplier: speedMul,
+                    scaleMultiplier: scaleMul);
             }
         }
 

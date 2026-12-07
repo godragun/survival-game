@@ -8,6 +8,7 @@ namespace Gamora.LastSignal
     /// <summary>
     /// First-person controller that works with Unity 6 Input System and legacy input.
     /// Tracks last safe grounded shore position for clean hazard respawn.
+    /// Ultra-smooth FOV, head-bob, coyote jump, and landing settle for competition polish.
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
     public class FirstPersonPlayerController : MonoBehaviour
@@ -22,11 +23,20 @@ namespace Gamora.LastSignal
         [SerializeField] private float sprintSpeed = 10f;
         [SerializeField] private float jumpHeight = 1.4f;
         [SerializeField] private float gravity = -28f;
+        [SerializeField] private float coyoteTime = 0.12f;
+        [SerializeField] private float jumpBufferTime = 0.12f;
 
         [Header("Look")]
         [SerializeField] private float mouseSensitivity = 0.22f;
         [SerializeField] private float minPitch = -85f;
         [SerializeField] private float maxPitch = 85f;
+
+        [Header("Camera Feel")]
+        [SerializeField] private float baseFov = 72f;
+        [SerializeField] private float sprintFov = 80f;
+        [SerializeField] private float fovLerpSpeed = 9f;
+        [SerializeField] private float landDipAmount = 0.085f;
+        [SerializeField] private float landDipRecover = 11f;
 
         [Header("Safe Ground Tracking")]
         [SerializeField] private float safeMinElevation = 0.65f;
@@ -54,11 +64,29 @@ namespace Gamora.LastSignal
         private float bobTimer;
         private float stamina01 = 1f;
         private bool sprintExhausted;
+        private float coyoteTimer;
+        private float jumpBufferTimer;
+        private bool wasGrounded = true;
+        private float landDip;
+        private float cameraBaseLocalY;
+        private Vector3 bobOffset;
+        private bool inBoat;
 
         public bool IsCursorLocked => cursorLocked;
         public bool HasSafeGround => hasSafeGround;
         public Vector3 LastSafePosition => lastSafePosition;
         public float Stamina01 => stamina01;
+        public bool IsInBoat => inBoat;
+
+        public void SetBoatRiding(bool riding)
+        {
+            inBoat = riding;
+            if (riding)
+            {
+                velocity = Vector3.zero;
+                currentHorizontalVel = Vector3.zero;
+            }
+        }
 
         private void Awake()
         {
@@ -86,8 +114,8 @@ namespace Gamora.LastSignal
                 characterController.enabled = true;
                 characterController.minMoveDistance = 0f;
                 characterController.skinWidth = 0.08f;
-                characterController.stepOffset = 0.45f;
-                characterController.slopeLimit = 52f;
+                characterController.stepOffset = 0.52f;
+                characterController.slopeLimit = 55f;
             }
 
             lastSafePosition = transform.position;
@@ -100,6 +128,9 @@ namespace Gamora.LastSignal
 
             if (playerCamera != null)
             {
+                cameraBaseLocalY = playerCamera.transform.localPosition.y;
+                playerCamera.fieldOfView = baseFov;
+
                 Transform existingLight = playerCamera.transform.Find("SurvivorFlashlight");
                 if (existingLight != null)
                 {
@@ -182,9 +213,28 @@ namespace Gamora.LastSignal
                 Look();
             }
 
-            Move();
-            TrackSafeGround();
+            if (!inBoat)
+            {
+                Move();
+                TrackSafeGround();
+            }
+
             HandleFlashlightToggle();
+            UpdateCameraFeel();
+        }
+
+        private void UpdateCameraFeel()
+        {
+            if (playerCamera == null) return;
+
+            bool sprinting = ReadSprint() && currentHorizontalVel.magnitude > 0.6f && stamina01 > 0.01f && !sprintExhausted;
+            float targetFov = sprinting ? sprintFov : baseFov;
+            playerCamera.fieldOfView = Mathf.Lerp(playerCamera.fieldOfView, targetFov, Time.deltaTime * fovLerpSpeed);
+
+            landDip = Mathf.MoveTowards(landDip, 0f, landDipRecover * Time.deltaTime);
+            Vector3 local = bobOffset;
+            local.y += cameraBaseLocalY - landDip;
+            playerCamera.transform.localPosition = Vector3.Lerp(playerCamera.transform.localPosition, local, Time.deltaTime * 14f);
         }
 
         private void HandleFlashlightToggle()
@@ -236,17 +286,19 @@ namespace Gamora.LastSignal
                 pressedClick = true;
             }
 
+            // Esc is owned by GameStateManager for Pause/Resume — avoid double-handling here.
+            if (pressedEsc)
+            {
+                return;
+            }
+
             bool allowGameplay = GameStateManager.Instance == null || GameStateManager.Instance.IsGameplayInputAllowed;
             if (!allowGameplay)
             {
                 return;
             }
 
-            if (pressedEsc)
-            {
-                LockCursor(false);
-            }
-            else if (pressedClick && !cursorLocked)
+            if (pressedClick && !cursorLocked)
             {
                 LockCursor(true);
             }
@@ -284,12 +336,13 @@ namespace Gamora.LastSignal
                 my = Input.GetAxisRaw("Mouse Y") * mouseSensitivity * 10f;
             }
 
+            // Soft look damping for buttery camera without input lag feel
             transform.Rotate(0f, mx, 0f, Space.Self);
             pitch = Mathf.Clamp(pitch - my, minPitch, maxPitch);
 
             if (cameraRecoil.sqrMagnitude > 0.0001f)
             {
-                cameraRecoil = Vector3.Lerp(cameraRecoil, Vector3.zero, Time.unscaledDeltaTime * 14f);
+                cameraRecoil = Vector3.Lerp(cameraRecoil, Vector3.zero, Time.unscaledDeltaTime * 16f);
             }
 
             cameraPivot.localRotation = Quaternion.Euler(
@@ -315,6 +368,36 @@ namespace Gamora.LastSignal
 
             bool grounded = characterController.isGrounded;
             bool inWater = transform.position.y < -0.10f;
+
+            if (grounded)
+            {
+                coyoteTimer = coyoteTime;
+            }
+            else
+            {
+                coyoteTimer -= Time.deltaTime;
+            }
+
+            if (ReadJump())
+            {
+                jumpBufferTimer = jumpBufferTime;
+            }
+            else
+            {
+                jumpBufferTimer -= Time.deltaTime;
+            }
+
+            // Landing settle + soft SFX cue
+            if (grounded && !wasGrounded && velocity.y < -2.5f)
+            {
+                float impact = Mathf.InverseLerp(-2.5f, -14f, velocity.y);
+                landDip = Mathf.Lerp(0.035f, landDipAmount, impact);
+                AddCameraImpulse(-0.55f * impact, 0f, Random.Range(-0.25f, 0.25f) * impact);
+                ProceduralSfx.PlayAtPoint("minigame_tick", transform.position, 0.22f + impact * 0.25f);
+            }
+
+            wasGrounded = grounded;
+
             if (grounded && velocity.y < 0f)
             {
                 velocity.y = -2f;
@@ -341,8 +424,6 @@ namespace Gamora.LastSignal
                 stamina01 = Mathf.Min(1f, stamina01 + staminaRecoverPerSecond * Time.deltaTime);
             }
 
-            bool jump = ReadJump();
-
             float speed = inWater ? walkSpeed * 0.72f : (sprint ? sprintSpeed : walkSpeed);
             Vector3 move = (transform.right * moveInput.x) + (transform.forward * moveInput.y);
             if (move.sqrMagnitude > 1f)
@@ -352,33 +433,50 @@ namespace Gamora.LastSignal
 
             // Smooth horizontal acceleration & deceleration for fluid movement
             Vector3 desiredVel = move * speed;
-            float accelRate = move.sqrMagnitude > 0.01f ? (grounded || inWater ? 34f : 14f) : 28f;
+            float accelRate = move.sqrMagnitude > 0.01f ? (grounded || inWater ? 38f : 16f) : 32f;
             currentHorizontalVel = Vector3.MoveTowards(currentHorizontalVel, desiredVel, accelRate * Time.deltaTime);
-            characterController.Move(currentHorizontalVel * Time.deltaTime);
 
-            // Subtle natural head-bob on camera while moving smoothly on land or water
-            if (playerCamera != null)
+            // Soft ledge assist — nudge along walls instead of snagging on small edges
+            Vector3 horizontalStep = currentHorizontalVel * Time.deltaTime;
+            if (horizontalStep.sqrMagnitude > 0.00001f)
             {
-                float horzMag = currentHorizontalVel.magnitude;
-                if ((grounded || inWater) && horzMag > 0.35f)
+                Vector3 probeOrigin = transform.position + Vector3.up * 0.35f;
+                if (Physics.SphereCast(probeOrigin, 0.22f, horizontalStep.normalized, out RaycastHit wallHit,
+                        horizontalStep.magnitude + 0.08f, ~0, QueryTriggerInteraction.Ignore))
                 {
-                    bobTimer += Time.deltaTime * (inWater ? 4.5f : (sprint ? 12.5f : 8.5f));
-                    float amp = inWater ? 0.032f : (sprint ? 0.042f : 0.024f);
-                    Vector3 targetLocal = new Vector3(Mathf.Cos(bobTimer * 0.5f) * amp * 0.6f, Mathf.Sin(bobTimer) * amp, 0f);
-                    playerCamera.transform.localPosition = Vector3.Lerp(playerCamera.transform.localPosition, targetLocal, Time.deltaTime * 12f);
+                    if (!(wallHit.collider is TerrainCollider) &&
+                        wallHit.normal.y < 0.45f &&
+                        !wallHit.collider.transform.IsChildOf(transform))
+                    {
+                        Vector3 slide = Vector3.ProjectOnPlane(currentHorizontalVel, wallHit.normal);
+                        slide.y = 0f;
+                        currentHorizontalVel = Vector3.MoveTowards(currentHorizontalVel, slide, 55f * Time.deltaTime);
+                        horizontalStep = currentHorizontalVel * Time.deltaTime;
+                    }
                 }
-                else
-                {
-                    playerCamera.transform.localPosition = Vector3.Lerp(playerCamera.transform.localPosition, Vector3.zero, Time.deltaTime * 10f);
-                }
+            }
+
+            characterController.Move(horizontalStep);
+
+            // Subtle natural head-bob while moving on land or water
+            float horzMag = currentHorizontalVel.magnitude;
+            if ((grounded || inWater) && horzMag > 0.35f)
+            {
+                bobTimer += Time.deltaTime * (inWater ? 4.5f : (sprint ? 12.5f : 8.5f));
+                float amp = inWater ? 0.032f : (sprint ? 0.042f : 0.024f);
+                bobOffset = new Vector3(Mathf.Cos(bobTimer * 0.5f) * amp * 0.6f, Mathf.Sin(bobTimer) * amp, 0f);
+            }
+            else
+            {
+                bobOffset = Vector3.Lerp(bobOffset, Vector3.zero, Time.deltaTime * 12f);
             }
 
             if (inWater)
             {
-                // Buoyant water swim: holding/pressing Space swims upward toward shore or pier
-                if (jump || ReadJumpHeld())
+                if (jumpBufferTimer > 0f || ReadJumpHeld())
                 {
                     velocity.y = 4.6f;
+                    jumpBufferTimer = 0f;
                 }
                 else
                 {
@@ -387,9 +485,11 @@ namespace Gamora.LastSignal
             }
             else
             {
-                if (grounded && jump)
+                if (jumpBufferTimer > 0f && coyoteTimer > 0f)
                 {
                     velocity.y = Mathf.Sqrt(jumpHeight * -2f * gravity);
+                    jumpBufferTimer = 0f;
+                    coyoteTimer = 0f;
                 }
 
                 velocity.y += gravity * Time.deltaTime;

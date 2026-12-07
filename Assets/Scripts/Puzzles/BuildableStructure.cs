@@ -14,7 +14,7 @@ namespace Gamora.LastSignal
     /// <summary>
     /// Spend chopped Wood (ItemId.Wood) to build/repair island structures:
     /// Wooden Cove Pier, Rescue Signal Bonfire, Defensive Barricade, Watchtower Platform, or Trail Torch.
-    /// Features ghost pulse highlight and ground-ready visual swap.
+    /// Features affordance-colored ghost pulse, ground-ready visual swap, and build burst VFX.
     /// </summary>
     public class BuildableStructure : MonoBehaviour, IInteractable
     {
@@ -31,6 +31,8 @@ namespace Gamora.LastSignal
         private bool built;
         private Renderer[] ghostRenderers;
         private MaterialPropertyBlock propertyBlock;
+        private InventorySystem cachedInventory;
+        private float nearHighlight;
 
         public StructureCategory Category => category;
         public bool IsBuilt => built;
@@ -74,14 +76,32 @@ namespace Gamora.LastSignal
                 return;
             }
 
+            if (cachedInventory == null)
+            {
+                cachedInventory = FindAnyObjectByType<InventorySystem>();
+            }
+
+            bool canAfford = cachedInventory != null && cachedInventory.HasItem(ItemId.Wood, woodCost);
+
+            FirstPersonPlayerController player = FindAnyObjectByType<FirstPersonPlayerController>();
+            float dist = player != null ? Vector3.Distance(player.transform.position, transform.position) : 99f;
+            float nearTarget = dist < 4.5f ? 1f : 0.35f;
+            nearHighlight = Mathf.MoveTowards(nearHighlight, nearTarget, Time.deltaTime * 3.5f);
+
             if (propertyBlock == null) propertyBlock = new MaterialPropertyBlock();
-            float pulse = 0.35f + 0.35f * Mathf.Sin(Time.time * 3.0f);
-            Color em = new Color(0.32f, 0.85f, 1f) * pulse;
+            float pulse = 0.28f + 0.42f * Mathf.Sin(Time.time * 3.2f);
+            Color baseTint = canAfford
+                ? new Color(0.25f, 0.95f, 0.55f)
+                : new Color(0.95f, 0.28f, 0.22f);
+            Color em = baseTint * (pulse * nearHighlight);
+
             for (int i = 0; i < ghostRenderers.Length; i++)
             {
                 Renderer r = ghostRenderers[i];
                 if (r == null) continue;
                 r.GetPropertyBlock(propertyBlock);
+                propertyBlock.SetColor("_BaseColor", Color.Lerp(new Color(0.55f, 0.55f, 0.55f, 0.55f), baseTint, 0.45f));
+                propertyBlock.SetColor("_Color", Color.Lerp(new Color(0.55f, 0.55f, 0.55f, 0.55f), baseTint, 0.45f));
                 propertyBlock.SetColor("_EmissionColor", em);
                 r.SetPropertyBlock(propertyBlock);
             }
@@ -110,6 +130,16 @@ namespace Gamora.LastSignal
             interactor.Inventory.RemoveItemAmount(ItemId.Wood, woodCost);
             built = true;
             ProceduralSfx.PlayAtPoint("build", transform.position, 0.85f);
+            ProceduralVfxFactory.SpawnWoodDustBurst(transform.position + Vector3.up * 0.8f);
+            ProceduralVfxFactory.SpawnBurst(
+                "VFX_BuildComplete",
+                transform.position + Vector3.up * 1.1f,
+                new Color(0.45f, 1f, 0.72f, 0.95f),
+                new Color(1f, 0.92f, 0.45f, 0.85f),
+                count: 20, minSpeed: 1.6f, maxSpeed: 4.2f,
+                minSize: 0.08f, maxSize: 0.2f, lifetime: 0.55f, gravity: 0.2f, radius: 0.45f);
+
+            FindAnyObjectByType<FirstPersonPlayerController>()?.AddCameraImpulse(-0.55f, 0f, 0.2f);
 
             if (unbuiltGhostRoot != null) unbuiltGhostRoot.SetActive(false);
             if (builtStructureRoot != null) builtStructureRoot.SetActive(true);
