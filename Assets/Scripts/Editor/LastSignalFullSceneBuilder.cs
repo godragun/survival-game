@@ -212,21 +212,27 @@ namespace Gamora.LastSignal.EditorTools
             Light light = lightGo.AddComponent<Light>();
             light.type = LightType.Directional;
             light.color = new Color(1f, 0.94f, 0.80f);
-            light.intensity = 1.45f;
+            light.intensity = 1.50f;
             light.shadows = LightShadows.Soft;
+            light.shadowStrength = 0.88f;
+            light.shadowBias = 0.03f;
+            light.shadowNormalBias = 0.25f;
 
             if (palette.Skybox != null)
             {
                 RenderSettings.skybox = palette.Skybox;
             }
 
-            RenderSettings.ambientMode = AmbientMode.Skybox;
-            RenderSettings.ambientIntensity = 1.05f;
-            RenderSettings.reflectionIntensity = 0.75f;
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.56f, 0.72f, 0.84f);
+            RenderSettings.ambientEquatorColor = new Color(0.46f, 0.56f, 0.54f);
+            RenderSettings.ambientGroundColor = new Color(0.32f, 0.27f, 0.20f);
+            RenderSettings.ambientIntensity = 1.0f;
+            RenderSettings.reflectionIntensity = 0.8f;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = new Color(0.60f, 0.77f, 0.86f);
-            RenderSettings.fogDensity = 0.0065f;
+            RenderSettings.fogDensity = 0.0058f;
             DynamicGI.UpdateEnvironment();
         }
 
@@ -845,7 +851,14 @@ namespace Gamora.LastSignal.EditorTools
                 GameObject clump = SpatialPlacementUtility.PlaceGroundedModel(
                     NvPalmsFbx, decor.transform, $"PalmClump_{i + 1}", terrain, cx, cz,
                     yawDegrees: i * 95f, targetHeight: 6.4f, sinkOffset: 0.15f, slotMaterials: nvMats);
-                if (clump != null) clearance.Reserve(clump.transform.position, 2.8f, clump.name);
+                if (clump != null)
+                {
+                    CapsuleCollider clumpCol = clump.AddComponent<CapsuleCollider>();
+                    clumpCol.center = new Vector3(0f, 2.2f, 0f);
+                    clumpCol.radius = 0.65f;
+                    clumpCol.height = 4.4f;
+                    clearance.Reserve(clump.transform.position, 2.8f, clump.name);
+                }
             }
 
             // 4. Sculpted Coastal Boulder Clusters
@@ -1138,6 +1151,10 @@ namespace Gamora.LastSignal.EditorTools
             AttachFireParticleVFX(camp.transform, new Vector3(0f, 0.22f, 0f), 1.0f);
             camp.AddComponent<CampfireInteractable>().Configure(startLit: true, needsWood: false, null, fireLight);
 
+            SphereCollider fireCol = camp.AddComponent<SphereCollider>();
+            fireCol.center = new Vector3(0f, 0.25f, 0f);
+            fireCol.radius = 0.65f;
+
             clearance.Reserve(camp.transform.position, 1.8f, "Survivor_Campfire");
         }
 
@@ -1254,9 +1271,11 @@ namespace Gamora.LastSignal.EditorTools
             GameObject tarp = CreateVisualBox(shelter.transform, "CanvasTarpRoof", new Vector3(0f, 1.78f, 0f), new Vector3(3.05f, 0.06f, 2.45f), palette.CanvasTarp);
             tarp.transform.localRotation = Quaternion.Euler(17f, 0f, 0f);
 
-            // Oil drum & spare barrel next to shelter
-            CreateVisualCylinder(shelter.transform, "OilDrum_1", new Vector3(1.85f, 0.52f, -0.35f), new Vector3(0.62f, 0.52f, 0.62f), Quaternion.identity, palette.RustMetal);
-            CreateVisualCylinder(shelter.transform, "OilDrum_2", new Vector3(-1.75f, 0.45f, -0.60f), new Vector3(0.55f, 0.45f, 0.55f), Quaternion.identity, palette.CorrugatedMetal);
+            // Oil drum & spare barrel next to shelter (solid colliders so player never clips through)
+            GameObject d1 = CreateVisualCylinder(shelter.transform, "OilDrum_1", new Vector3(1.85f, 0.52f, -0.35f), new Vector3(0.62f, 0.52f, 0.62f), Quaternion.identity, palette.RustMetal);
+            d1.AddComponent<CapsuleCollider>();
+            GameObject d2 = CreateVisualCylinder(shelter.transform, "OilDrum_2", new Vector3(-1.75f, 0.45f, -0.60f), new Vector3(0.55f, 0.45f, 0.55f), Quaternion.identity, palette.CorrugatedMetal);
+            d2.AddComponent<CapsuleCollider>();
 
             BoxCollider col = shelter.AddComponent<BoxCollider>();
             col.center = new Vector3(0f, 0.9f, 0f);
@@ -1326,9 +1345,11 @@ namespace Gamora.LastSignal.EditorTools
             GameObject roof = CreateVisualBox(outpost.transform, "CorrugatedRoof", new Vector3(0f, 2.05f, 0f), new Vector3(3.4f, 0.08f, 2.6f), palette.CorrugatedMetal);
             roof.transform.localRotation = Quaternion.Euler(11f, 0f, 0f);
 
-            // Two industrial oil drums
-            CreateVisualCylinder(outpost.transform, "OutpostDrum_A", new Vector3(1.85f, 0.52f, 0.25f), new Vector3(0.62f, 0.52f, 0.62f), Quaternion.identity, palette.RustMetal);
-            CreateVisualCylinder(outpost.transform, "OutpostDrum_B", new Vector3(1.85f, 0.52f, -0.50f), new Vector3(0.62f, 0.52f, 0.62f), Quaternion.identity, palette.GeneratorMetal);
+            // Two industrial oil drums (solid colliders)
+            GameObject odA = CreateVisualCylinder(outpost.transform, "OutpostDrum_A", new Vector3(1.85f, 0.52f, 0.25f), new Vector3(0.62f, 0.52f, 0.62f), Quaternion.identity, palette.RustMetal);
+            odA.AddComponent<CapsuleCollider>();
+            GameObject odB = CreateVisualCylinder(outpost.transform, "OutpostDrum_B", new Vector3(1.85f, 0.52f, -0.50f), new Vector3(0.62f, 0.52f, 0.62f), Quaternion.identity, palette.GeneratorMetal);
+            odB.AddComponent<CapsuleCollider>();
 
             BoxCollider col = outpost.AddComponent<BoxCollider>();
             col.center = new Vector3(0f, 1.0f, 0f);
@@ -1339,42 +1360,6 @@ namespace Gamora.LastSignal.EditorTools
 
         private static void AttachFireParticleVFX(Transform parent, Vector3 localPos, float scale)
         {
-            GameObject fireGo = new GameObject("FireVFX");
-            fireGo.transform.SetParent(parent, false);
-            fireGo.transform.localPosition = localPos;
-            fireGo.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
-
-            ParticleSystem ps = fireGo.AddComponent<ParticleSystem>();
-            var main = ps.main;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.38f, 0.72f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.85f * scale, 1.65f * scale);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.24f * scale, 0.48f * scale);
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.75f, 0.18f, 0.85f), new Color(1f, 0.32f, 0.06f, 0.75f));
-            main.maxParticles = 45;
-            main.simulationSpace = ParticleSystemSimulationSpace.Local;
-
-            var emission = ps.emission;
-            emission.rateOverTime = 22f;
-
-            var shape = ps.shape;
-            shape.shapeType = ParticleSystemShapeType.Cone;
-            shape.angle = 12f;
-            shape.radius = 0.18f * scale;
-
-            var colOverLife = ps.colorOverLifetime;
-            colOverLife.enabled = true;
-            Gradient grad = new Gradient();
-            grad.SetKeys(
-                new[] { new GradientColorKey(new Color(1f, 0.86f, 0.35f), 0f), new GradientColorKey(new Color(1f, 0.34f, 0.06f), 0.65f), new GradientColorKey(new Color(0.28f, 0.22f, 0.18f), 1f) },
-                new[] { new GradientAlphaKey(0.85f, 0f), new GradientAlphaKey(0.55f, 0.55f), new GradientAlphaKey(0f, 1f) });
-            colOverLife.color = grad;
-
-            var sizeOverLife = ps.sizeOverLifetime;
-            sizeOverLife.enabled = true;
-            sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.10f));
-
-            ParticleSystemRenderer pr = fireGo.GetComponent<ParticleSystemRenderer>();
-            pr.renderMode = ParticleSystemRenderMode.Billboard;
             Material pMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/SourceFiles/VFX/GlowMaterial.mat");
             if (pMat == null)
             {
@@ -1382,7 +1367,101 @@ namespace Gamora.LastSignal.EditorTools
                 pMat = new Material(pShader);
                 if (pMat.HasProperty("_Surface")) pMat.SetFloat("_Surface", 1f);
             }
+
+            // 1. Main Dancing Flame Core (with smooth Noise turbulence)
+            GameObject fireGo = new GameObject("FireVFX");
+            fireGo.transform.SetParent(parent, false);
+            fireGo.transform.localPosition = localPos;
+            fireGo.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+
+            ParticleSystem ps = fireGo.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.42f, 0.78f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.95f * scale, 1.85f * scale);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.26f * scale, 0.52f * scale);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.82f, 0.26f, 0.9f), new Color(1f, 0.36f, 0.06f, 0.8f));
+            main.maxParticles = 60;
+            main.simulationSpace = ParticleSystemSimulationSpace.Local;
+
+            var emission = ps.emission;
+            emission.rateOverTime = 30f;
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 11f;
+            shape.radius = 0.20f * scale;
+
+            var noise = ps.noise;
+            noise.enabled = true;
+            noise.strength = 0.32f * scale;
+            noise.frequency = 1.6f;
+
+            var colOverLife = ps.colorOverLifetime;
+            colOverLife.enabled = true;
+            Gradient grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(new Color(1f, 0.92f, 0.45f), 0f), new GradientColorKey(new Color(1f, 0.40f, 0.06f), 0.58f), new GradientColorKey(new Color(0.32f, 0.12f, 0.05f), 1f) },
+                new[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0.65f, 0.52f), new GradientAlphaKey(0f, 1f) });
+            colOverLife.color = grad;
+
+            var sizeOverLife = ps.sizeOverLifetime;
+            sizeOverLife.enabled = true;
+            sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.08f));
+
+            ParticleSystemRenderer pr = fireGo.GetComponent<ParticleSystemRenderer>();
+            pr.renderMode = ParticleSystemRenderMode.Billboard;
             pr.sharedMaterial = pMat;
+
+            // 2. Rising Glowing Sparks / Embers
+            GameObject emberGo = new GameObject("FireEmbers");
+            emberGo.transform.SetParent(fireGo.transform, false);
+            ParticleSystem eps = emberGo.AddComponent<ParticleSystem>();
+            var emMain = eps.main;
+            emMain.startLifetime = new ParticleSystem.MinMaxCurve(0.9f, 1.7f);
+            emMain.startSpeed = new ParticleSystem.MinMaxCurve(1.4f * scale, 2.8f * scale);
+            emMain.startSize = new ParticleSystem.MinMaxCurve(0.035f * scale, 0.075f * scale);
+            emMain.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.85f, 0.35f, 1f), new Color(1f, 0.42f, 0.08f, 0.9f));
+            emMain.maxParticles = 32;
+            var emEmission = eps.emission;
+            emEmission.rateOverTime = 12f;
+            var emShape = eps.shape;
+            emShape.shapeType = ParticleSystemShapeType.Cone;
+            emShape.angle = 18f;
+            emShape.radius = 0.18f * scale;
+            var emNoise = eps.noise;
+            emNoise.enabled = true;
+            emNoise.strength = 0.65f * scale;
+            emNoise.frequency = 1.1f;
+            ParticleSystemRenderer epr = emberGo.GetComponent<ParticleSystemRenderer>();
+            epr.renderMode = ParticleSystemRenderMode.Billboard;
+            epr.sharedMaterial = pMat;
+
+            // 3. Soft Smoke Plume Above Flame
+            GameObject smokeGo = new GameObject("FireSmoke");
+            smokeGo.transform.SetParent(fireGo.transform, false);
+            smokeGo.transform.localPosition = new Vector3(0f, 0f, 0.45f * scale);
+            ParticleSystem sps = smokeGo.AddComponent<ParticleSystem>();
+            var smMain = sps.main;
+            smMain.startLifetime = new ParticleSystem.MinMaxCurve(1.4f, 2.3f);
+            smMain.startSpeed = new ParticleSystem.MinMaxCurve(0.65f * scale, 1.15f * scale);
+            smMain.startSize = new ParticleSystem.MinMaxCurve(0.32f * scale, 0.65f * scale);
+            smMain.startColor = new Color(0.28f, 0.26f, 0.25f, 0.22f);
+            smMain.maxParticles = 24;
+            var smEmission = sps.emission;
+            smEmission.rateOverTime = 7f;
+            var smCol = sps.colorOverLifetime;
+            smCol.enabled = true;
+            Gradient sGrad = new Gradient();
+            sGrad.SetKeys(
+                new[] { new GradientColorKey(new Color(0.34f, 0.30f, 0.28f), 0f), new GradientColorKey(new Color(0.20f, 0.20f, 0.22f), 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.24f, 0.25f), new GradientAlphaKey(0f, 1f) });
+            smCol.color = sGrad;
+            var smSize = sps.sizeOverLifetime;
+            smSize.enabled = true;
+            smSize.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.65f, 1f, 1.85f));
+            ParticleSystemRenderer spr = smokeGo.GetComponent<ParticleSystemRenderer>();
+            spr.renderMode = ParticleSystemRenderMode.Billboard;
+            spr.sharedMaterial = pMat;
         }
 
         private static void CreateSurvivorHouse(
@@ -1648,6 +1727,10 @@ namespace Gamora.LastSignal.EditorTools
 
             CreateVisualCylinder(flag.transform, "FlagPole", new Vector3(0f, 1.9f, 0f), new Vector3(0.09f, 1.9f, 0.09f), Quaternion.identity, palette.CorrugatedMetal);
             CreateVisualBox(flag.transform, "FlagBanner", new Vector3(0.55f, 3.35f, 0f), new Vector3(1.05f, 0.62f, 0.04f), palette.Flag);
+            CapsuleCollider flagCol = flag.AddComponent<CapsuleCollider>();
+            flagCol.center = new Vector3(0f, 1.8f, 0f);
+            flagCol.radius = 0.22f;
+            flagCol.height = 3.6f;
             clearance.Reserve(flag.transform.position, 1.2f, "RescueFlag");
         }
 
@@ -1821,7 +1904,7 @@ namespace Gamora.LastSignal.EditorTools
             deck.AddComponent<BoxCollider>();
 
             // Walkable access ramp
-            GameObject ramp = CreateVisualBox(built.transform, "TowerRamp", new Vector3(0f, 1.32f, -2.55f), new Vector3(1.35f, 0.16f, 3.7f), palette.BridgeWood);
+            GameObject ramp = CreateVisualBox(built.transform, "TowerRamp", new Vector3(0f, 1.32f, -2.55f), new Vector3(1.55f, 0.16f, 3.7f), palette.BridgeWood);
             ramp.transform.localRotation = Quaternion.Euler(-41f, 0f, 0f);
             ramp.AddComponent<BoxCollider>();
 
@@ -1897,6 +1980,10 @@ namespace Gamora.LastSignal.EditorTools
             warnPost.transform.position = new Vector3(postX, postY, postZ);
             CreateVisualCylinder(warnPost.transform, "WarnPole", new Vector3(0f, 0.9f, 0f), new Vector3(0.1f, 0.9f, 0.1f), Quaternion.identity, palette.CorrugatedMetal);
             CreateVisualBox(warnPost.transform, "WarnBoard", new Vector3(0f, 1.55f, 0f), new Vector3(0.95f, 0.52f, 0.08f), palette.Flag);
+            CapsuleCollider warnCol = warnPost.AddComponent<CapsuleCollider>();
+            warnCol.center = new Vector3(0f, 0.95f, 0f);
+            warnCol.radius = 0.26f;
+            warnCol.height = 1.9f;
             GameObject beacon = CreateVisualBox(warnPost.transform, "WarnBeacon", new Vector3(0f, 1.95f, 0f), new Vector3(0.24f, 0.24f, 0.24f),
                 UrpMaterialConverter.GetOrCreateEmissiveIndicator("LS_QuarantineWarn", new Color(1f, 0.22f, 0.12f)));
             Light wl = beacon.AddComponent<Light>();

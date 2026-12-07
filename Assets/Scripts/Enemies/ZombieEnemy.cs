@@ -428,7 +428,24 @@ namespace Gamora.LastSignal
             dir.y = 0f;
             if (dir.sqrMagnitude < 0.0001f) return;
 
-            Vector3 next = transform.position + dir.normalized * (speed * Time.deltaTime);
+            float stepDist = speed * Time.deltaTime;
+            Vector3 moveDir = dir.normalized;
+            Vector3 next = transform.position + moveDir * stepDist;
+
+            // Prevent walking straight through walls, barricades, trees, oil drums, or rocks
+            if (IsObstacleBlocking(transform.position, moveDir, stepDist + 0.22f, out Vector3 hitNormal))
+            {
+                Vector3 slideDir = Vector3.ProjectOnPlane(moveDir, hitNormal);
+                slideDir.y = 0f;
+                if (slideDir.sqrMagnitude > 0.05f && !IsObstacleBlocking(transform.position, slideDir.normalized, stepDist + 0.18f, out _))
+                {
+                    next = transform.position + slideDir.normalized * (stepDist * 0.75f);
+                }
+                else
+                {
+                    return;
+                }
+            }
 
             float groundY = SampleGroundHeight(next);
             if (groundY < 0.18f)
@@ -439,6 +456,31 @@ namespace Gamora.LastSignal
 
             next.y = groundY;
             transform.position = next;
+        }
+
+        private bool IsObstacleBlocking(Vector3 fromPos, Vector3 dir, float distance, out Vector3 hitNormal)
+        {
+            hitNormal = Vector3.zero;
+            Vector3 origin = fromPos + Vector3.up * 0.95f;
+            RaycastHit[] hits = Physics.SphereCastAll(origin, 0.36f, dir, distance, ~0, QueryTriggerInteraction.Ignore);
+            float closest = float.MaxValue;
+            bool blocked = false;
+
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider c = hits[i].collider;
+                if (c == null || c is TerrainCollider) continue;
+                if (c.transform.IsChildOf(transform)) continue;
+                if (c.CompareTag("Player") || c.GetComponentInParent<FirstPersonPlayerController>() != null) continue;
+                if (hits[i].distance < closest)
+                {
+                    closest = hits[i].distance;
+                    hitNormal = hits[i].normal;
+                    blocked = true;
+                }
+            }
+
+            return blocked;
         }
 
         private void SnapToGround()
@@ -521,17 +563,21 @@ namespace Gamora.LastSignal
             SpawnImpactSparks();
             ProceduralSfx.PlayAtPoint("zombie_hit", transform.position + Vector3.up * 1.2f, 0.85f);
 
-            // Knockback away from sword strike
+            // Knockback away from sword strike (respecting walls & props)
             Vector3 away = transform.position - attackerWorldPos;
             away.y = 0f;
             if (away.sqrMagnitude > 0.001f)
             {
-                Vector3 pushed = transform.position + away.normalized * 0.8f;
-                float groundY = SampleGroundHeight(pushed);
-                if (groundY >= 0.1f)
+                Vector3 pushDir = away.normalized;
+                if (!IsObstacleBlocking(transform.position, pushDir, 0.72f, out _))
                 {
-                    pushed.y = groundY;
-                    transform.position = pushed;
+                    Vector3 pushed = transform.position + pushDir * 0.65f;
+                    float groundY = SampleGroundHeight(pushed);
+                    if (groundY >= 0.1f)
+                    {
+                        pushed.y = groundY;
+                        transform.position = pushed;
+                    }
                 }
             }
 
@@ -560,29 +606,83 @@ namespace Gamora.LastSignal
             StartCoroutine(DeathFallRoutine());
         }
 
+        private static Material cachedHitMistMat;
+
         private void SpawnImpactSparks()
         {
-            Shader sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            Material sparkMat = new Material(sh);
-            Color c = new Color(0.68f, 0.10f, 0.08f);
-            if (sparkMat.HasProperty("_BaseColor")) sparkMat.SetColor("_BaseColor", c);
-            if (sparkMat.HasProperty("_Color")) sparkMat.SetColor("_Color", c);
-
-            for (int i = 0; i < 4; i++)
+            if (cachedHitMistMat == null)
             {
-                GameObject p = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                p.name = "HitParticle";
-                Collider pc = p.GetComponent<Collider>();
-                if (pc != null) Destroy(pc);
-                p.transform.position = transform.position + Vector3.up * 1.25f + Random.insideUnitSphere * 0.25f;
-                p.transform.localScale = Vector3.one * 0.11f;
-                Renderer r = p.GetComponent<Renderer>();
-                if (r != null) r.sharedMaterial = sparkMat;
-
-                Rigidbody rb = p.AddComponent<Rigidbody>();
-                rb.AddForce((Random.insideUnitSphere + Vector3.up * 0.9f) * 3.0f, ForceMode.Impulse);
-                Destroy(p, 0.85f);
+                Shader pShader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Particles/Standard Unlit");
+                cachedHitMistMat = new Material(pShader) { name = "LS_HitMist" };
+                if (cachedHitMistMat.HasProperty("_Surface")) cachedHitMistMat.SetFloat("_Surface", 1f);
+                if (cachedHitMistMat.HasProperty("_Blend")) cachedHitMistMat.SetFloat("_Blend", 0f);
+                Texture2D softTex = BuildSoftCircleTexture();
+                if (cachedHitMistMat.HasProperty("_BaseMap")) cachedHitMistMat.SetTexture("_BaseMap", softTex);
+                if (cachedHitMistMat.HasProperty("_MainTex")) cachedHitMistMat.SetTexture("_MainTex", softTex);
             }
+
+            GameObject fx = new GameObject("ZombieHitSpray");
+            fx.transform.position = transform.position + Vector3.up * 1.15f;
+
+            ParticleSystem ps = fx.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.duration = 0.35f;
+            main.loop = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.22f, 0.42f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(1.4f, 3.4f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.09f, 0.24f);
+            main.gravityModifier = 0.75f;
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.55f, 0.06f, 0.06f, 0.85f), new Color(0.28f, 0.04f, 0.04f, 0.7f));
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+
+            var emission = ps.emission;
+            emission.enabled = true;
+            emission.rateOverTime = 0f;
+            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 16) });
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = 0.22f;
+
+            var colOverLife = ps.colorOverLifetime;
+            colOverLife.enabled = true;
+            Gradient g = new Gradient();
+            g.SetKeys(
+                new[] { new GradientColorKey(new Color(0.58f, 0.07f, 0.07f), 0f), new GradientColorKey(new Color(0.22f, 0.04f, 0.04f), 1f) },
+                new[] { new GradientAlphaKey(0.85f, 0f), new GradientAlphaKey(0.45f, 0.45f), new GradientAlphaKey(0f, 1f) });
+            colOverLife.color = g;
+
+            var sizeOverLife = ps.sizeOverLifetime;
+            sizeOverLife.enabled = true;
+            sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.75f, 1f, 0.08f));
+
+            ParticleSystemRenderer pr = fx.GetComponent<ParticleSystemRenderer>();
+            pr.renderMode = ParticleSystemRenderMode.Billboard;
+            pr.sharedMaterial = cachedHitMistMat;
+
+            ps.Play();
+            Destroy(fx, 1.0f);
+        }
+
+        private static Texture2D BuildSoftCircleTexture()
+        {
+            const int size = 32;
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            float half = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x - half) / half;
+                    float dy = (y - half) / half;
+                    float d = Mathf.Clamp01(Mathf.Sqrt(dx * dx + dy * dy));
+                    float a = Mathf.Pow(1f - d, 2.2f);
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            }
+            tex.Apply(false, true);
+            return tex;
         }
 
         private void SpawnLootDrop()

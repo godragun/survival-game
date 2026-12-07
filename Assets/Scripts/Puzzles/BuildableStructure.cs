@@ -114,6 +114,14 @@ namespace Gamora.LastSignal
             if (unbuiltGhostRoot != null) unbuiltGhostRoot.SetActive(false);
             if (builtStructureRoot != null) builtStructureRoot.SetActive(true);
 
+            // Built deck/ramp/barricade structures provide their own detailed child colliders;
+            // disable the ghost-volume collider so it never blocks ramps or piers.
+            if (category != StructureCategory.SignalBonfire)
+            {
+                Collider rootCol = GetComponent<Collider>();
+                if (rootCol != null) rootCol.enabled = false;
+            }
+
             ObjectiveTracker tracker = FindAnyObjectByType<ObjectiveTracker>();
             tracker?.NotifyStructureBuilt(structureName);
             tracker?.ShowTransientMessage(completedMessage, 3.2f);

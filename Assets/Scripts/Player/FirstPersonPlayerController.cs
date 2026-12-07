@@ -49,6 +49,8 @@ namespace Gamora.LastSignal
         private int stepIndex;
         private AudioSource stepAudio;
         private Light flashlight;
+        private Vector3 currentHorizontalVel;
+        private float bobTimer;
         private float stamina01 = 1f;
         private bool sprintExhausted;
 
@@ -330,7 +332,28 @@ namespace Gamora.LastSignal
                 move.Normalize();
             }
 
-            characterController.Move(move * speed * Time.deltaTime);
+            // Smooth horizontal acceleration & deceleration for fluid movement
+            Vector3 desiredVel = move * speed;
+            float accelRate = move.sqrMagnitude > 0.01f ? (grounded || inWater ? 34f : 14f) : 28f;
+            currentHorizontalVel = Vector3.MoveTowards(currentHorizontalVel, desiredVel, accelRate * Time.deltaTime);
+            characterController.Move(currentHorizontalVel * Time.deltaTime);
+
+            // Subtle natural head-bob on camera while moving smoothly on land or water
+            if (playerCamera != null)
+            {
+                float horzMag = currentHorizontalVel.magnitude;
+                if ((grounded || inWater) && horzMag > 0.35f)
+                {
+                    bobTimer += Time.deltaTime * (inWater ? 4.5f : (sprint ? 12.5f : 8.5f));
+                    float amp = inWater ? 0.032f : (sprint ? 0.042f : 0.024f);
+                    Vector3 targetLocal = new Vector3(Mathf.Cos(bobTimer * 0.5f) * amp * 0.6f, Mathf.Sin(bobTimer) * amp, 0f);
+                    playerCamera.transform.localPosition = Vector3.Lerp(playerCamera.transform.localPosition, targetLocal, Time.deltaTime * 12f);
+                }
+                else
+                {
+                    playerCamera.transform.localPosition = Vector3.Lerp(playerCamera.transform.localPosition, Vector3.zero, Time.deltaTime * 10f);
+                }
+            }
 
             if (inWater)
             {
