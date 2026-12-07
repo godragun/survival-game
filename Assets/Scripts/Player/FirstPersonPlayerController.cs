@@ -48,6 +48,7 @@ namespace Gamora.LastSignal
         private float stepTimer;
         private int stepIndex;
         private AudioSource stepAudio;
+        private Light flashlight;
         private float stamina01 = 1f;
         private bool sprintExhausted;
 
@@ -92,6 +93,28 @@ namespace Gamora.LastSignal
             if (GetComponent<PlayerHealth>() == null)
             {
                 gameObject.AddComponent<PlayerHealth>();
+            }
+
+            if (playerCamera != null)
+            {
+                Transform existingLight = playerCamera.transform.Find("SurvivorFlashlight");
+                if (existingLight != null)
+                {
+                    flashlight = existingLight.GetComponent<Light>();
+                }
+                else
+                {
+                    GameObject lightGo = new GameObject("SurvivorFlashlight");
+                    lightGo.transform.SetParent(playerCamera.transform, false);
+                    lightGo.transform.localPosition = new Vector3(0.18f, -0.14f, 0.25f);
+                    flashlight = lightGo.AddComponent<Light>();
+                    flashlight.type = LightType.Spot;
+                    flashlight.color = new Color(1f, 0.94f, 0.80f);
+                    flashlight.range = 28f;
+                    flashlight.spotAngle = 52f;
+                    flashlight.intensity = 5.5f;
+                    flashlight.enabled = false;
+                }
             }
 
             stepAudio = GetComponent<AudioSource>();
@@ -158,6 +181,21 @@ namespace Gamora.LastSignal
 
             Move();
             TrackSafeGround();
+            HandleFlashlightToggle();
+        }
+
+        private void HandleFlashlightToggle()
+        {
+            if (flashlight == null) return;
+            bool pressedT = Input.GetKeyDown(KeyCode.T);
+#if ENABLE_INPUT_SYSTEM
+            if (Keyboard.current != null && Keyboard.current.tKey.wasPressedThisFrame) pressedT = true;
+#endif
+            if (pressedT)
+            {
+                flashlight.enabled = !flashlight.enabled;
+                ProceduralSfx.PlayAtPoint("minigame_tick", transform.position, 0.4f);
+            }
         }
 
         private void TrackSafeGround()

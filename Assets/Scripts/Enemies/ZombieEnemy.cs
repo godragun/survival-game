@@ -1,16 +1,36 @@
 using System.Collections;
 using UnityEngine;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
 
 namespace Gamora.LastSignal
 {
     /// <summary>
     /// Zone-bound terrain-grounded Infected/Zombie enemy.
-    /// Patrols a designated quarantine pocket, aggros nearby players, telegraphs melee strikes,
-    /// reacts cleanly to Survival Sword hits/throws, and drops healing/wood loot on defeat.
+    /// Automatically uses the Studio New Punch "FREE Zombie Male AAB" URP rigged prefab when assigned/present,
+    /// animating skeletal limbs/torso/head procedurally relative to bind pose, with fallback to ZombieMeshFactory.
     /// </summary>
     [RequireComponent(typeof(CapsuleCollider))]
     public class ZombieEnemy : MonoBehaviour
     {
+        public const string DefaultZombiePrefabPath =
+            "Assets/Art/Characters/ZombieMale_AAB/Prefabs/URP/ZombieMale_AAB_URP.prefab";
+
+        private struct RigBone
+        {
+            public Transform transform;
+            public Quaternion bindLocalRot;
+            public Vector3 localRightAxis;
+            public Vector3 localUpAxis;
+            public Vector3 localForwardAxis;
+            public bool valid;
+        }
+
+        [Header("Visual")]
+        [SerializeField] private GameObject customVisualPrefab;
+        [SerializeField] private float targetModelHeight = 1.82f;
+
         [Header("Combat")]
         [SerializeField] private float maxHealth = 90f;
         [SerializeField] private float attackDamage = 18f;
@@ -20,9 +40,9 @@ namespace Gamora.LastSignal
 
         [Header("Zone Leash & Movement")]
         [SerializeField] private Vector3 zoneCenter;
-        [SerializeField] private float zoneRadius = 22f;
-        [SerializeField] private float aggroRadius = 15f;
-        [SerializeField] private float patrolRadius = 6f;
+        [SerializeField] private float zoneRadius = 12f;
+        [SerializeField] private float aggroRadius = 10f;
+        [SerializeField] private float patrolRadius = 4.5f;
         [SerializeField] private float patrolSpeed = 1.85f;
         [SerializeField] private float chaseSpeed = 4.15f;
 
@@ -30,11 +50,30 @@ namespace Gamora.LastSignal
         [SerializeField] private ItemId dropItem = ItemId.Medkit;
 
         private Transform visualRoot;
-        private Transform leftArmPivot;
-        private Transform rightArmPivot;
-        private Transform headPivot;
         private Renderer[] bodyRenderers;
         private MaterialPropertyBlock propertyBlock;
+        private bool usingSkeletalRig;
+
+        // Skeletal rig bones (FREE Zombie Male AAB)
+        private RigBone pelvisBone;
+        private RigBone spineBone;
+        private RigBone chestBone;
+        private RigBone headBone;
+        private RigBone clavicleLBone;
+        private RigBone clavicleRBone;
+        private RigBone upperArmLBone;
+        private RigBone upperArmRBone;
+        private RigBone lowerArmLBone;
+        private RigBone lowerArmRBone;
+        private RigBone thighLBone;
+        private RigBone thighRBone;
+        private RigBone calfLBone;
+        private RigBone calfRBone;
+
+        // Fallback procedural visual pivots
+        private Transform fallbackArmL;
+        private Transform fallbackArmR;
+        private Transform fallbackHead;
 
         private float currentHealth;
         private bool dead;
@@ -42,6 +81,7 @@ namespace Gamora.LastSignal
         private bool windingUp;
         private float attackCooldownTimer;
         private float flashTimer;
+        private float animPhase;
         private Vector3 spawnAnchor;
         private Vector3 patrolTarget;
         private float patrolPauseTimer;
@@ -49,13 +89,32 @@ namespace Gamora.LastSignal
 
         public bool IsDead => dead;
 
-        public void ConfigureZone(Vector3 homePos, Vector3 center, float zoneRad, float aggroRad = 15f, ItemId lootDrop = ItemId.Medkit)
+        public void ConfigureZone(
+            Vector3 homePos,
+            Vector3 center,
+            float zoneRad,
+            float aggroRad = 9.5f,
+            ItemId lootDrop = ItemId.Medkit,
+            GameObject visualPrefab = null,
+            float healthMultiplier = 1f,
+            float speedMultiplier = 1f,
+            float scaleMultiplier = 1f)
         {
             spawnAnchor = homePos;
             zoneCenter = center;
-            zoneRadius = Mathf.Max(8f, zoneRad);
-            aggroRadius = Mathf.Clamp(aggroRad, 6f, zoneRadius + 2f);
+            zoneRadius = Mathf.Max(6f, zoneRad);
+            aggroRadius = Mathf.Clamp(aggroRad, 5f, zoneRadius + 1.5f);
             dropItem = lootDrop;
+            if (visualPrefab != null)
+            {
+                customVisualPrefab = visualPrefab;
+            }
+
+            maxHealth = Mathf.Round(90f * Mathf.Max(0.5f, healthMultiplier));
+            currentHealth = maxHealth;
+            patrolSpeed = 1.85f * Mathf.Clamp(speedMultiplier, 0.6f, 1.6f);
+            chaseSpeed = 4.15f * Mathf.Clamp(speedMultiplier, 0.6f, 1.6f);
+            targetModelHeight = 1.82f * Mathf.Clamp(scaleMultiplier, 0.85f, 1.25f);
         }
 
         private void Awake()
@@ -63,32 +122,182 @@ namespace Gamora.LastSignal
             currentHealth = maxHealth;
             spawnAnchor = transform.position;
             if (zoneCenter == Vector3.zero) zoneCenter = spawnAnchor;
+            animPhase = Random.Range(0f, Mathf.PI * 2f);
 
             CapsuleCollider col = GetComponent<CapsuleCollider>();
             col.center = new Vector3(0f, 0.95f, 0f);
-            col.radius = 0.45f;
-            col.height = 1.9f;
+            col.radius = 0.48f;
+            col.height = 1.92f;
             col.isTrigger = false;
 
+            BuildOrBindVisual();
+            PickNextPatrolPoint();
+        }
+
+        private void BuildOrBindVisual()
+        {
             Transform existingVisual = transform.Find("ZombieVisual");
-            if (existingVisual == null)
+            if (existingVisual != null)
             {
-                GameObject vis = new GameObject("ZombieVisual");
-                vis.transform.SetParent(transform, false);
-                visualRoot = vis.transform;
-                ZombieMeshFactory.BuildVisual(visualRoot, out leftArmPivot, out rightArmPivot, out headPivot);
+                visualRoot = existingVisual;
             }
             else
             {
-                visualRoot = existingVisual;
-                leftArmPivot = visualRoot.Find("ArmPivot_L");
-                rightArmPivot = visualRoot.Find("ArmPivot_R");
-                headPivot = visualRoot.Find("HeadPivot");
+                GameObject prefabToUse = customVisualPrefab;
+#if UNITY_EDITOR
+                if (prefabToUse == null)
+                {
+                    prefabToUse = AssetDatabase.LoadAssetAtPath<GameObject>(DefaultZombiePrefabPath);
+                }
+#endif
+                if (prefabToUse != null)
+                {
+                    GameObject inst = Instantiate(prefabToUse, transform, false);
+                    inst.name = "ZombieVisual";
+                    visualRoot = inst.transform;
+
+                    // Disable controllerless Animator so skeletal pose transforms can be driven cleanly
+                    Animator anim = inst.GetComponentInChildren<Animator>(true);
+                    if (anim != null && anim.runtimeAnimatorController == null)
+                    {
+                        anim.enabled = false;
+                    }
+
+                    // Remove any stray colliders on the visual model so CapsuleCollider handles hitboxes cleanly
+                    Collider[] childCols = inst.GetComponentsInChildren<Collider>(true);
+                    for (int i = 0; i < childCols.Length; i++)
+                    {
+                        if (childCols[i] != null) Destroy(childCols[i]);
+                    }
+
+                    NormalizeModelScaleAndGround(inst);
+                }
+                else
+                {
+                    GameObject vis = new GameObject("ZombieVisual");
+                    vis.transform.SetParent(transform, false);
+                    visualRoot = vis.transform;
+                    ZombieMeshFactory.BuildVisual(visualRoot, out fallbackArmL, out fallbackArmR, out fallbackHead);
+                }
             }
 
             bodyRenderers = visualRoot.GetComponentsInChildren<Renderer>(true);
             propertyBlock = new MaterialPropertyBlock();
-            PickNextPatrolPoint();
+
+            // Cache skeleton bones if this is the rigged ZombieMale_AAB hierarchy
+            Transform upperArmL = FindBoneRecursive(visualRoot, "upperarm_l");
+            Transform upperArmR = FindBoneRecursive(visualRoot, "upperarm_r");
+            if (upperArmL != null && upperArmR != null)
+            {
+                usingSkeletalRig = true;
+                OrientSkeletalVisualForward();
+                CacheRigBones();
+                ApplyPose(armPitchOffset: 0f, swingPhase: 0f, strideAmount: 0f, attackSwing: 0f);
+            }
+            else
+            {
+                usingSkeletalRig = false;
+                if (fallbackArmL == null) fallbackArmL = visualRoot.Find("ArmPivot_L");
+                if (fallbackArmR == null) fallbackArmR = visualRoot.Find("ArmPivot_R");
+                if (fallbackHead == null) fallbackHead = visualRoot.Find("HeadPivot");
+            }
+        }
+
+        private void NormalizeModelScaleAndGround(GameObject inst)
+        {
+            Renderer[] renderers = inst.GetComponentsInChildren<Renderer>(true);
+            if (renderers.Length == 0) return;
+
+            Bounds bounds = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++)
+            {
+                if (renderers[i] != null && renderers[i].enabled)
+                {
+                    bounds.Encapsulate(renderers[i].bounds);
+                }
+            }
+
+            float currentHeight = Mathf.Max(0.1f, bounds.size.y);
+            float scale = targetModelHeight / currentHeight;
+            inst.transform.localScale = Vector3.one * scale;
+
+            // Ground feet directly on transform.position.y
+            bounds = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++)
+            {
+                if (renderers[i] != null && renderers[i].enabled)
+                {
+                    bounds.Encapsulate(renderers[i].bounds);
+                }
+            }
+
+            float minYDelta = transform.position.y - bounds.min.y;
+            inst.transform.position += new Vector3(0f, minYDelta, 0f);
+        }
+
+        private void OrientSkeletalVisualForward()
+        {
+            Transform head = FindBoneRecursive(visualRoot, "head");
+            Transform eyeL = FindBoneRecursive(visualRoot, "unrealEye_L");
+            if (head == null || eyeL == null) return;
+
+            Vector3 eyeDir = eyeL.position - head.position;
+            eyeDir.y = 0f;
+            if (eyeDir.sqrMagnitude < 0.0001f) return;
+
+            float angleToForward = Vector3.SignedAngle(eyeDir.normalized, transform.forward, Vector3.up);
+            visualRoot.Rotate(0f, angleToForward, 0f, Space.World);
+        }
+
+        private void CacheRigBones()
+        {
+            pelvisBone = CaptureBone("pelvis");
+            spineBone = CaptureBone("spine_01");
+            chestBone = CaptureBone("spine_02");
+            headBone = CaptureBone("head");
+            clavicleLBone = CaptureBone("clavicle_l");
+            clavicleRBone = CaptureBone("clavicle_r");
+            upperArmLBone = CaptureBone("upperarm_l");
+            upperArmRBone = CaptureBone("upperarm_r");
+            lowerArmLBone = CaptureBone("lowerarm_l");
+            lowerArmRBone = CaptureBone("lowerarm_r");
+            thighLBone = CaptureBone("thigh_l");
+            thighRBone = CaptureBone("thigh_r");
+            calfLBone = CaptureBone("calf_l");
+            calfRBone = CaptureBone("calf_r");
+        }
+
+        private RigBone CaptureBone(string boneName)
+        {
+            Transform t = FindBoneRecursive(visualRoot, boneName);
+            if (t == null || t.parent == null)
+            {
+                return default;
+            }
+
+            return new RigBone
+            {
+                transform = t,
+                bindLocalRot = t.localRotation,
+                localRightAxis = t.parent.InverseTransformDirection(transform.right).normalized,
+                localUpAxis = t.parent.InverseTransformDirection(transform.up).normalized,
+                localForwardAxis = t.parent.InverseTransformDirection(transform.forward).normalized,
+                valid = true
+            };
+        }
+
+        private static Transform FindBoneRecursive(Transform parent, string targetName)
+        {
+            if (parent == null) return null;
+            for (int i = 0; i < parent.childCount; i++)
+            {
+                Transform c = parent.GetChild(i);
+                if (c.name == targetName) return c;
+                Transform nested = FindBoneRecursive(c, targetName);
+                if (nested != null) return nested;
+            }
+
+            return null;
         }
 
         private void Update()
@@ -126,7 +335,7 @@ namespace Gamora.LastSignal
             {
                 playerDist = HorizontalDistance(transform.position, targetPlayer.position);
                 float playerDistFromZone = HorizontalDistance(zoneCenter, targetPlayer.position);
-                bool playerInZone = playerDistFromZone <= zoneRadius + 2.5f;
+                bool playerInZone = playerDistFromZone <= zoneRadius + 2.0f;
 
                 if (playerInZone && playerDist <= aggroRadius)
                 {
@@ -138,7 +347,7 @@ namespace Gamora.LastSignal
 
                     shouldChase = true;
                 }
-                else if (aggroed && playerInZone && playerDist <= aggroRadius + 6f)
+                else if (aggroed && playerInZone && playerDist <= aggroRadius + 4.5f)
                 {
                     shouldChase = true;
                 }
@@ -158,11 +367,15 @@ namespace Gamora.LastSignal
                     {
                         StartCoroutine(AttackRoutine());
                     }
+                    else
+                    {
+                        AnimateIdle();
+                    }
                 }
                 else
                 {
                     MoveToward(targetPlayer.position, chaseSpeed);
-                    AnimateWalk(chaseSpeed);
+                    AnimateWalk(chaseSpeed, agroArms: true);
                 }
             }
             else if (!windingUp)
@@ -185,14 +398,14 @@ namespace Gamora.LastSignal
             float dist = HorizontalDistance(transform.position, patrolTarget);
             if (dist < 0.7f)
             {
-                patrolPauseTimer = Random.Range(1.0f, 2.4f);
+                patrolPauseTimer = Random.Range(0.9f, 2.2f);
                 PickNextPatrolPoint();
                 return;
             }
 
             FaceTarget(patrolTarget);
             MoveToward(patrolTarget, patrolSpeed);
-            AnimateWalk(patrolSpeed * 0.7f);
+            AnimateWalk(patrolSpeed * 0.72f, agroArms: false);
         }
 
         private void PickNextPatrolPoint()
@@ -217,7 +430,6 @@ namespace Gamora.LastSignal
 
             Vector3 next = transform.position + dir.normalized * (speed * Time.deltaTime);
 
-            // Prevent wading into deep ocean water
             float groundY = SampleGroundHeight(next);
             if (groundY < 0.18f)
             {
@@ -260,7 +472,7 @@ namespace Gamora.LastSignal
             if (dir.sqrMagnitude > 0.001f)
             {
                 Quaternion targetRot = Quaternion.LookRotation(dir.normalized);
-                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * 8f);
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * 8.5f);
             }
         }
 
@@ -269,15 +481,19 @@ namespace Gamora.LastSignal
             windingUp = true;
             attackCooldownTimer = attackCooldown;
 
-            // Telegraph raise arms
             float elapsed = 0f;
             while (elapsed < windupSeconds && !dead)
             {
                 elapsed += Time.deltaTime;
-                float t = Mathf.Clamp01(elapsed / windupSeconds);
-                if (leftArmPivot != null) leftArmPivot.localRotation = Quaternion.Euler(-70f - 45f * t, 4f, -6f);
-                if (rightArmPivot != null) rightArmPivot.localRotation = Quaternion.Euler(-74f - 45f * t, -4f, 6f);
+                float t = Mathf.Clamp01(elapsed / Mathf.Max(0.05f, windupSeconds));
+                ApplyPose(armPitchOffset: -42f * t, swingPhase: Time.time * 2f, strideAmount: 0.1f, attackSwing: -t);
                 yield return null;
+            }
+
+            // Quick forward swipe down
+            if (!dead)
+            {
+                ApplyPose(armPitchOffset: 38f, swingPhase: Time.time * 2f, strideAmount: 0.15f, attackSwing: 1f);
             }
 
             if (!dead && targetPlayer != null)
@@ -290,8 +506,7 @@ namespace Gamora.LastSignal
                 }
             }
 
-            if (leftArmPivot != null) leftArmPivot.localRotation = Quaternion.Euler(-68f, 4f, -6f);
-            if (rightArmPivot != null) rightArmPivot.localRotation = Quaternion.Euler(-74f, -4f, 6f);
+            yield return new WaitForSeconds(0.14f);
             windingUp = false;
         }
 
@@ -299,18 +514,19 @@ namespace Gamora.LastSignal
         {
             if (dead) return;
 
-            currentHealth -= Mathf.Max(1f, damage);
+            currentHealth = Mathf.Max(0f, currentHealth - Mathf.Max(1f, damage));
             aggroed = true;
-            flashTimer = 0.2f;
+            flashTimer = 0.22f;
             ApplyHitFlash(1f);
-            ProceduralSfx.PlayAtPoint("zombie_hit", transform.position + Vector3.up * 1.2f, 0.8f);
+            SpawnImpactSparks();
+            ProceduralSfx.PlayAtPoint("zombie_hit", transform.position + Vector3.up * 1.2f, 0.85f);
 
             // Knockback away from sword strike
             Vector3 away = transform.position - attackerWorldPos;
             away.y = 0f;
             if (away.sqrMagnitude > 0.001f)
             {
-                Vector3 pushed = transform.position + away.normalized * 0.75f;
+                Vector3 pushed = transform.position + away.normalized * 0.8f;
                 float groundY = SampleGroundHeight(pushed);
                 if (groundY >= 0.1f)
                 {
@@ -323,6 +539,11 @@ namespace Gamora.LastSignal
             {
                 Die();
             }
+            else
+            {
+                FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage(
+                    $"Infected Struck! ({Mathf.CeilToInt(currentHealth)}/{Mathf.RoundToInt(maxHealth)} HP)", 1.35f);
+            }
         }
 
         private void Die()
@@ -334,8 +555,34 @@ namespace Gamora.LastSignal
             if (col != null) col.enabled = false;
 
             FindAnyObjectByType<ObjectiveTracker>()?.NotifyZombieDefeated();
+            FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage("Infected Defeated! Loot dropped nearby.", 2.2f);
             SpawnLootDrop();
             StartCoroutine(DeathFallRoutine());
+        }
+
+        private void SpawnImpactSparks()
+        {
+            Shader sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            Material sparkMat = new Material(sh);
+            Color c = new Color(0.68f, 0.10f, 0.08f);
+            if (sparkMat.HasProperty("_BaseColor")) sparkMat.SetColor("_BaseColor", c);
+            if (sparkMat.HasProperty("_Color")) sparkMat.SetColor("_Color", c);
+
+            for (int i = 0; i < 4; i++)
+            {
+                GameObject p = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                p.name = "HitParticle";
+                Collider pc = p.GetComponent<Collider>();
+                if (pc != null) Destroy(pc);
+                p.transform.position = transform.position + Vector3.up * 1.25f + Random.insideUnitSphere * 0.25f;
+                p.transform.localScale = Vector3.one * 0.11f;
+                Renderer r = p.GetComponent<Renderer>();
+                if (r != null) r.sharedMaterial = sparkMat;
+
+                Rigidbody rb = p.AddComponent<Rigidbody>();
+                rb.AddForce((Random.insideUnitSphere + Vector3.up * 0.9f) * 3.0f, ForceMode.Impulse);
+                Destroy(p, 0.85f);
+            }
         }
 
         private void SpawnLootDrop()
@@ -344,10 +591,10 @@ namespace Gamora.LastSignal
 
             GameObject drop = GameObject.CreatePrimitive(PrimitiveType.Cube);
             drop.name = $"Drop_{dropItem}";
-            drop.transform.position = transform.position + Vector3.up * 0.5f;
+            drop.transform.position = transform.position + Vector3.up * 0.55f;
             drop.transform.localScale = dropItem == ItemId.Medkit
-                ? new Vector3(0.42f, 0.28f, 0.34f)
-                : new Vector3(0.38f, 0.22f, 0.22f);
+                ? new Vector3(0.45f, 0.30f, 0.36f)
+                : new Vector3(0.40f, 0.24f, 0.24f);
 
             Renderer r = drop.GetComponent<Renderer>();
             if (r != null)
@@ -360,7 +607,7 @@ namespace Gamora.LastSignal
                 if (m.HasProperty("_EmissionColor"))
                 {
                     m.EnableKeyword("_EMISSION");
-                    m.SetColor("_EmissionColor", col * 0.65f);
+                    m.SetColor("_EmissionColor", col * 0.7f);
                 }
 
                 r.sharedMaterial = m;
@@ -373,43 +620,90 @@ namespace Gamora.LastSignal
         private IEnumerator DeathFallRoutine()
         {
             Quaternion start = transform.rotation;
-            Quaternion end = start * Quaternion.Euler(85f, 0f, 15f);
+            Quaternion end = start * Quaternion.Euler(-84f, 0f, Random.Range(-14f, 14f));
             float t = 0f;
-            while (t < 0.55f)
+            while (t < 0.52f)
             {
                 t += Time.deltaTime;
-                transform.rotation = Quaternion.Slerp(start, end, Mathf.Clamp01(t / 0.55f));
+                transform.rotation = Quaternion.Slerp(start, end, Mathf.Clamp01(t / 0.52f));
                 yield return null;
             }
 
-            yield return new WaitForSeconds(2.5f);
+            yield return new WaitForSeconds(3.0f);
             Destroy(gameObject);
         }
 
-        private void AnimateWalk(float speedFactor)
+        private void AnimateWalk(float speedFactor, bool agroArms)
         {
-            float sway = Mathf.Sin(Time.time * (3.2f + speedFactor)) * 8f;
-            if (leftArmPivot != null) leftArmPivot.localRotation = Quaternion.Euler(-68f + sway, 4f, -6f);
-            if (rightArmPivot != null) rightArmPivot.localRotation = Quaternion.Euler(-74f - sway, -4f, 6f);
-            if (headPivot != null) headPivot.localRotation = Quaternion.Euler(0f, 0f, sway * 0.45f);
+            animPhase += Time.deltaTime * (3.6f + speedFactor);
+            ApplyPose(armPitchOffset: agroArms ? -8f : 12f, swingPhase: animPhase, strideAmount: 1f, attackSwing: 0f);
         }
 
         private void AnimateIdle()
         {
-            float breath = Mathf.Sin(Time.time * 1.8f) * 3.5f;
-            if (headPivot != null) headPivot.localRotation = Quaternion.Euler(breath, 0f, 0f);
+            animPhase += Time.deltaTime * 1.9f;
+            ApplyPose(armPitchOffset: 10f, swingPhase: animPhase, strideAmount: 0f, attackSwing: 0f);
+        }
+
+        private void ApplyPose(float armPitchOffset, float swingPhase, float strideAmount, float attackSwing)
+        {
+            if (usingSkeletalRig)
+            {
+                float walkSin = Mathf.Sin(swingPhase) * strideAmount;
+                float idleSway = Mathf.Sin(swingPhase * 0.75f);
+
+                // Hunched undead torso & creepy neck tilt
+                RotateBone(spineBone, 12f + Mathf.Abs(walkSin) * 4f, idleSway * 5f, idleSway * 3f);
+                RotateBone(chestBone, 8f + (attackSwing < 0f ? attackSwing * 14f : attackSwing * 18f), -idleSway * 4f, 0f);
+                RotateBone(headBone, 10f + idleSway * 4f, Mathf.Sin(swingPhase * 0.5f) * 10f, Mathf.Cos(swingPhase * 0.65f) * 14f);
+
+                // Bring shoulders slightly forward from A-pose and raise both zombie arms forward (-76 deg around +X)
+                RotateBone(clavicleLBone, 0f, 10f, -12f);
+                RotateBone(clavicleRBone, 0f, -10f, 12f);
+
+                float armPitch = -76f + armPitchOffset;
+                RotateBone(upperArmLBone, armPitch + walkSin * 14f, 0f, -26f);
+                RotateBone(upperArmRBone, armPitch - walkSin * 14f, 0f, 26f);
+                RotateBone(lowerArmLBone, -18f - Mathf.Max(0f, walkSin) * 10f, 0f, 0f);
+                RotateBone(lowerArmRBone, -18f - Mathf.Max(0f, -walkSin) * 10f, 0f, 0f);
+
+                // Shambling legs & knee bend
+                RotateBone(thighLBone, -walkSin * 28f, 0f, 0f);
+                RotateBone(thighRBone, walkSin * 28f, 0f, 0f);
+                RotateBone(calfLBone, Mathf.Max(4f, walkSin * 34f), 0f, 0f);
+                RotateBone(calfRBone, Mathf.Max(4f, -walkSin * 34f), 0f, 0f);
+                return;
+            }
+
+            // Fallback non-rigged visuals
+            float sway = Mathf.Sin(swingPhase) * (strideAmount > 0.1f ? 9f : 3.5f);
+            if (fallbackArmL != null) fallbackArmL.localRotation = Quaternion.Euler(-70f + sway + armPitchOffset, 4f, -6f);
+            if (fallbackArmR != null) fallbackArmR.localRotation = Quaternion.Euler(-74f - sway + armPitchOffset, -4f, 6f);
+            if (fallbackHead != null) fallbackHead.localRotation = Quaternion.Euler(sway * 0.4f, 0f, sway * 0.4f);
+        }
+
+        private static void RotateBone(RigBone bone, float pitchDeg, float yawDeg, float rollDeg)
+        {
+            if (!bone.valid || bone.transform == null) return;
+
+            Quaternion delta = Quaternion.AngleAxis(pitchDeg, bone.localRightAxis)
+                             * Quaternion.AngleAxis(yawDeg, bone.localUpAxis)
+                             * Quaternion.AngleAxis(rollDeg, bone.localForwardAxis);
+            bone.transform.localRotation = delta * bone.bindLocalRot;
         }
 
         private void ApplyHitFlash(float amount)
         {
             if (bodyRenderers == null || propertyBlock == null) return;
-            Color flash = Color.Lerp(Color.black, new Color(0.95f, 0.15f, 0.1f) * 2.2f, amount);
+            Color flash = Color.Lerp(Color.black, new Color(0.95f, 0.14f, 0.1f) * 1.85f, amount);
+            Color baseTint = Color.Lerp(Color.white, new Color(1f, 0.48f, 0.48f), amount);
             for (int i = 0; i < bodyRenderers.Length; i++)
             {
                 Renderer r = bodyRenderers[i];
                 if (r == null) continue;
                 r.GetPropertyBlock(propertyBlock);
                 propertyBlock.SetColor("_EmissionColor", flash);
+                propertyBlock.SetColor("_BaseColor", baseTint);
                 r.SetPropertyBlock(propertyBlock);
             }
         }

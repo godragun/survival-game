@@ -42,6 +42,7 @@
 | Swing Survival Sword / Chop Tree / Strike Infected | `Left Click` |
 | Throw Survival Sword | `G` |
 | Quick-Heal with Medkit (+45 HP) | `H` |
+| Toggle Survivor Flashlight | `T` |
 | Interact / Pick Up Sword & Items / Read Logs / Build / Light Fire | `E` or `F` |
 | Mini-Games (Tuning / Relays) | Mouse Drag/Click or `A/D`, `W/S`, `1/2/3`, `Space`, `Esc` |
 | Pause / Resume | `P` (or `Esc` while paused) |
@@ -82,7 +83,8 @@ Large third-party environment texture/foliage packs (`FreeIslandCollection`, `Yu
 1. **Free Island Collection** (Terrain Sand/Grass/Dirt/Cliff textures + Skybox) — Unity Asset Store (Free)
 2. **Yughues Free Palm Trees** (`assetstore.unity.com` ID `13540`) — 5 tropical palm FBX variants
 3. **#NVJOB Water Shaders V2** (Island, Lighthouse, Flag, Ocean textures/audio) — Unity Asset Store (Free)
-4. **Optional Extra Packs to Make It Even Better:**
+4. **FREE Zombie Male AAB** (*Studio New Punch*, extracted under `Assets/Art/Characters/ZombieMale_AAB/`) — High-detail URP 3D Infected model powering `ZombieZoneSpawner` / `ZombieEnemy`.
+5. **Optional Extra Packs to Make It Even Better:**
    - **Survivor Camp & Shelter Props (FBX)** — Tents, canvas shelters, rusted oil drums, corrugated metal sheets, wooden crates/pallets, or a washed-up wooden boat/raft.
    - **3D Tropical Foliage, Bushes & Cliff Rocks (FBX)** — *Low Poly Tropical Island Lite* (ID `242437`), *Stylized Oasis* (ID `194606`), or *Toon Tropical Lite* (ID `421052`).
    - **Industrial Diesel Generator Model (FBX)** — Search Fab / Asset Store for *"Industrial Generator Free"* to swap onto the `Generator` object while keeping `GeneratorStation.cs` and `BoxCollider` attached.

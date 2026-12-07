@@ -1,18 +1,25 @@
 using UnityEngine;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
 
 namespace Gamora.LastSignal
 {
     /// <summary>
-    /// Author-friendly quarantine pocket spawner. Spawns grounded ZombieEnemy instances constrained
-    /// to zoneRadius so starting beaches and objective stations remain fair and predictable.
+    /// Author-friendly quarantine pocket spawner. Spawns grounded ZombieEnemy instances
+    /// using the FREE Zombie Male AAB URP prefab when available, constrained cleanly to zoneRadius.
+    /// Includes Brute + Shambler variants for tense Quarantine encounters.
     /// </summary>
     public class ZombieZoneSpawner : MonoBehaviour
     {
+        [Header("Visual Prefab")]
+        [SerializeField] private GameObject zombieVisualPrefab;
+
         [Header("Zone Config")]
         [SerializeField] private string zoneLabel = "Infected Quarantine Zone";
-        [SerializeField] private float zoneRadius = 22f;
-        [SerializeField] private float aggroRadius = 14.5f;
-        [SerializeField] private int zombieCount = 4;
+        [SerializeField] private float zoneRadius = 11f;
+        [SerializeField] private float aggroRadius = 9.5f;
+        [SerializeField] private int zombieCount = 3;
         [SerializeField] private bool spawnOnAwake = true;
 
         private void Awake()
@@ -23,12 +30,16 @@ namespace Gamora.LastSignal
             }
         }
 
-        public void Configure(string label, float zoneRad, float aggroRad, int count, bool spawnImmediately = false)
+        public void Configure(string label, float zoneRad, float aggroRad, int count, GameObject visualPrefab = null, bool spawnImmediately = false)
         {
             zoneLabel = label;
-            zoneRadius = Mathf.Max(8f, zoneRad);
-            aggroRadius = Mathf.Clamp(aggroRad, 6f, zoneRadius + 2f);
+            zoneRadius = Mathf.Max(7f, zoneRad);
+            aggroRadius = Mathf.Clamp(aggroRad, 5f, zoneRadius + 1.5f);
             zombieCount = Mathf.Clamp(count, 1, 12);
+            if (visualPrefab != null)
+            {
+                zombieVisualPrefab = visualPrefab;
+            }
             spawnOnAwake = !spawnImmediately;
 
             if (spawnImmediately)
@@ -39,21 +50,38 @@ namespace Gamora.LastSignal
 
         public void SpawnNow()
         {
+            GameObject prefab = zombieVisualPrefab;
+#if UNITY_EDITOR
+            if (prefab == null)
+            {
+                prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ZombieEnemy.DefaultZombiePrefabPath);
+            }
+#endif
             for (int i = 0; i < zombieCount; i++)
             {
                 float angle = (i / (float)Mathf.Max(1, zombieCount)) * Mathf.PI * 2f;
-                float dist = Mathf.Min(zoneRadius * 0.55f, 5.5f + (i % 3) * 2.5f);
+                float dist = Mathf.Min(zoneRadius * 0.52f, 3.8f + (i % 3) * 1.9f);
                 Vector3 pos = transform.position + new Vector3(Mathf.Cos(angle) * dist, 0f, Mathf.Sin(angle) * dist);
                 pos.y = SampleGroundHeight(pos);
 
-                GameObject go = new GameObject($"Zombie_{zoneLabel}_{i + 1}");
+                bool isBrute = i == 0 && zombieCount >= 2;
+                GameObject go = new GameObject(isBrute ? $"ZombieBrute_{zoneLabel}_{i + 1}" : $"Zombie_{zoneLabel}_{i + 1}");
                 go.transform.SetParent(transform, true);
                 go.transform.position = pos;
-                go.transform.rotation = Quaternion.Euler(0f, i * 85f, 0f);
+                go.transform.rotation = Quaternion.Euler(0f, i * 110f, 0f);
 
                 ZombieEnemy enemy = go.AddComponent<ZombieEnemy>();
-                ItemId drop = (i % 2 == 0) ? ItemId.Medkit : ItemId.Wood;
-                enemy.ConfigureZone(pos, transform.position, zoneRadius, aggroRadius, drop);
+                ItemId drop = isBrute || (i % 2 == 0) ? ItemId.Medkit : ItemId.Wood;
+                enemy.ConfigureZone(
+                    pos,
+                    transform.position,
+                    zoneRadius,
+                    aggroRadius,
+                    drop,
+                    prefab,
+                    healthMultiplier: isBrute ? 1.45f : 1.0f,
+                    speedMultiplier: isBrute ? 0.90f : 1.06f,
+                    scaleMultiplier: isBrute ? 1.12f : 0.98f);
             }
         }
 

@@ -22,6 +22,7 @@ namespace Gamora.LastSignal.EditorTools
         private const string CableFbx = "Assets/Art/OfficialAssets/PowerCable/Power_Cable_vgyiea1aw_Low.fbx";
         private const string BridgeFbx = "Assets/Art/OfficialAssets/Bridge/Bridge.fbx";
         private const string RadioFbx = "Assets/Art/OfficialAssets/MilitaryRadio/SM_Radio.fbx";
+        private const string ZombiePrefabPath = "Assets/Art/Characters/ZombieMale_AAB/Prefabs/URP/ZombieMale_AAB_URP.prefab";
 
         private const string RadioAntennaFbx = "Assets/Art/OfficialAssets/MilitaryRadio/SM_WalkieTalkie_LongAntenna.fbx";
         private const string RadioBatteryFbx = "Assets/Art/OfficialAssets/MilitaryRadio/SM_RadioBattery.fbx";
@@ -1905,8 +1906,25 @@ namespace Gamora.LastSignal.EditorTools
             wl.intensity = 2.4f;
             beacon.AddComponent<LighthouseBeaconRotor>().ConfigureFlicker(wl, 2.4f, 1.4f);
 
+            GameObject zombiePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ZombiePrefabPath);
+
             ZombieZoneSpawner spawner = zoneRoot.AddComponent<ZombieZoneSpawner>();
-            spawner.Configure(zoneName, zoneRadius, aggroRadius, zombieCount, spawnImmediately: false);
+            spawner.Configure(zoneName, zoneRadius, aggroRadius, zombieCount, zombiePrefab, spawnImmediately: false);
+
+            // Environmental hazard barrels around the quarantine ruins perimeter
+            for (int d = 0; d < 2; d++)
+            {
+                float bx = x + (d == 0 ? -3.4f : 3.2f);
+                float bz = z + (d == 0 ? 2.6f : -2.8f);
+                float by = SpatialPlacementUtility.SampleSurfaceY(terrain, bx, bz);
+                GameObject drum = new GameObject($"{zoneName}_HazardDrum_{d + 1}");
+                drum.transform.SetParent(env, false);
+                drum.transform.position = new Vector3(bx, by, bz);
+                GameObject body = CreateVisualCylinder(drum.transform, "DrumBody", new Vector3(0f, 0.48f, 0f), new Vector3(0.62f, 0.48f, 0.62f), Quaternion.identity, palette.Flag);
+                body.AddComponent<CapsuleCollider>();
+                CreateVisualCylinder(drum.transform, "DrumRimTop", new Vector3(0f, 0.94f, 0f), new Vector3(0.65f, 0.03f, 0.65f), Quaternion.identity, palette.CorrugatedMetal);
+                clearance.Reserve(drum.transform.position, 0.9f, drum.name);
+            }
 
             clearance.Reserve(warnPost.transform.position, 1.2f, warnPost.name);
         }

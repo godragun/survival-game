@@ -65,7 +65,11 @@ namespace Gamora.LastSignal
         {
             if (chapterText != null && objectiveTracker != null)
             {
-                chapterText.text = objectiveTracker.CurrentChapterTitle;
+                Transform playerTf = playerController != null ? playerController.transform : null;
+                string nav = objectiveTracker.BuildNavigationHint(playerTf, inventory, generatorStation, powerNetwork, radioStation);
+                chapterText.text = string.IsNullOrEmpty(nav)
+                    ? objectiveTracker.CurrentChapterTitle
+                    : $"{objectiveTracker.CurrentChapterTitle}   |   {nav}";
             }
 
             if (objectiveText != null && objectiveTracker != null)
@@ -93,8 +97,8 @@ namespace Gamora.LastSignal
             {
                 bool unlocked = playerController != null && !playerController.IsCursorLocked;
                 controlsHintText.text = unlocked
-                    ? "Mouse Unlocked — Click to look  |  WASD Move  |  Click Sword  |  G Throw  |  H Heal  |  E Interact  |  P Pause"
-                    : "WASD Move  |  Shift Sprint  |  Space Jump/Swim  |  Click Sword  |  G Throw  |  H Heal  |  E Interact  |  P Pause";
+                    ? "Mouse Unlocked — Click to look  |  WASD Move  |  Click Sword  |  G Throw  |  H Heal  |  T Light  |  E Interact  |  P Pause"
+                    : "WASD Move  |  Shift Sprint  |  Space Jump/Swim  |  Click Sword  |  G Throw  |  H Heal  |  T Light  |  E Interact  |  P Pause";
             }
 
             if (healthSlider != null && playerHealth != null)

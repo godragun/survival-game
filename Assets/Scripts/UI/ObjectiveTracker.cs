@@ -271,5 +271,127 @@ namespace Gamora.LastSignal
                 $"Time: {mins:00}:{secs:00}   |   Logs Read: {SurvivorNoteInteractable.NotesReadCount}/{SurvivorNoteInteractable.TotalNotesCount}   |   Crates Opened: {CratesOpenedCount}\n" +
                 $"Infected Defeated: {ZombiesDefeatedCount}   |   Structures Built: {StructuresBuiltCount}   |   Relays Solved: {MiniGamesCompletedCount}   |   Wood Left: {wood}";
         }
+
+        public string BuildNavigationHint(
+            Transform player,
+            InventorySystem inventory,
+            GeneratorStation generator,
+            PowerCableNetwork network,
+            MilitaryRadioStation radio)
+        {
+            if (player == null)
+            {
+                return string.Empty;
+            }
+
+            if (currentChapter == StoryChapter.Chapter5_LastSignalSent)
+            {
+                return "Rescue Beacon Active";
+            }
+
+            Transform target = null;
+            string label = "";
+
+            bool genRunning = generator != null && generator.IsRunning;
+            bool hasFuse = (inventory != null && inventory.HasItem(ItemId.Fuse)) || genRunning;
+            bool hasCell = inventory != null && inventory.HasItem(ItemId.PowerCell);
+            bool hasMod = inventory != null && inventory.HasItem(ItemId.RadioModule);
+            bool radioPowered = network != null && network.HasPower;
+
+            if (!hasFuse)
+            {
+                target = FindCrateTarget(ItemId.Fuse);
+                label = "Fuse Crate";
+            }
+            else if (!genRunning && generator != null)
+            {
+                target = generator.transform;
+                label = "Generator";
+            }
+            else if (!radioPowered && network != null)
+            {
+                target = FindNextUnconnectedNode(network);
+                label = $"Cable Node #{network.NextExpectedIndex + 1}";
+            }
+            else if (!hasCell && (radio == null || !radio.IsPartsInstalled))
+            {
+                target = FindCrateTarget(ItemId.PowerCell);
+                label = "Power Cell Crate";
+            }
+            else if (!hasMod && (radio == null || !radio.IsPartsInstalled))
+            {
+                target = FindCrateTarget(ItemId.RadioModule);
+                label = "Radio Module Crate";
+            }
+            else if (radio != null)
+            {
+                target = radio.transform;
+                label = "Military Radio";
+            }
+
+            if (target == null)
+            {
+                return string.Empty;
+            }
+
+            Vector3 toTarget = target.position - player.position;
+            toTarget.y = 0f;
+            float dist = toTarget.magnitude;
+            if (dist < 2.2f)
+            {
+                return $"Target: {label} (Right Here!)";
+            }
+
+            Vector3 fwd = player.forward;
+            fwd.y = 0f;
+            float angle = Vector3.SignedAngle(fwd.normalized, toTarget.normalized, Vector3.up);
+            string dir = Mathf.Abs(angle) <= 25f ? "↑ Ahead"
+                       : (angle > 25f && angle <= 70f) ? "↗ Front-Right"
+                       : (angle > 70f && angle <= 115f) ? "→ Right"
+                       : (angle > 115f && angle <= 155f) ? "↘ Back-Right"
+                       : (angle < -25f && angle >= -70f) ? "↖ Front-Left"
+                       : (angle < -70f && angle >= -115f) ? "← Left"
+                       : (angle < -115f && angle >= -155f) ? "↙ Back-Left"
+                       : "↓ Behind";
+
+            return $"Target: {label} ({Mathf.RoundToInt(dist)}m {dir})";
+        }
+
+        private static Transform FindCrateTarget(ItemId item)
+        {
+            WoodenCrateInteractable[] crates = FindObjectsByType<WoodenCrateInteractable>();
+            for (int i = 0; i < crates.Length; i++)
+            {
+                if (crates[i] != null && !crates[i].IsOpened && crates[i].ContainedItem == item)
+                {
+                    return crates[i].transform;
+                }
+            }
+
+            CollectibleItem[] loose = FindObjectsByType<CollectibleItem>();
+            for (int i = 0; i < loose.Length; i++)
+            {
+                if (loose[i] != null && loose[i].gameObject.activeInHierarchy && loose[i].ItemId == item)
+                {
+                    return loose[i].transform;
+                }
+            }
+
+            return null;
+        }
+
+        private static Transform FindNextUnconnectedNode(PowerCableNetwork network)
+        {
+            PowerCableNode[] nodes = network.GetComponentsInChildren<PowerCableNode>(true);
+            for (int i = 0; i < nodes.Length; i++)
+            {
+                if (nodes[i] != null && !nodes[i].IsConnected && nodes[i].NodeIndex == network.NextExpectedIndex)
+                {
+                    return nodes[i].transform;
+                }
+            }
+
+            return network.transform;
+        }
     }
 }
