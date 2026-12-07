@@ -281,6 +281,13 @@ namespace Gamora.LastSignal
                 {
                     beepTimer = 0f;
                     ProceduralSfx.PlayAtPoint("radio_beep", transform.position, 0.5f);
+                    ProceduralVfxFactory.SpawnBurst(
+                        "VFX_RadioPulse",
+                        transform.position + Vector3.up * 2.5f,
+                        new Color(0.25f, 1f, 0.65f, 0.95f),
+                        new Color(0.15f, 0.82f, 1f, 0.75f),
+                        count: 14, minSpeed: 1.5f, maxSpeed: 4.5f,
+                        minSize: 0.06f, maxSize: 0.14f, lifetime: 0.55f, gravity: -0.3f, radius: 0.25f);
                 }
 
                 signalProgress = Mathf.Clamp01(elapsed / duration);
@@ -296,6 +303,13 @@ namespace Gamora.LastSignal
             if (victoryBeaconRoot != null) victoryBeaconRoot.SetActive(true);
             UpdateVisualState();
             ProceduralSfx.PlayAtPoint("victory", transform.position, 0.85f);
+            ProceduralVfxFactory.SpawnBurst(
+                "VFX_VictoryFlare",
+                transform.position + Vector3.up * 2.9f,
+                new Color(0.32f, 1f, 0.58f, 1f),
+                new Color(1f, 0.88f, 0.35f, 0.9f),
+                count: 42, minSpeed: 4.5f, maxSpeed: 12.5f,
+                minSize: 0.12f, maxSize: 0.34f, lifetime: 1.8f, gravity: -0.6f, radius: 0.4f);
             OnTransmissionCompleted?.Invoke();
 
             FindAnyObjectByType<ObjectiveTracker>()?.NotifyVictory();

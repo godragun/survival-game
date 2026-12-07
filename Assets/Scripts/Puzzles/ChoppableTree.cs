@@ -69,7 +69,11 @@ namespace Gamora.LastSignal
 
             remainingHits--;
             ProceduralSfx.PlayAtPoint("wood_chop", transform.position + Vector3.up * 1.2f, 0.8f);
+            ProceduralVfxFactory.SpawnWoodDustBurst(transform.position + Vector3.up * 1.15f);
             SpawnWoodChips();
+            FindAnyObjectByType<GameHUD>()?.TriggerHitmarker(isKill: remainingHits <= 0);
+            FindAnyObjectByType<FirstPersonPlayerController>()?.AddCameraImpulse(-1.2f, Random.Range(-0.8f, 0.8f), 1.0f);
+            GameStateManager.Instance?.TriggerHitstop(remainingHits <= 0 ? 0.036f : 0.024f);
 
             if (remainingHits > 0)
             {

@@ -343,6 +343,7 @@ namespace Gamora.LastSignal
                     {
                         aggroed = true;
                         ProceduralSfx.PlayAtPoint("zombie_groan", transform.position + Vector3.up * 1.4f, 0.55f);
+                        AlertNearbyPack(8.0f);
                     }
 
                     shouldChase = true;
@@ -552,15 +553,38 @@ namespace Gamora.LastSignal
             windingUp = false;
         }
 
+        public void AlertFromPack()
+        {
+            if (dead) return;
+            aggroed = true;
+        }
+
+        private void AlertNearbyPack(float radius)
+        {
+            if (transform.parent == null) return;
+            float rSq = radius * radius;
+            ZombieEnemy[] peers = transform.parent.GetComponentsInChildren<ZombieEnemy>(false);
+            for (int i = 0; i < peers.Length; i++)
+            {
+                ZombieEnemy peer = peers[i];
+                if (peer == null || peer == this || peer.IsDead) continue;
+                if ((peer.transform.position - transform.position).sqrMagnitude <= rSq)
+                {
+                    peer.AlertFromPack();
+                }
+            }
+        }
+
         public void TakeHit(float damage, Vector3 attackerWorldPos)
         {
             if (dead) return;
 
             currentHealth = Mathf.Max(0f, currentHealth - Mathf.Max(1f, damage));
             aggroed = true;
+            AlertNearbyPack(9.0f);
             flashTimer = 0.22f;
             ApplyHitFlash(1f);
-            SpawnImpactSparks();
+            ProceduralVfxFactory.SpawnBloodSpray(transform.position + Vector3.up * 1.15f);
             ProceduralSfx.PlayAtPoint("zombie_hit", transform.position + Vector3.up * 1.2f, 0.85f);
 
             // Knockback away from sword strike (respecting walls & props)
@@ -604,85 +628,6 @@ namespace Gamora.LastSignal
             FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage("Infected Defeated! Loot dropped nearby.", 2.2f);
             SpawnLootDrop();
             StartCoroutine(DeathFallRoutine());
-        }
-
-        private static Material cachedHitMistMat;
-
-        private void SpawnImpactSparks()
-        {
-            if (cachedHitMistMat == null)
-            {
-                Shader pShader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Particles/Standard Unlit");
-                cachedHitMistMat = new Material(pShader) { name = "LS_HitMist" };
-                if (cachedHitMistMat.HasProperty("_Surface")) cachedHitMistMat.SetFloat("_Surface", 1f);
-                if (cachedHitMistMat.HasProperty("_Blend")) cachedHitMistMat.SetFloat("_Blend", 0f);
-                Texture2D softTex = BuildSoftCircleTexture();
-                if (cachedHitMistMat.HasProperty("_BaseMap")) cachedHitMistMat.SetTexture("_BaseMap", softTex);
-                if (cachedHitMistMat.HasProperty("_MainTex")) cachedHitMistMat.SetTexture("_MainTex", softTex);
-            }
-
-            GameObject fx = new GameObject("ZombieHitSpray");
-            fx.transform.position = transform.position + Vector3.up * 1.15f;
-
-            ParticleSystem ps = fx.AddComponent<ParticleSystem>();
-            var main = ps.main;
-            main.duration = 0.35f;
-            main.loop = false;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.22f, 0.42f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(1.4f, 3.4f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.09f, 0.24f);
-            main.gravityModifier = 0.75f;
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.55f, 0.06f, 0.06f, 0.85f), new Color(0.28f, 0.04f, 0.04f, 0.7f));
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-
-            var emission = ps.emission;
-            emission.enabled = true;
-            emission.rateOverTime = 0f;
-            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 16) });
-
-            var shape = ps.shape;
-            shape.shapeType = ParticleSystemShapeType.Sphere;
-            shape.radius = 0.22f;
-
-            var colOverLife = ps.colorOverLifetime;
-            colOverLife.enabled = true;
-            Gradient g = new Gradient();
-            g.SetKeys(
-                new[] { new GradientColorKey(new Color(0.58f, 0.07f, 0.07f), 0f), new GradientColorKey(new Color(0.22f, 0.04f, 0.04f), 1f) },
-                new[] { new GradientAlphaKey(0.85f, 0f), new GradientAlphaKey(0.45f, 0.45f), new GradientAlphaKey(0f, 1f) });
-            colOverLife.color = g;
-
-            var sizeOverLife = ps.sizeOverLifetime;
-            sizeOverLife.enabled = true;
-            sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.75f, 1f, 0.08f));
-
-            ParticleSystemRenderer pr = fx.GetComponent<ParticleSystemRenderer>();
-            pr.renderMode = ParticleSystemRenderMode.Billboard;
-            pr.sharedMaterial = cachedHitMistMat;
-
-            ps.Play();
-            Destroy(fx, 1.0f);
-        }
-
-        private static Texture2D BuildSoftCircleTexture()
-        {
-            const int size = 32;
-            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-            tex.wrapMode = TextureWrapMode.Clamp;
-            float half = (size - 1) * 0.5f;
-            for (int y = 0; y < size; y++)
-            {
-                for (int x = 0; x < size; x++)
-                {
-                    float dx = (x - half) / half;
-                    float dy = (y - half) / half;
-                    float d = Mathf.Clamp01(Mathf.Sqrt(dx * dx + dy * dy));
-                    float a = Mathf.Pow(1f - d, 2.2f);
-                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
-                }
-            }
-            tex.Apply(false, true);
-            return tex;
         }
 
         private void SpawnLootDrop()

@@ -37,6 +37,10 @@ namespace Gamora.LastSignal
         [SerializeField] private GameObject underwaterTint;
         [SerializeField] private GameObject gameplayHudRoot;
 
+        private Image hitmarkerImage;
+        private float hitmarkerTimer;
+        private Color hitmarkerBaseColor = Color.white;
+
         [Header("End & Pause Screens")]
         [SerializeField] private GameObject pausePanel;
         [SerializeField] private GameObject victoryPanel;
@@ -124,6 +128,20 @@ namespace Gamora.LastSignal
                 Color c = damageFlashImage.color;
                 c.a = alpha * 0.48f;
                 damageFlashImage.color = c;
+            }
+
+            if (hitmarkerImage != null && hitmarkerTimer > 0f)
+            {
+                hitmarkerTimer -= Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(hitmarkerTimer / 0.16f);
+                Color hc = hitmarkerBaseColor;
+                hc.a = t * 0.92f;
+                hitmarkerImage.color = hc;
+                hitmarkerImage.rectTransform.localScale = Vector3.one * Mathf.Lerp(1.0f, 1.55f, t);
+                if (hitmarkerTimer <= 0f)
+                {
+                    hitmarkerImage.enabled = false;
+                }
             }
 
             if (oxygenSlider != null)
@@ -345,6 +363,34 @@ namespace Gamora.LastSignal
             }
 
             RefreshStaticVisibility(next);
+        }
+
+        public void TriggerHitmarker(bool isKill = false)
+        {
+            EnsureHitmarkerWidget();
+            if (hitmarkerImage == null) return;
+
+            hitmarkerTimer = 0.16f;
+            hitmarkerBaseColor = isKill ? new Color(1f, 0.25f, 0.2f) : new Color(1f, 0.94f, 0.72f);
+            hitmarkerImage.enabled = true;
+            hitmarkerImage.color = hitmarkerBaseColor;
+        }
+
+        private void EnsureHitmarkerWidget()
+        {
+            if (hitmarkerImage != null || gameplayHudRoot == null) return;
+
+            GameObject go = new GameObject("CrosshairHitmarker");
+            go.transform.SetParent(gameplayHudRoot.transform, false);
+            RectTransform rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(18f, 18f);
+            rt.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            hitmarkerImage = go.AddComponent<Image>();
+            hitmarkerImage.color = Color.white;
+            hitmarkerImage.raycastTarget = false;
+            hitmarkerImage.enabled = false;
         }
 
         public void RefreshEndScreenStats()

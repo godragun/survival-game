@@ -57,18 +57,43 @@ namespace Gamora.LastSignal
                 prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ZombieEnemy.DefaultZombiePrefabPath);
             }
 #endif
+            float baseAngle = Random.Range(0f, Mathf.PI * 2f);
+            var spawnedPositions = new System.Collections.Generic.List<Vector3>();
+
             for (int i = 0; i < zombieCount; i++)
             {
-                float angle = (i / (float)Mathf.Max(1, zombieCount)) * Mathf.PI * 2f;
-                float dist = Mathf.Min(zoneRadius * 0.52f, 3.8f + (i % 3) * 1.9f);
-                Vector3 pos = transform.position + new Vector3(Mathf.Cos(angle) * dist, 0f, Mathf.Sin(angle) * dist);
-                pos.y = SampleGroundHeight(pos);
+                Vector3 pos = transform.position;
+                for (int attempt = 0; attempt < 12; attempt++)
+                {
+                    float angle = baseAngle + (i / (float)Mathf.Max(1, zombieCount)) * Mathf.PI * 2f + Random.Range(-0.55f, 0.55f);
+                    float dist = Random.Range(2.4f, Mathf.Max(3.2f, zoneRadius * 0.62f));
+                    Vector3 candidate = transform.position + new Vector3(Mathf.Cos(angle) * dist, 0f, Mathf.Sin(angle) * dist);
+                    candidate.y = SampleGroundHeight(candidate);
+                    if (candidate.y < 0.25f) continue;
 
+                    bool tooClose = false;
+                    for (int p = 0; p < spawnedPositions.Count; p++)
+                    {
+                        if ((spawnedPositions[p] - candidate).sqrMagnitude < 4.5f)
+                        {
+                            tooClose = true;
+                            break;
+                        }
+                    }
+
+                    if (!tooClose || attempt == 11)
+                    {
+                        pos = candidate;
+                        break;
+                    }
+                }
+
+                spawnedPositions.Add(pos);
                 bool isBrute = i == 0 && zombieCount >= 2;
                 GameObject go = new GameObject(isBrute ? $"ZombieBrute_{zoneLabel}_{i + 1}" : $"Zombie_{zoneLabel}_{i + 1}");
                 go.transform.SetParent(transform, true);
                 go.transform.position = pos;
-                go.transform.rotation = Quaternion.Euler(0f, i * 110f, 0f);
+                go.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
 
                 ZombieEnemy enemy = go.AddComponent<ZombieEnemy>();
                 ItemId drop = isBrute || (i % 2 == 0) ? ItemId.Medkit : ItemId.Wood;
@@ -79,9 +104,9 @@ namespace Gamora.LastSignal
                     aggroRadius,
                     drop,
                     prefab,
-                    healthMultiplier: isBrute ? 1.45f : 1.0f,
-                    speedMultiplier: isBrute ? 0.90f : 1.06f,
-                    scaleMultiplier: isBrute ? 1.12f : 0.98f);
+                    healthMultiplier: isBrute ? 1.45f : Random.Range(0.92f, 1.08f),
+                    speedMultiplier: isBrute ? 0.90f : Random.Range(0.98f, 1.14f),
+                    scaleMultiplier: isBrute ? 1.12f : Random.Range(0.95f, 1.03f));
             }
         }
 

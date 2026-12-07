@@ -1,0 +1,227 @@
+using UnityEngine;
+
+namespace Gamora.LastSignal
+{
+    /// <summary>
+    /// Shared offline URP particle & trail factory.
+    /// Produces soft radial-gradient sprites and transient particle bursts for combat hits,
+    /// wood chopping, crate breaking, electrical cable sparks, and rescue flares.
+    /// </summary>
+    public static class ProceduralVfxFactory
+    {
+        private static Material cachedSoftMat;
+        private static Texture2D cachedSoftTex;
+
+        public static Material GetSoftParticleMaterial()
+        {
+            if (cachedSoftMat != null)
+            {
+                return cachedSoftMat;
+            }
+
+            Shader pShader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Particles/Standard Unlit");
+            cachedSoftMat = new Material(pShader) { name = "LS_SharedSoftParticle" };
+            if (cachedSoftMat.HasProperty("_Surface")) cachedSoftMat.SetFloat("_Surface", 1f);
+            if (cachedSoftMat.HasProperty("_Blend")) cachedSoftMat.SetFloat("_Blend", 0f);
+            if (cachedSoftMat.HasProperty("_ZWrite")) cachedSoftMat.SetFloat("_ZWrite", 0f);
+
+            Texture2D tex = GetSoftCircleTexture();
+            if (cachedSoftMat.HasProperty("_BaseMap")) cachedSoftMat.SetTexture("_BaseMap", tex);
+            if (cachedSoftMat.HasProperty("_MainTex")) cachedSoftMat.SetTexture("_MainTex", tex);
+            return cachedSoftMat;
+        }
+
+        public static Texture2D GetSoftCircleTexture()
+        {
+            if (cachedSoftTex != null)
+            {
+                return cachedSoftTex;
+            }
+
+            const int size = 32;
+            cachedSoftTex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            cachedSoftTex.wrapMode = TextureWrapMode.Clamp;
+            float half = (size - 1) * 0.5f;
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x - half) / half;
+                    float dy = (y - half) / half;
+                    float d = Mathf.Clamp01(Mathf.Sqrt(dx * dx + dy * dy));
+                    float a = Mathf.Pow(1f - d, 2.2f);
+                    cachedSoftTex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            }
+
+            cachedSoftTex.Apply(false, true);
+            return cachedSoftTex;
+        }
+
+        public static void SpawnBloodSpray(Vector3 worldPos)
+        {
+            SpawnBurst(
+                "VFX_BloodSpray",
+                worldPos,
+                new Color(0.58f, 0.06f, 0.06f, 0.88f),
+                new Color(0.24f, 0.03f, 0.03f, 0.72f),
+                count: 18,
+                minSpeed: 1.5f,
+                maxSpeed: 3.6f,
+                minSize: 0.09f,
+                maxSize: 0.24f,
+                lifetime: 0.40f,
+                gravity: 0.78f,
+                radius: 0.22f);
+        }
+
+        public static void SpawnWoodDustBurst(Vector3 worldPos)
+        {
+            SpawnBurst(
+                "VFX_WoodDust",
+                worldPos,
+                new Color(0.76f, 0.56f, 0.34f, 0.75f),
+                new Color(0.48f, 0.34f, 0.20f, 0.55f),
+                count: 14,
+                minSpeed: 1.0f,
+                maxSpeed: 2.8f,
+                minSize: 0.14f,
+                maxSize: 0.32f,
+                lifetime: 0.55f,
+                gravity: 0.35f,
+                radius: 0.32f);
+        }
+
+        public static void SpawnElectricArcBurst(Vector3 worldPos)
+        {
+            SpawnBurst(
+                "VFX_ElectricSparks",
+                worldPos,
+                new Color(0.35f, 1f, 0.92f, 0.95f),
+                new Color(0.18f, 0.96f, 0.45f, 0.9f),
+                count: 22,
+                minSpeed: 2.2f,
+                maxSpeed: 5.2f,
+                minSize: 0.04f,
+                maxSize: 0.11f,
+                lifetime: 0.42f,
+                gravity: 0.28f,
+                radius: 0.18f);
+        }
+
+        public static void SpawnSwordImpactBurst(Vector3 worldPos)
+        {
+            SpawnBurst(
+                "VFX_SwordImpact",
+                worldPos,
+                new Color(1f, 0.92f, 0.65f, 0.95f),
+                new Color(0.85f, 0.88f, 0.95f, 0.85f),
+                count: 12,
+                minSpeed: 1.8f,
+                maxSpeed: 4.2f,
+                minSize: 0.04f,
+                maxSize: 0.10f,
+                lifetime: 0.30f,
+                gravity: 0.45f,
+                radius: 0.14f);
+        }
+
+        public static TrailRenderer AttachBladeTrail(Transform parent, Vector3 tipLocalPos)
+        {
+            if (parent == null) return null;
+
+            Transform existing = parent.Find("SwordSlashTrail");
+            if (existing != null)
+            {
+                return existing.GetComponent<TrailRenderer>();
+            }
+
+            GameObject go = new GameObject("SwordSlashTrail");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = tipLocalPos;
+
+            TrailRenderer tr = go.AddComponent<TrailRenderer>();
+            tr.time = 0.15f;
+            tr.minVertexDistance = 0.02f;
+            tr.startWidth = 0.095f;
+            tr.endWidth = 0.0f;
+            tr.emitting = false;
+            tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            tr.receiveShadows = false;
+            tr.sharedMaterial = GetSoftParticleMaterial();
+
+            Gradient grad = new Gradient();
+            grad.SetKeys(
+                new[]
+                {
+                    new GradientColorKey(new Color(0.82f, 0.95f, 1f), 0f),
+                    new GradientColorKey(new Color(0.55f, 0.78f, 0.95f), 1f)
+                },
+                new[]
+                {
+                    new GradientAlphaKey(0.75f, 0f),
+                    new GradientAlphaKey(0f, 1f)
+                });
+            tr.colorGradient = grad;
+            return tr;
+        }
+
+        public static void SpawnBurst(
+            string name,
+            Vector3 worldPos,
+            Color colorA,
+            Color colorB,
+            int count,
+            float minSpeed,
+            float maxSpeed,
+            float minSize,
+            float maxSize,
+            float lifetime,
+            float gravity,
+            float radius)
+        {
+            GameObject fx = new GameObject(name);
+            fx.transform.position = worldPos;
+
+            ParticleSystem ps = fx.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.duration = lifetime;
+            main.loop = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(lifetime * 0.65f, lifetime * 1.15f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(minSpeed, maxSpeed);
+            main.startSize = new ParticleSystem.MinMaxCurve(minSize, maxSize);
+            main.gravityModifier = gravity;
+            main.startColor = new ParticleSystem.MinMaxGradient(colorA, colorB);
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+
+            var emission = ps.emission;
+            emission.enabled = true;
+            emission.rateOverTime = 0f;
+            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)Mathf.Clamp(count, 4, 48)) });
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = radius;
+
+            var colOverLife = ps.colorOverLifetime;
+            colOverLife.enabled = true;
+            Gradient g = new Gradient();
+            g.SetKeys(
+                new[] { new GradientColorKey(colorA, 0f), new GradientColorKey(colorB, 1f) },
+                new[] { new GradientAlphaKey(colorA.a, 0f), new GradientAlphaKey(colorA.a * 0.55f, 0.45f), new GradientAlphaKey(0f, 1f) });
+            colOverLife.color = g;
+
+            var sizeOverLife = ps.sizeOverLifetime;
+            sizeOverLife.enabled = true;
+            sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.9f, 1f, 0.08f));
+
+            ParticleSystemRenderer pr = fx.GetComponent<ParticleSystemRenderer>();
+            pr.renderMode = ParticleSystemRenderMode.Billboard;
+            pr.sharedMaterial = GetSoftParticleMaterial();
+
+            ps.Play();
+            Object.Destroy(fx, lifetime + 0.6f);
+        }
+    }
+}

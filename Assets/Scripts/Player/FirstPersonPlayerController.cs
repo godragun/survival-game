@@ -50,6 +50,7 @@ namespace Gamora.LastSignal
         private AudioSource stepAudio;
         private Light flashlight;
         private Vector3 currentHorizontalVel;
+        private Vector3 cameraRecoil;
         private float bobTimer;
         private float stamina01 = 1f;
         private bool sprintExhausted;
@@ -285,7 +286,24 @@ namespace Gamora.LastSignal
 
             transform.Rotate(0f, mx, 0f, Space.Self);
             pitch = Mathf.Clamp(pitch - my, minPitch, maxPitch);
-            cameraPivot.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+
+            if (cameraRecoil.sqrMagnitude > 0.0001f)
+            {
+                cameraRecoil = Vector3.Lerp(cameraRecoil, Vector3.zero, Time.unscaledDeltaTime * 14f);
+            }
+
+            cameraPivot.localRotation = Quaternion.Euler(
+                Mathf.Clamp(pitch + cameraRecoil.x, minPitch, maxPitch),
+                cameraRecoil.y,
+                cameraRecoil.z);
+        }
+
+        public void AddCameraImpulse(float pitchKick, float yawKick, float rollKick = 0f)
+        {
+            cameraRecoil += new Vector3(pitchKick, yawKick, rollKick);
+            cameraRecoil.x = Mathf.Clamp(cameraRecoil.x, -6f, 6f);
+            cameraRecoil.y = Mathf.Clamp(cameraRecoil.y, -4f, 4f);
+            cameraRecoil.z = Mathf.Clamp(cameraRecoil.z, -5f, 5f);
         }
 
         private void Move()

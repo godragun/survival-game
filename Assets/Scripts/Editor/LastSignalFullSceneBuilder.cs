@@ -125,11 +125,13 @@ namespace Gamora.LastSignal.EditorTools
             InventorySystem inventory = player.GetComponent<InventorySystem>();
             PlayerInteractor interactor = player.GetComponent<PlayerInteractor>();
 
-            // 5. Official Wooden Crates (breakable/openable with grounded loot + locked military supply cache)
-            CreateOfficialCrate(env.transform, terrain, clearance, palette, "Official_WoodenCrate_Fuse", -20.0f, 4.5f, 25f, ItemId.Fuse, woodBonus: 1);
-            CreateOfficialCrate(env.transform, terrain, clearance, palette, "Official_WoodenCrate_PowerCell", -15.5f, -10.5f, -35f, ItemId.PowerCell, medkitBonus: 1);
-            CreateOfficialCrate(env.transform, terrain, clearance, palette, "Official_WoodenCrate_RadioModule", 15.0f, 8.5f, 145f, ItemId.RadioModule, woodBonus: 1, medkitBonus: 1);
-            CreateOfficialCrate(env.transform, terrain, clearance, palette, "Official_WoodenCrate_Supply", 23.5f, -8.5f, -120f, ItemId.CableConnector, woodBonus: 2, medkitBonus: 2, lockedMiniGame: true);
+            // 5. Official Wooden Crates (breakable/openable + shuffled cleanly across validated grounded sockets)
+            WoodenCrateInteractable crateFuse = CreateOfficialCrate(env.transform, terrain, clearance, palette, "Official_WoodenCrate_Fuse", -20.0f, 4.5f, 25f, ItemId.Fuse, woodBonus: 1);
+            WoodenCrateInteractable crateCell = CreateOfficialCrate(env.transform, terrain, clearance, palette, "Official_WoodenCrate_PowerCell", -15.5f, -10.5f, -35f, ItemId.PowerCell, medkitBonus: 1);
+            WoodenCrateInteractable crateModule = CreateOfficialCrate(env.transform, terrain, clearance, palette, "Official_WoodenCrate_RadioModule", 15.0f, 8.5f, 145f, ItemId.RadioModule, woodBonus: 1, medkitBonus: 1);
+            WoodenCrateInteractable crateSupply = CreateOfficialCrate(env.transform, terrain, clearance, palette, "Official_WoodenCrate_Supply", 23.5f, -8.5f, -120f, ItemId.CableConnector, woodBonus: 2, medkitBonus: 2, lockedMiniGame: true);
+
+            SetupCrateRandomizer(env.transform, terrain, clearance, crateFuse, crateCell, crateModule, crateSupply);
 
             // 6. Generator + Official Power Cable Network -> Military Radio Overlook
             GeneratorStation generator = CreateGenerator(env.transform, terrain, clearance, palette, 12.2f, -5.5f, -35f);
@@ -279,7 +281,7 @@ namespace Gamora.LastSignal.EditorTools
             outerHazard = outer.AddComponent<HazardZone>();
         }
 
-        private static void CreateOfficialCrate(
+        private static WoodenCrateInteractable CreateOfficialCrate(
             Transform env,
             Terrain terrain,
             SpatialPlacementUtility.ClearanceTracker clearance,
@@ -332,6 +334,7 @@ namespace Gamora.LastSignal.EditorTools
                 .Configure(OfficialAssetTag.OfficialAssetType.WoodenCrate, $"Breakable Wooden Crate containing {itemId}.");
 
             clearance.Reserve(crateRoot.transform.position, 1.8f, crateName);
+            return interactable;
         }
 
         private static CollectibleItem CreateCrateLootPickup(Transform crateParent, ItemId itemId, UrpMaterialConverter.MaterialPalette palette)
@@ -1061,7 +1064,32 @@ namespace Gamora.LastSignal.EditorTools
         private static void SetupPostProcessing(Transform root)
         {
             VolumeProfile profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumeProfilePath);
-            if (profile == null) return;
+            if (profile == null)
+            {
+                profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            }
+            else
+            {
+                profile = Object.Instantiate(profile);
+            }
+
+            if (!profile.TryGet(out Bloom bloom)) bloom = profile.Add<Bloom>(true);
+            bloom.active = true;
+            bloom.threshold.Override(0.92f);
+            bloom.intensity.Override(0.48f);
+            bloom.scatter.Override(0.62f);
+            bloom.highQualityFiltering.Override(true);
+
+            if (!profile.TryGet(out ColorAdjustments colorAdj)) colorAdj = profile.Add<ColorAdjustments>(true);
+            colorAdj.active = true;
+            colorAdj.postExposure.Override(0.14f);
+            colorAdj.contrast.Override(12f);
+            colorAdj.saturation.Override(14f);
+
+            if (!profile.TryGet(out Vignette vignette)) vignette = profile.Add<Vignette>(true);
+            vignette.active = true;
+            vignette.intensity.Override(0.24f);
+            vignette.smoothness.Override(0.36f);
 
             GameObject volGo = new GameObject("GlobalPostProcessVolume");
             volGo.transform.SetParent(root, false);
@@ -1211,8 +1239,6 @@ namespace Gamora.LastSignal.EditorTools
         private static void SpawnAtmosphericFireflies(Transform env, Terrain terrain)
         {
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(FirefliesPrefab);
-            if (prefab == null) return;
-
             Vector2[] spots =
             {
                 new Vector2(-24f, 2f),
@@ -1220,13 +1246,48 @@ namespace Gamora.LastSignal.EditorTools
                 new Vector2(29f, 6f)
             };
 
-            for (int i = 0; i < spots.Length; i++)
+            if (prefab != null)
             {
-                float y = SpatialPlacementUtility.SampleSurfaceY(terrain, spots[i].x, spots[i].y) + 1.4f;
-                GameObject fx = (GameObject)PrefabUtility.InstantiatePrefab(prefab) ?? Object.Instantiate(prefab);
-                fx.name = $"Fireflies_{i + 1}";
-                fx.transform.SetParent(env, false);
-                fx.transform.position = new Vector3(spots[i].x, y, spots[i].y);
+                for (int i = 0; i < spots.Length; i++)
+                {
+                    float y = SpatialPlacementUtility.SampleSurfaceY(terrain, spots[i].x, spots[i].y) + 1.4f;
+                    GameObject fx = (GameObject)PrefabUtility.InstantiatePrefab(prefab) ?? Object.Instantiate(prefab);
+                    fx.name = $"Fireflies_{i + 1}";
+                    fx.transform.SetParent(env, false);
+                    fx.transform.position = new Vector3(spots[i].x, y, spots[i].y);
+                }
+            }
+
+            // Soft drifting quarantine spore / jungle pollen motes (100% procedural URP)
+            Vector2[] moteZones = { new Vector2(21.5f, -12.5f), new Vector2(19.0f, 12.5f), new Vector2(-26.5f, -4.8f) };
+            for (int m = 0; m < moteZones.Length; m++)
+            {
+                float y = SpatialPlacementUtility.SampleSurfaceY(terrain, moteZones[m].x, moteZones[m].y) + 1.8f;
+                GameObject moteGo = new GameObject($"AmbientSpores_{m + 1}");
+                moteGo.transform.SetParent(env, false);
+                moteGo.transform.position = new Vector3(moteZones[m].x, y, moteZones[m].y);
+
+                ParticleSystem ps = moteGo.AddComponent<ParticleSystem>();
+                var main = ps.main;
+                main.startLifetime = new ParticleSystem.MinMaxCurve(3.5f, 6.0f);
+                main.startSpeed = new ParticleSystem.MinMaxCurve(0.15f, 0.45f);
+                main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.12f);
+                main.maxParticles = 35;
+                main.startColor = m < 2
+                    ? new Color(0.82f, 0.92f, 0.45f, 0.35f) // quarantine spore tint
+                    : new Color(1f, 0.88f, 0.62f, 0.32f);    // warm beach dust motes
+                var emission = ps.emission;
+                emission.rateOverTime = 6f;
+                var shape = ps.shape;
+                shape.shapeType = ParticleSystemShapeType.Box;
+                shape.scale = new Vector3(11f, 2.8f, 11f);
+                var noise = ps.noise;
+                noise.enabled = true;
+                noise.strength = 0.35f;
+                noise.frequency = 0.4f;
+                ParticleSystemRenderer pr = moteGo.GetComponent<ParticleSystemRenderer>();
+                pr.renderMode = ParticleSystemRenderMode.Billboard;
+                pr.sharedMaterial = ProceduralVfxFactory.GetSoftParticleMaterial();
             }
         }
 
@@ -2014,6 +2075,54 @@ namespace Gamora.LastSignal.EditorTools
             }
 
             clearance.Reserve(warnPost.transform.position, 1.2f, warnPost.name);
+        }
+
+        private static void SetupCrateRandomizer(
+            Transform env,
+            Terrain terrain,
+            SpatialPlacementUtility.ClearanceTracker clearance,
+            WoodenCrateInteractable westFuse,
+            WoodenCrateInteractable westCell,
+            WoodenCrateInteractable eastModule,
+            WoodenCrateInteractable eastSupply)
+        {
+            CrateLayoutShuffler.CrateSocket[] westSockets =
+            {
+                MakeGroundedSocket(terrain, clearance, -20.0f,   4.5f,  25f, "CrateSocket_WestA"),
+                MakeGroundedSocket(terrain, clearance, -15.5f, -10.5f, -35f, "CrateSocket_WestB"),
+                MakeGroundedSocket(terrain, clearance, -33.0f,  -9.0f,  60f, "CrateSocket_WestC"),
+                MakeGroundedSocket(terrain, clearance, -14.0f,   7.5f, -75f, "CrateSocket_WestD")
+            };
+
+            CrateLayoutShuffler.CrateSocket[] eastSockets =
+            {
+                MakeGroundedSocket(terrain, clearance, 15.0f,   8.5f,  145f, "CrateSocket_EastA"),
+                MakeGroundedSocket(terrain, clearance, 23.5f,  -8.5f, -120f, "CrateSocket_EastB"),
+                MakeGroundedSocket(terrain, clearance, 21.0f, -14.0f,   18f, "CrateSocket_EastC"),
+                MakeGroundedSocket(terrain, clearance, 12.5f,  10.5f,  -55f, "CrateSocket_EastD")
+            };
+
+            GameObject go = new GameObject("CrateRandomizer");
+            go.transform.SetParent(env, false);
+            go.AddComponent<CrateLayoutShuffler>().Configure(
+                new[] { westFuse, westCell },
+                westSockets,
+                new[] { eastModule, eastSupply },
+                eastSockets);
+        }
+
+        private static CrateLayoutShuffler.CrateSocket MakeGroundedSocket(
+            Terrain terrain,
+            SpatialPlacementUtility.ClearanceTracker clearance,
+            float x,
+            float z,
+            float yaw,
+            string tag)
+        {
+            float y = SpatialPlacementUtility.SampleSurfaceY(terrain, x, z);
+            Vector3 pos = new Vector3(x, y, z);
+            clearance.Reserve(pos, 1.8f, tag);
+            return new CrateLayoutShuffler.CrateSocket { position = pos, yaw = yaw };
         }
     }
 }

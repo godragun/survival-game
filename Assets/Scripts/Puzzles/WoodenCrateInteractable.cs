@@ -45,6 +45,12 @@ namespace Gamora.LastSignal
             requireLockMiniGame = lockedMiniGame;
         }
 
+        public void AddBonusLoot(int woodExtra, int medkitExtra)
+        {
+            bonusWood += Mathf.Max(0, woodExtra);
+            bonusMedkits += Mathf.Max(0, medkitExtra);
+        }
+
         public bool CanInteract(PlayerInteractor interactor)
         {
             return !opened && interactor != null;
@@ -86,6 +92,10 @@ namespace Gamora.LastSignal
 
             opened = true;
             ProceduralSfx.PlayAtPoint("crate_break", transform.position, 0.8f);
+            ProceduralVfxFactory.SpawnWoodDustBurst(transform.position + Vector3.up * 0.45f);
+            FindAnyObjectByType<GameHUD>()?.TriggerHitmarker(isKill: false);
+            FindAnyObjectByType<FirstPersonPlayerController>()?.AddCameraImpulse(-1.1f, Random.Range(-0.7f, 0.7f), 0.9f);
+            GameStateManager.Instance?.TriggerHitstop(0.025f);
 
             if (lidObject != null)
             {

@@ -11,6 +11,8 @@ namespace Gamora.LastSignal
         [SerializeField] private string pickupPrompt = "Pick up Survival Sword [E]";
         private bool canStrikeOnImpact = true;
         private PlayerInteractor thrower;
+        private TrailRenderer flightTrail;
+        private Light beaconLight;
 
         public string InteractionPrompt => pickupPrompt;
 
@@ -18,6 +20,30 @@ namespace Gamora.LastSignal
         {
             thrower = owner;
             canStrikeOnImpact = enableThrowImpact;
+
+            Transform visual = transform.Find("SwordVisual");
+            if (visual != null)
+            {
+                flightTrail = ProceduralVfxFactory.AttachBladeTrail(visual, new Vector3(0f, 0.64f, 0f));
+                if (flightTrail != null) flightTrail.emitting = true;
+            }
+
+            if (beaconLight == null)
+            {
+                beaconLight = gameObject.AddComponent<Light>();
+                beaconLight.type = LightType.Point;
+                beaconLight.color = new Color(0.58f, 0.86f, 1f);
+                beaconLight.range = 4.2f;
+                beaconLight.intensity = 1.6f;
+            }
+        }
+
+        private void Update()
+        {
+            if (beaconLight != null)
+            {
+                beaconLight.intensity = 1.25f + 0.65f * Mathf.Sin(Time.time * 4.5f);
+            }
         }
 
         public bool CanInteract(PlayerInteractor interactor)
@@ -53,6 +79,9 @@ namespace Gamora.LastSignal
             }
 
             canStrikeOnImpact = false;
+            if (flightTrail != null) flightTrail.emitting = false;
+            ProceduralVfxFactory.SpawnSwordImpactBurst(transform.position);
+
             PlayerInteractor buyer = thrower != null ? thrower : FindAnyObjectByType<PlayerInteractor>();
             if (buyer == null) return;
 
@@ -60,6 +89,8 @@ namespace Gamora.LastSignal
             if (zombie != null && !zombie.IsDead)
             {
                 zombie.TakeHit(60f, transform.position);
+                FindAnyObjectByType<GameHUD>()?.TriggerHitmarker(isKill: zombie.IsDead);
+                GameStateManager.Instance?.TriggerHitstop(0.036f);
                 return;
             }
 

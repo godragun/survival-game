@@ -85,6 +85,8 @@ namespace Gamora.LastSignal
 
             isRunning = true;
             ProceduralSfx.PlayAtPoint("generator_on", transform.position, 0.85f);
+            ProceduralVfxFactory.SpawnElectricArcBurst(transform.position + Vector3.up * 1.15f);
+            FindAnyObjectByType<FirstPersonPlayerController>()?.AddCameraImpulse(-0.9f, 0f, 0.5f);
             ApplyVisual();
 
             if (powerNetwork != null)

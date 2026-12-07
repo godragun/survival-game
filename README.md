@@ -24,6 +24,9 @@
   - Health (`HP`), Sprint Stamina, and Oxygen (`O2`) bars on the HUD, with red hit-flash vignette, passive campfire warmth healing, and `[H]` Quick-Use **Medkits** looted from crates/zombies.
   - Swing (`Left-Click`) or throw (`G`) your 3D **Survival Sword** to chop **Choppable Trees**, smash crates, and defeat Infected (`ZombieEnemy` drop Wood/Medkits).
   - Build a **Wooden Cove Pier**, **Defensive Barricade**, **Lookout Watchtower**, and **Rescue Signal Bonfire** using chopped **Wood**.
+- **Combat "Juice", URP VFX & Replay Randomization (`ProceduralVfxFactory`, `CrateLayoutShuffler`):**
+  - Sword slash ribbon trail (`TrailRenderer`), micro-hitstop, directional camera recoil punch, crosshair hitmarker pop, sawdust/splinter puffs, crimson blood spray particles, electric cable arc bursts, and emerald/gold Victory rescue flare plume.
+  - Per-run randomization across curated grounded `CrateLayoutShuffler` sockets and randomized `ZombieZoneSpawner` patrol offsets & variant rolls, paired with URP Bloom, Color Grading, and atmospheric dust/spore motes.
 - **Official Fab Assets Integrated:**
   - `WoodenCrate` (`Crate.fbx`) — Break/open with `[E]` or `Left-Click` (plus a Relay-Locked Supply Cache) to reveal `Fuse`, `PowerCell`, `RadioModule`, `CableConnector`, `Wood`, and `Medkit` pickups.
   - `Bridge` (`Bridge.fbx`) — Grounded and aligned across the central water channel.

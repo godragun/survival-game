@@ -29,6 +29,7 @@ namespace Gamora.LastSignal
         private float cooldownTimer;
         private float swingTimer;
         private bool swingActive;
+        private TrailRenderer bladeTrail;
 
         public bool HasSword => hasSword;
         public bool IsSwinging => swingActive;
@@ -51,6 +52,10 @@ namespace Gamora.LastSignal
             }
 
             RefreshVisibility();
+            if (swordVisualRoot != null)
+            {
+                bladeTrail = ProceduralVfxFactory.AttachBladeTrail(swordVisualRoot.transform, new Vector3(0f, 0.64f, 0f));
+            }
         }
 
         public void Bind(Transform pivot, GameObject visualRoot, PlayerInteractor ownerInteractor, bool startEquipped = true)
@@ -63,6 +68,11 @@ namespace Gamora.LastSignal
             {
                 baseLocalPos = swordPivot.localPosition;
                 baseLocalRot = swordPivot.localRotation;
+            }
+
+            if (swordVisualRoot != null)
+            {
+                bladeTrail = ProceduralVfxFactory.AttachBladeTrail(swordVisualRoot.transform, new Vector3(0f, 0.64f, 0f));
             }
 
             RefreshVisibility();
@@ -144,6 +154,7 @@ namespace Gamora.LastSignal
             cooldownTimer = swingCooldown;
             swingTimer = swingDuration;
             swingActive = true;
+            if (bladeTrail != null) bladeTrail.emitting = true;
             ProceduralSfx.PlayAtPoint("sword_swing", transform.position, 0.45f);
             PerformMeleeHitCheck();
         }
@@ -193,6 +204,13 @@ namespace Gamora.LastSignal
             if (bestTarget != null)
             {
                 bestTarget.TakeHit(swordDamage, origin);
+                bool killed = bestTarget.IsDead;
+                FindAnyObjectByType<GameHUD>()?.TriggerHitmarker(isKill: killed);
+                FindAnyObjectByType<FirstPersonPlayerController>()?.AddCameraImpulse(
+                    killed ? -2.1f : -1.35f,
+                    Random.Range(-0.9f, 0.9f),
+                    killed ? 1.5f : 0.8f);
+                GameStateManager.Instance?.TriggerHitstop(killed ? 0.042f : 0.030f);
             }
         }
 
@@ -201,6 +219,10 @@ namespace Gamora.LastSignal
             if (swordVisualRoot != null)
             {
                 swordVisualRoot.SetActive(hasSword);
+            }
+            if (bladeTrail != null && !hasSword)
+            {
+                bladeTrail.emitting = false;
             }
         }
 
@@ -215,7 +237,11 @@ namespace Gamora.LastSignal
                 swordPivot.localPosition = baseLocalPos + new Vector3(-0.20f * arc, -0.08f * arc, 0.22f * arc);
                 swordPivot.localRotation = baseLocalRot * Quaternion.Euler(64f * arc, -48f * arc, 38f * arc);
 
-                if (swingTimer <= 0f) swingActive = false;
+                if (swingTimer <= 0f)
+                {
+                    swingActive = false;
+                    if (bladeTrail != null) bladeTrail.emitting = false;
+                }
                 return;
             }
 

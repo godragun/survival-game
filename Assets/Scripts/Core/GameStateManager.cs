@@ -120,6 +120,35 @@ namespace Gamora.LastSignal
             }
         }
 
+        private Coroutine hitstopCoroutine;
+
+        public void TriggerHitstop(float realtimeSeconds = 0.032f, float scaleDuringHit = 0.14f)
+        {
+            if (currentState != GameState.Exploring && currentState != GameState.SignalTransmitting)
+            {
+                return;
+            }
+
+            if (hitstopCoroutine != null)
+            {
+                StopCoroutine(hitstopCoroutine);
+            }
+
+            hitstopCoroutine = StartCoroutine(HitstopRoutine(Mathf.Clamp(realtimeSeconds, 0.015f, 0.06f), Mathf.Clamp(scaleDuringHit, 0.05f, 0.5f)));
+        }
+
+        private System.Collections.IEnumerator HitstopRoutine(float seconds, float scale)
+        {
+            Time.timeScale = scale;
+            yield return new WaitForSecondsRealtime(seconds);
+            if (currentState == GameState.Exploring || currentState == GameState.SignalTransmitting)
+            {
+                Time.timeScale = 1f;
+            }
+
+            hitstopCoroutine = null;
+        }
+
         public void BeginSignalTransmission()
         {
             if (currentState == GameState.Victory || currentState == GameState.GameOver)

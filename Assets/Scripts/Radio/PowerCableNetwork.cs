@@ -153,6 +153,7 @@ namespace Gamora.LastSignal
 
             node.SetConnected(true);
             ProceduralSfx.PlayAtPoint("cable_connect", node.transform.position, 0.7f);
+            ProceduralVfxFactory.SpawnElectricArcBurst(node.transform.position + Vector3.up * 0.85f);
             nextExpectedIndex = node.NodeIndex + 1;
 
             ObjectiveTracker tracker = FindAnyObjectByType<ObjectiveTracker>();
