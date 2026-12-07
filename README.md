@@ -1,0 +1,84 @@
+# LAST SIGNAL — GAMORA 2026 Buildathon
+
+**Single-player offline 3D survival-adventure game** built in **Unity 6 (`6000.6.11f1`, Universal Render Pipeline)** for the **GAMORA 2026 Gaming Buildathon & Interactive Expo** (Software Engineering Student Association & IEEE Student Branch, University of Kelaniya).
+
+> *"One Island. One Survivor. One Last Chance To Be Heard."*
+
+---
+
+## Core Gameplay & Features
+
+- **100% Offline Single-Player:** No external APIs or internet connectivity required at runtime. Procedural offline SFX (`ProceduralSfx.cs`) + bundled wind, ocean wave, suspense music, and footstep audio clips.
+- **Large Tropical Island (`240m × 240m` Sculpted Terrain):**
+  - **West Beach Crash Site:** Wrecked survivor raft, lean-to tarp shelter, flickering campfire with Fire Particle VFX, and supply crates.
+  - **Central Lagoon & Official Bridge:** Custom URP animated water shader (`LastSignal/URPWater`) with depth gradients, vertex waves, and shoreline surf foam rings spanned by the official `Bridge.fbx` with walkable deck and guardrails.
+  - **East Settlement & Industrial Camp:** Wooden survivor cabins with porch torches, industrial diesel generator assembly, and sequential `Power_Cable` route climbing up to the **Radio Overlook** and **Lighthouse** cliff promontory.
+  - **Living Tropical Sky:** Drifting 3D cumulus clouds (`CloudDrifter`) and circling flocks of animated birds (`BirdFlockAgent`), plus ambient fireflies (`VFX_Fireflies`).
+- **Survival Sword, Tree Chopping & Building:**
+  - Swing your first-person **Survival Sword / Machete** (`Left-Click`) to smash **Wooden Crates** and chop down **Choppable Trees** (`3` hits) to harvest **Wood**.
+  - Spend **Wood** to build a **Wooden Cove Pier** and light a **Rescue Signal Bonfire** (`BuildableStructure`).
+- **Drowning & Swimming Challenge:**
+  - Deep ocean and channel waters drain your **Oxygen / Breath Bar** (`100% → 0%`) if you stay submerged. Hold/press `Space` to swim up back to shore or drown (`SIGNAL LOST` with Retry).
+- **Official Fab Assets Integrated:**
+  - `WoodenCrate` (`Crate.fbx`) — Break/open with `[E]` or `Left-Click` to reveal glowing `Fuse`, `PowerCell`, `RadioModule`, and `CableConnector` pickups.
+  - `Bridge` (`Bridge.fbx`) — Grounded and aligned across the central water channel.
+  - `PowerCable` (`Power_Cable_vgyiea1aw_Low.fbx`) — 4 sequential `PowerCableNode` junctions energizing from the Diesel Generator up to the Military Radio.
+  - `MilitaryRadio` (`SM_Radio.fbx` + kit props) — Repair with `PowerCell` + `RadioModule` once powered, transmit the Rescue Signal `0% → 100%`, and trigger **Victory (`LAST SIGNAL SENT`)** with Replay.
+
+---
+
+## Controls
+
+| Action | Key / Input |
+|---|---|
+| Move | `W A S D` / Arrow Keys |
+| Sprint | `Left Shift` |
+| Jump / Swim Up (in water) | `Space` |
+| Swing Survival Sword / Chop Tree / Smash Crate | `Left Click` |
+| Throw Survival Sword | `G` |
+| Interact / Pick Up Sword & Items / Read Logs / Build / Light Fire | `E` or `F` |
+| Pause / Resume | `P` (or `Esc` while paused) |
+| Unlock / Re-lock Mouse Cursor | `Esc` / Click Game Window |
+
+---
+
+## Opening & Rebuilding in Unity (For Teammates)
+
+1. Install **Unity `6000.6.11f1`** (URP).
+2. Open the cloned repository folder in Unity Hub.
+3. Open scene **`Assets/Scenes/LastSignal_Island.unity`**.
+4. *(Optional)* To deterministically regenerate/validate the entire terrain, URP materials, grounding, and gameplay wiring at any time, click in the Unity top menu:
+   **`LAST SIGNAL > Build Full Game Scene (Recommended)`**
+5. Press **Play**!
+
+---
+
+## Project Structure (`My project/Assets/Scripts/`)
+
+- `Core/` — `GameStateManager`, `InventorySystem`, `ItemId`, `ProceduralSfx`, `LastSignalIslandBuilder`, `OfficialAssetTag`, `BirdFlockAgent`, `CloudDrifter`, `LighthouseBeaconRotor`, `WaterSurfaceAnimator`
+- `Player/` — `FirstPersonPlayerController`, `SurvivalSwordController`
+- `Interaction/` — `IInteractable`, `PlayerInteractor`, `CollectibleItem`, `SimpleInteractable`
+- `Puzzles/` — `WoodenCrateInteractable`, `ChoppableTree`, `BuildableStructure`, `HazardZone`
+- `Radio/` — `GeneratorStation`, `PowerCableNetwork`, `PowerCableNode`, `MilitaryRadioStation`
+- `UI/` — `GameHUD`, `ObjectiveTracker`
+- `Editor/` — `LastSignalFullSceneBuilder`, `SpatialPlacementUtility`, `UrpMaterialConverter`, `ProceduralIslandMeshes`, `EnvironmentBeautifier`, `OfficialMeshInstaller`, `LastSignalEditorMenu`
+
+---
+
+## Recommended Optional Free Assets & Excluded Large Packs (Unity Asset Store / Fab)
+
+To keep this repository lightweight and fast for all teammates to clone/pull, all C# scripts, scenes, terrain, custom URP shaders, generated meshes/materials, `ProjectSettings`, `Packages`, and the **4 Official Buildathon Fab Assets** (`Assets/Art/OfficialAssets/`) are pushed directly here.
+
+Large third-party environment texture/foliage packs (`FreeIslandCollection`, `YughuesFreePalmTrees`, `NVJOBWaterShaders`, and Unity `Tutorials`/`SourceFiles`) are excluded via `.gitignore`. To restore the full environment visuals on another machine, add these free packs via **Unity Asset Store → Package Manager (`My Assets`)** or copy the `Assets/Art/Environment/` folders from the project drive, then click **`LAST SIGNAL > Build Full Game Scene (Recommended)`**:
+
+1. **Free Island Collection** (Terrain Sand/Grass/Dirt/Cliff textures + Skybox) — Unity Asset Store (Free)
+2. **Yughues Free Palm Trees** (`assetstore.unity.com` ID `13540`) — 5 tropical palm FBX variants
+3. **#NVJOB Water Shaders V2** (Island, Lighthouse, Flag, Ocean textures/audio) — Unity Asset Store (Free)
+4. **Optional Extra Packs to Make It Even Better:**
+   - **Survivor Camp & Shelter Props (FBX)** — Tents, canvas shelters, rusted oil drums, corrugated metal sheets, wooden crates/pallets, or a washed-up wooden boat/raft.
+   - **3D Tropical Foliage, Bushes & Cliff Rocks (FBX)** — *Low Poly Tropical Island Lite* (ID `242437`), *Stylized Oasis* (ID `194606`), or *Toon Tropical Lite* (ID `421052`).
+   - **Industrial Diesel Generator Model (FBX)** — Search Fab / Asset Store for *"Industrial Generator Free"* to swap onto the `Generator` object while keeping `GeneratorStation.cs` and `BoxCollider` attached.
+   - **Survival Sword / Machete & Axe (FBX)** — Search Fab / Asset Store for *"Machete / Survival Knife Free"* to attach under `Player/CameraPivot/PlayerCamera/SwordPivot`.
+   - **Animated Seagull / Tropical Bird Pack (FBX)** — Search Unity Asset Store for *"Living Birds"* (free) to swap onto `BirdFlockAgent` roots.
+
+> **Important:** Keep all 4 required buildathon props (`Official_WoodenCrate_*`, `Official_PowerCable_Network`, `Official_Bridge`, `Official_MilitaryRadio`) intact and tagged with `OfficialAssetTag`.

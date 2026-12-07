@@ -1,0 +1,23 @@
+LAST SIGNAL — full assets rebuild
+
+IMPORTANT: Do NOT use "Build Playable Island Scene" alone.
+That only makes placeholder cubes.
+
+USE THIS:
+1. Wait for Unity to finish compiling scripts
+2. Menu: LAST SIGNAL > Build Full Game Scene (Recommended)
+3. Open Assets/Scenes/LastSignal_Island
+4. Press Play, click the Game view once
+
+What that installs:
+- Real NVJOB island meshes (not flat cubes)
+- Yughues palm forest + NVJOB palm clumps
+- Free Island sand/grass/cliff textures + sky
+- Big water ocean + fog/sun
+- Lighthouse + flag landmarks
+- Official Fab: Wooden Crate, Bridge, Power Cable, Military Radio
+- Full radio kit props (antenna, battery, headphones, walkie, etc.)
+
+Controls:
+WASD move, Mouse look, Shift sprint, Space jump
+E interact, Esc unlock mouse, click Game view to lock, P pause

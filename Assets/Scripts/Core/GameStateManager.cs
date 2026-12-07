@@ -1,0 +1,181 @@
+using System;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
+
+namespace Gamora.LastSignal
+{
+    /// <summary>
+    /// Tracks the current game state, raises change events, and handles offline restart.
+    /// Place one instance in your main gameplay scene (or on a DontDestroyOnLoad bootstrap object).
+    /// </summary>
+    public class GameStateManager : MonoBehaviour
+    {
+        public static GameStateManager Instance { get; private set; }
+
+        [Header("State")]
+        [SerializeField] private GameState startingState = GameState.Exploring;
+        [SerializeField] private GameState currentState = GameState.Exploring;
+
+        [Header("Restart")]
+        [Tooltip("Leave empty to reload the currently active scene.")]
+        [SerializeField] private string gameplaySceneName = "";
+
+        [Header("Cursor")]
+        [SerializeField] private bool lockCursorWhileExploring = true;
+
+        /// <summary>Fired whenever the game state changes. Args: previous, next.</summary>
+        public event Action<GameState, GameState> OnStateChanged;
+
+        public GameState CurrentState => currentState;
+        public bool IsExploring => currentState == GameState.Exploring;
+        public bool IsPaused => currentState == GameState.Paused;
+        public bool IsGameplayInputAllowed =>
+            currentState == GameState.Exploring || currentState == GameState.SignalTransmitting;
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Debug.LogWarning("[GameStateManager] Duplicate instance destroyed.");
+                Destroy(gameObject);
+                return;
+            }
+
+            Instance = this;
+            Time.timeScale = 1f;
+            currentState = startingState;
+            if (currentState == GameState.Paused)
+            {
+                currentState = GameState.Exploring;
+            }
+
+            ApplyCursorForState(currentState);
+        }
+
+        private void Update()
+        {
+            bool pressedP = Input.GetKeyDown(KeyCode.P);
+            bool pressedEsc = Input.GetKeyDown(KeyCode.Escape);
+#if ENABLE_INPUT_SYSTEM
+            if (Keyboard.current != null)
+            {
+                if (Keyboard.current.pKey.wasPressedThisFrame) pressedP = true;
+                if (Keyboard.current.escapeKey.wasPressedThisFrame) pressedEsc = true;
+            }
+#endif
+            // P toggles pause; Escape also resumes if currently paused (while Exploring uses Esc for cursor unlock).
+            if (pressedP || (currentState == GameState.Paused && pressedEsc))
+            {
+                TogglePause();
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this)
+            {
+                Instance = null;
+            }
+        }
+
+        /// <summary>
+        /// Safely changes state and notifies listeners. No-ops if already in that state.
+        /// </summary>
+        public void SetState(GameState newState)
+        {
+            if (currentState == newState)
+            {
+                return;
+            }
+
+            GameState previous = currentState;
+            currentState = newState;
+            ApplyCursorForState(currentState);
+
+            OnStateChanged?.Invoke(previous, currentState);
+            Debug.Log($"[GameStateManager] {previous} -> {currentState}");
+        }
+
+        public void TogglePause()
+        {
+            if (currentState == GameState.Victory || currentState == GameState.GameOver)
+            {
+                return;
+            }
+
+            if (currentState == GameState.Paused)
+            {
+                SetState(GameState.Exploring);
+                Time.timeScale = 1f;
+            }
+            else
+            {
+                SetState(GameState.Paused);
+                Time.timeScale = 0f;
+            }
+        }
+
+        public void BeginSignalTransmission()
+        {
+            if (currentState == GameState.Victory || currentState == GameState.GameOver)
+            {
+                return;
+            }
+
+            Time.timeScale = 1f;
+            SetState(GameState.SignalTransmitting);
+        }
+
+        public void TriggerVictory()
+        {
+            Time.timeScale = 1f;
+            SetState(GameState.Victory);
+        }
+
+        public void TriggerGameOver()
+        {
+            Time.timeScale = 1f;
+            SetState(GameState.GameOver);
+        }
+
+        /// <summary>
+        /// Fully offline restart: reloads the gameplay scene and resets time scale.
+        /// Wire this to a Replay / Retry UI button.
+        /// </summary>
+        public void RestartGame()
+        {
+            Time.timeScale = 1f;
+            OnStateChanged = null;
+
+            string sceneToLoad = string.IsNullOrWhiteSpace(gameplaySceneName)
+                ? SceneManager.GetActiveScene().name
+                : gameplaySceneName;
+
+            SceneManager.LoadScene(sceneToLoad);
+        }
+
+        private void ApplyCursorForState(GameState state)
+        {
+            bool showCursor = state == GameState.Paused
+                              || state == GameState.Victory
+                              || state == GameState.GameOver
+                              || !lockCursorWhileExploring;
+
+            Cursor.visible = showCursor;
+            Cursor.lockState = showCursor ? CursorLockMode.None : CursorLockMode.Locked;
+        }
+
+#if UNITY_EDITOR
+        private void OnValidate()
+        {
+            if (startingState == GameState.Paused)
+            {
+                Debug.LogWarning("[GameStateManager] Starting in Paused is unusual for play mode.");
+            }
+        }
+#endif
+    }
+}

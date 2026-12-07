@@ -1,0 +1,18 @@
+LAST SIGNAL — after downloading Free Island / Palms / Water
+
+In Unity:
+1. Wait for imports to finish (bottom-right spinner)
+2. Edit > Project Settings > Editor > turn OFF "Enter Play Mode Options"
+3. Top menu: LAST SIGNAL > Build Full Game Scene (Recommended)
+4. Open Assets/Scenes/LastSignal_Island.unity
+5. Press Play, click Game view, use WASD + mouse + E
+
+What that menu does:
+- Builds gameplay island
+- Installs official Fab meshes (crate/cable/bridge/radio)
+- Adds Free Island sand/grass textures + sky
+- Spawns Yughues palm trees
+- Adds NVJOB island visuals + water look
+- Adds Kenney grass platforms
+
+If anything looks pink: select pink materials and switch shader to URP/Lit.

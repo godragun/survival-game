@@ -1,0 +1,377 @@
+using UnityEngine;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
+
+namespace Gamora.LastSignal
+{
+    /// <summary>
+    /// First-person controller that works with Unity 6 Input System and legacy input.
+    /// Tracks last safe grounded shore position for clean hazard respawn.
+    /// </summary>
+    [RequireComponent(typeof(CharacterController))]
+    public class FirstPersonPlayerController : MonoBehaviour
+    {
+        [Header("References")]
+        [SerializeField] private CharacterController characterController;
+        [SerializeField] private Transform cameraPivot;
+        [SerializeField] private Camera playerCamera;
+
+        [Header("Move")]
+        [SerializeField] private float walkSpeed = 6.5f;
+        [SerializeField] private float sprintSpeed = 10f;
+        [SerializeField] private float jumpHeight = 1.4f;
+        [SerializeField] private float gravity = -28f;
+
+        [Header("Look")]
+        [SerializeField] private float mouseSensitivity = 0.22f;
+        [SerializeField] private float minPitch = -85f;
+        [SerializeField] private float maxPitch = 85f;
+
+        [Header("Safe Ground Tracking")]
+        [SerializeField] private float safeMinElevation = 0.65f;
+
+        [Header("Footsteps (optional)")]
+        [SerializeField] private AudioClip[] footstepClips;
+        [SerializeField] private float walkStepInterval = 0.48f;
+        [SerializeField] private float sprintStepInterval = 0.33f;
+
+        private float pitch;
+        private Vector3 velocity;
+        private bool cursorLocked = true;
+        private Vector3 lastSafePosition;
+        private bool hasSafeGround;
+        private float stepTimer;
+        private int stepIndex;
+        private AudioSource stepAudio;
+
+        public bool IsCursorLocked => cursorLocked;
+        public bool HasSafeGround => hasSafeGround;
+        public Vector3 LastSafePosition => lastSafePosition;
+
+        private void Awake()
+        {
+            if (characterController == null)
+            {
+                characterController = GetComponent<CharacterController>();
+            }
+
+            if (cameraPivot == null)
+            {
+                Transform found = transform.Find("CameraPivot");
+                if (found != null)
+                {
+                    cameraPivot = found;
+                }
+            }
+
+            if (playerCamera == null && cameraPivot != null)
+            {
+                playerCamera = cameraPivot.GetComponentInChildren<Camera>(true);
+            }
+
+            if (characterController != null)
+            {
+                characterController.enabled = true;
+                characterController.minMoveDistance = 0f;
+                characterController.skinWidth = 0.08f;
+                characterController.stepOffset = 0.45f;
+                characterController.slopeLimit = 52f;
+            }
+
+            lastSafePosition = transform.position;
+            hasSafeGround = true;
+            stepAudio = GetComponent<AudioSource>();
+            if (stepAudio == null && footstepClips != null && footstepClips.Length > 0)
+            {
+                stepAudio = gameObject.AddComponent<AudioSource>();
+                stepAudio.playOnAwake = false;
+                stepAudio.spatialBlend = 0f;
+                stepAudio.volume = 0.35f;
+            }
+
+            Time.timeScale = 1f;
+        }
+
+        public void SetFootstepClips(AudioClip[] clips)
+        {
+            footstepClips = clips;
+        }
+
+        private void OnEnable()
+        {
+            LockCursor(true);
+        }
+
+        private void Start()
+        {
+            Time.timeScale = 1f;
+            if (GameStateManager.Instance != null)
+            {
+                GameStateManager.Instance.SetState(GameState.Exploring);
+            }
+
+            LockCursor(true);
+        }
+
+        private void Update()
+        {
+            if (GameStateManager.Instance == null || GameStateManager.Instance.IsExploring ||
+                GameStateManager.Instance.CurrentState == GameState.SignalTransmitting)
+            {
+                if (Time.timeScale < 0.01f)
+                {
+                    Time.timeScale = 1f;
+                }
+            }
+
+            HandleCursorToggle();
+
+            if (Cursor.lockState == CursorLockMode.Locked)
+            {
+                cursorLocked = true;
+            }
+
+            bool allowGameplay = GameStateManager.Instance == null || GameStateManager.Instance.IsGameplayInputAllowed;
+            if (!allowGameplay)
+            {
+                return;
+            }
+
+            if (cursorLocked)
+            {
+                Look();
+            }
+
+            Move();
+            TrackSafeGround();
+        }
+
+        private void TrackSafeGround()
+        {
+            if (characterController != null && characterController.isGrounded && transform.position.y >= safeMinElevation)
+            {
+                lastSafePosition = transform.position + Vector3.up * 0.15f;
+                hasSafeGround = true;
+            }
+        }
+
+        private void HandleCursorToggle()
+        {
+            bool pressedEsc = false;
+            bool pressedClick = false;
+
+#if ENABLE_INPUT_SYSTEM
+            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            {
+                pressedEsc = true;
+            }
+
+            if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+            {
+                pressedClick = true;
+            }
+#endif
+            if (!pressedEsc && Input.GetKeyDown(KeyCode.Escape))
+            {
+                pressedEsc = true;
+            }
+
+            if (!pressedClick && Input.GetMouseButtonDown(0))
+            {
+                pressedClick = true;
+            }
+
+            bool allowGameplay = GameStateManager.Instance == null || GameStateManager.Instance.IsGameplayInputAllowed;
+            if (!allowGameplay)
+            {
+                return;
+            }
+
+            if (pressedEsc)
+            {
+                LockCursor(false);
+            }
+            else if (pressedClick && !cursorLocked)
+            {
+                LockCursor(true);
+            }
+        }
+
+        private void LockCursor(bool locked)
+        {
+            cursorLocked = locked;
+            Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !locked;
+        }
+
+        private void Look()
+        {
+            if (cameraPivot == null)
+            {
+                return;
+            }
+
+            float mx = 0f;
+            float my = 0f;
+
+#if ENABLE_INPUT_SYSTEM
+            if (Mouse.current != null)
+            {
+                Vector2 delta = Mouse.current.delta.ReadValue();
+                mx = delta.x * mouseSensitivity;
+                my = delta.y * mouseSensitivity;
+            }
+#endif
+
+            if (Mathf.Approximately(mx, 0f) && Mathf.Approximately(my, 0f))
+            {
+                mx = Input.GetAxisRaw("Mouse X") * mouseSensitivity * 10f;
+                my = Input.GetAxisRaw("Mouse Y") * mouseSensitivity * 10f;
+            }
+
+            transform.Rotate(0f, mx, 0f, Space.Self);
+            pitch = Mathf.Clamp(pitch - my, minPitch, maxPitch);
+            cameraPivot.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+        }
+
+        private void Move()
+        {
+            if (characterController == null || !characterController.enabled)
+            {
+                return;
+            }
+
+            bool grounded = characterController.isGrounded;
+            bool inWater = transform.position.y < -0.10f;
+            if (grounded && velocity.y < 0f)
+            {
+                velocity.y = -2f;
+            }
+
+            Vector2 moveInput = ReadMoveInput();
+            bool sprint = ReadSprint();
+            bool jump = ReadJump();
+
+            float speed = inWater ? walkSpeed * 0.72f : (sprint ? sprintSpeed : walkSpeed);
+            Vector3 move = (transform.right * moveInput.x) + (transform.forward * moveInput.y);
+            if (move.sqrMagnitude > 1f)
+            {
+                move.Normalize();
+            }
+
+            characterController.Move(move * speed * Time.deltaTime);
+
+            if (inWater)
+            {
+                // Buoyant water swim: holding/pressing Space swims upward toward shore or pier
+                if (jump || ReadJumpHeld())
+                {
+                    velocity.y = 4.6f;
+                }
+                else
+                {
+                    velocity.y = Mathf.MoveTowards(velocity.y, -0.6f, 12f * Time.deltaTime);
+                }
+            }
+            else
+            {
+                if (grounded && jump)
+                {
+                    velocity.y = Mathf.Sqrt(jumpHeight * -2f * gravity);
+                }
+
+                velocity.y += gravity * Time.deltaTime;
+            }
+
+            characterController.Move(velocity * Time.deltaTime);
+
+            if (grounded && move.sqrMagnitude > 0.05f && footstepClips != null && footstepClips.Length > 0)
+            {
+                stepTimer -= Time.deltaTime;
+                if (stepTimer <= 0f)
+                {
+                    stepTimer = sprint ? sprintStepInterval : walkStepInterval;
+                    AudioClip clip = footstepClips[stepIndex % footstepClips.Length];
+                    stepIndex++;
+                    if (clip != null && stepAudio != null)
+                    {
+                        stepAudio.pitch = Random.Range(0.94f, 1.06f);
+                        stepAudio.PlayOneShot(clip, sprint ? 0.38f : 0.26f);
+                    }
+                }
+            }
+            else
+            {
+                stepTimer = 0.1f;
+            }
+        }
+
+        private static Vector2 ReadMoveInput()
+        {
+            float x = 0f;
+            float y = 0f;
+
+#if ENABLE_INPUT_SYSTEM
+            if (Keyboard.current != null)
+            {
+                if (Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed) x -= 1f;
+                if (Keyboard.current.dKey.isPressed || Keyboard.current.rightArrowKey.isPressed) x += 1f;
+                if (Keyboard.current.sKey.isPressed || Keyboard.current.downArrowKey.isPressed) y -= 1f;
+                if (Keyboard.current.wKey.isPressed || Keyboard.current.upArrowKey.isPressed) y += 1f;
+                if (!Mathf.Approximately(x, 0f) || !Mathf.Approximately(y, 0f))
+                {
+                    return new Vector2(x, y);
+                }
+            }
+#endif
+
+            if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) x -= 1f;
+            if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) x += 1f;
+            if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) y -= 1f;
+            if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) y += 1f;
+
+            if (Mathf.Approximately(x, 0f) && Mathf.Approximately(y, 0f))
+            {
+                x = Input.GetAxisRaw("Horizontal");
+                y = Input.GetAxisRaw("Vertical");
+            }
+
+            return new Vector2(Mathf.Clamp(x, -1f, 1f), Mathf.Clamp(y, -1f, 1f));
+        }
+
+        private static bool ReadSprint()
+        {
+#if ENABLE_INPUT_SYSTEM
+            if (Keyboard.current != null &&
+                (Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed))
+            {
+                return true;
+            }
+#endif
+            return Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+        }
+
+        private static bool ReadJump()
+        {
+#if ENABLE_INPUT_SYSTEM
+            if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
+            {
+                return true;
+            }
+#endif
+            return Input.GetKeyDown(KeyCode.Space) || Input.GetButtonDown("Jump");
+        }
+
+        private static bool ReadJumpHeld()
+        {
+#if ENABLE_INPUT_SYSTEM
+            if (Keyboard.current != null && Keyboard.current.spaceKey.isPressed)
+            {
+                return true;
+            }
+#endif
+            return Input.GetKey(KeyCode.Space);
+        }
+    }
+}

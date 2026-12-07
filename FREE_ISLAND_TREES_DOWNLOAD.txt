@@ -1,0 +1,25 @@
+FREE island / trees for LAST SIGNAL (Unity Asset Store — click Add to My Assets, then download in Package Manager)
+
+BEST for beginners (pick ONE island pack + palms):
+
+1) Toon Tropical Lite (free island starter, Unity 6 / URP)
+   https://assetstore.unity.com/packages/3d/environments/landscapes/toon-tropical-lite-free-stylized-island-starter-421052
+
+2) Low Poly Tropical Island Lite (free)
+   https://assetstore.unity.com/packages/3d/environments/low-poly-tropical-island-lite-242437
+
+3) Yughues Free Palm Trees
+   https://assetstore.unity.com/packages/3d/vegetation/trees/yughues-free-palm-trees-13540
+
+4) Stylized Oasis (trees/bushes/beach props)
+   https://assetstore.unity.com/packages/3d/vegetation/stylized-oasis-194606
+
+How to import:
+1. Open the link in browser while logged into Unity
+2. Click Add to My Assets
+3. In Unity: Window > Package Manager > Packages: My Assets
+4. Download + Import
+5. Drag trees/island prefabs into LastSignal_Island scene
+6. Keep Official Bridge / Crates / Cables / Radio in place
+
+Do NOT use pirate/warez "free download" sites.
