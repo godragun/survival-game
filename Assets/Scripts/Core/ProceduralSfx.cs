@@ -52,6 +52,10 @@ namespace Gamora.LastSignal
                 "zombie_hit" => BuildNoiseBurst("SFX_ZombieHit", 0.16f, 120f, 0.9f),
                 "player_hurt" => BuildTone("SFX_PlayerHurt", 0.24f, 190f, 85f),
                 "heal" => BuildChord("SFX_Heal", 0.35f, new[] { 440f, 554.37f, 659.25f }),
+                "coin" => BuildChord("SFX_Coin", 0.22f, new[] { 987.77f, 1318.51f }),
+                "upgrade" => BuildChord("SFX_Upgrade", 0.45f, new[] { 523.25f, 659.25f, 783.99f, 1046.5f }),
+                "anvil" => BuildTone("SFX_Anvil", 0.24f, 1180f, 760f),
+                "splash" => BuildNoiseBurst("SFX_Splash", 0.30f, 340f, 0.72f),
                 _ => null
             };
 

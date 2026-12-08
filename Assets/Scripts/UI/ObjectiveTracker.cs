@@ -37,6 +37,10 @@ namespace Gamora.LastSignal
         public int StructuresBuiltCount { get; private set; }
         public int CampfiresLitCount { get; private set; }
         public int MiniGamesCompletedCount { get; private set; }
+        public int FishCaughtCount { get; private set; }
+        public int OreSmeltedCount { get; private set; }
+        public int AnimalsHuntedCount { get; private set; }
+        public int QuestsCompletedCount { get; private set; }
 
         public event Action<StoryChapter, StoryChapter> OnChapterChanged;
 
@@ -58,6 +62,10 @@ namespace Gamora.LastSignal
             StructuresBuiltCount = 0;
             CampfiresLitCount = 0;
             MiniGamesCompletedCount = 0;
+            FishCaughtCount = 0;
+            OreSmeltedCount = 0;
+            AnimalsHuntedCount = 0;
+            QuestsCompletedCount = 0;
             currentChapter = StoryChapter.Chapter1_StrandedAndFirstLight;
         }
 
@@ -192,6 +200,30 @@ namespace Gamora.LastSignal
         public void NotifyZombieDefeated()
         {
             ZombiesDefeatedCount++;
+            ArchipelagoQuestManager.Instance?.NotifyZombieKilled();
+        }
+
+        public void NotifyFishCaught(int amount = 1)
+        {
+            FishCaughtCount += Mathf.Max(1, amount);
+            ArchipelagoQuestManager.Instance?.NotifyFishCaught(amount);
+        }
+
+        public void NotifyIngotSmelted(int amount = 1)
+        {
+            OreSmeltedCount += Mathf.Max(1, amount);
+            ArchipelagoQuestManager.Instance?.NotifyIngotSmelted(amount);
+        }
+
+        public void NotifyAnimalHunted()
+        {
+            AnimalsHuntedCount++;
+            ArchipelagoQuestManager.Instance?.NotifyAnimalHunted();
+        }
+
+        public void NotifyQuestCompleted()
+        {
+            QuestsCompletedCount++;
         }
 
         public void NotifyGeneratorStarted()
@@ -246,7 +278,17 @@ namespace Gamora.LastSignal
                 bool hasMod = inventory.HasItem(ItemId.RadioModule);
                 int wood = inventory.GetCount(ItemId.Wood);
                 int medkits = inventory.GetCount(ItemId.Medkit);
-                sb.Append($"Parts: {(hasFuse ? "[OK]" : "[  ]")} Fuse  |  {(hasCell ? "[OK]" : "[  ]")} Cell  |  {(hasMod ? "[OK]" : "[  ]")} Module  |  Wood: {wood}  |  Medkits: {medkits}");
+                int coins = inventory.GetCount(ItemId.Coin);
+                int fish = inventory.GetCount(ItemId.RawFish) + inventory.GetCount(ItemId.CookedFish);
+                int ore = inventory.GetCount(ItemId.IronOre);
+                int ingots = inventory.GetCount(ItemId.IronIngot);
+                int meat = inventory.GetCount(ItemId.RawMeat) + inventory.GetCount(ItemId.CookedMeat);
+                int pelts = inventory.GetCount(ItemId.LeatherPelt);
+                sb.Append($"Parts: {(hasFuse ? "[OK]" : "[  ]")} Fuse  |  {(hasCell ? "[OK]" : "[  ]")} Cell  |  {(hasMod ? "[OK]" : "[  ]")} Module  |  Wood: {wood}  |  Medkits: {medkits}  |  Coins: {coins}");
+                if (fish > 0 || ore > 0 || ingots > 0 || meat > 0 || pelts > 0)
+                {
+                    sb.Append($"    •    Fish:{fish}  Ore:{ore}  Ingots:{ingots}  Meat:{meat}  Pelts:{pelts}");
+                }
             }
             else
             {
@@ -272,7 +314,8 @@ namespace Gamora.LastSignal
 
             return
                 $"Time: {mins:00}:{secs:00}   |   Logs Read: {SurvivorNoteInteractable.NotesReadCount}/{SurvivorNoteInteractable.TotalNotesCount}   |   Crates Opened: {CratesOpenedCount}\n" +
-                $"Infected Defeated: {ZombiesDefeatedCount}   |   Structures Built: {StructuresBuiltCount}   |   Relays Solved: {MiniGamesCompletedCount}   |   Wood Left: {wood}";
+                $"Infected Defeated: {ZombiesDefeatedCount}   |   Fish Caught: {FishCaughtCount}   |   Ingots Smelted: {OreSmeltedCount}   |   Wildlife Hunted: {AnimalsHuntedCount}\n" +
+                $"Structures Built: {StructuresBuiltCount}   |   Contracts Done: {QuestsCompletedCount}   |   Relays Solved: {MiniGamesCompletedCount}   |   Wood Left: {wood}";
         }
 
         public string BuildNavigationHint(

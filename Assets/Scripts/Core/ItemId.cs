@@ -12,6 +12,14 @@ namespace Gamora.LastSignal
         CableConnector = 4,
         Keycard = 5,
         Wood = 6,
-        Medkit = 7
+        Medkit = 7,
+        RawFish = 8,
+        CookedFish = 9,
+        IronOre = 10,
+        IronIngot = 11,
+        RawMeat = 12,
+        CookedMeat = 13,
+        LeatherPelt = 14,
+        Coin = 15
     }
 }

@@ -89,7 +89,12 @@ namespace Gamora.LastSignal
 
             if (objectiveText != null && objectiveTracker != null)
             {
-                objectiveText.text = objectiveTracker.CurrentObjective;
+                string contract = ArchipelagoQuestManager.Instance != null
+                    ? ArchipelagoQuestManager.Instance.BuildActiveContractBanner()
+                    : string.Empty;
+                objectiveText.text = string.IsNullOrEmpty(contract)
+                    ? objectiveTracker.CurrentObjective
+                    : $"{objectiveTracker.CurrentObjective}   •   [{contract}]";
             }
 
             // Separate toast layer so chapter objectives stay readable during cues
@@ -150,8 +155,8 @@ namespace Gamora.LastSignal
                 else
                 {
                     controlsHintText.text = unlocked
-                        ? "Mouse Unlocked — Click to look  |  WASD Move  |  LMB Combo  |  RMB Power Strike  |  G Throw  |  E Boat/Interact  |  P/Esc Pause"
-                        : "WASD Move  |  Shift Sprint  |  Space Jump/Swim  |  LMB Combo  |  RMB Power Strike  |  G Throw  |  H Heal  |  T Light  |  E Boat/Interact  |  P/Esc Pause";
+                        ? "Mouse Unlocked — Click to look  |  WASD Move  |  LMB Combo  |  RMB Power Strike  |  G Throw  |  E Boat/NPC/Interact  |  P/Esc Pause"
+                        : "WASD Move  |  Shift Sprint  |  LMB Combo  |  RMB Power Strike  |  G Throw  |  H Heal / K Eat  |  T Light  |  E Boat/NPC/Fish/Smelt  |  P/Esc Pause";
                 }
             }
 
@@ -161,11 +166,14 @@ namespace Gamora.LastSignal
                 if (healthLabel != null)
                 {
                     int medkits = inventory != null ? inventory.GetCount(ItemId.Medkit) : 0;
+                    bool hasFood = inventory != null && (inventory.HasItem(ItemId.CookedFish) || inventory.HasItem(ItemId.CookedMeat));
                     bool warming = playerController != null && playerHealth.Health01 < 0.99f &&
                                    CampfireInteractable.IsPointNearLitFire(playerController.transform.position, 4.6f);
                     string healCue = warming
                         ? "  (+Warmth Healing)"
-                        : (medkits > 0 && playerHealth.Health01 < 0.99f ? "  [H] Heal" : string.Empty);
+                        : (medkits > 0 && playerHealth.Health01 < 0.99f
+                            ? "  [H] Heal"
+                            : (hasFood && playerHealth.Health01 < 0.99f ? "  [K] Eat" : string.Empty));
                     healthLabel.text = $"HP {Mathf.CeilToInt(playerHealth.CurrentHealth)}/{Mathf.RoundToInt(playerHealth.MaxHealth)}{healCue}";
                 }
             }

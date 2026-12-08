@@ -61,9 +61,24 @@ namespace Gamora.LastSignal
             ActiveFires.Remove(this);
         }
 
-        public string InteractionPrompt => lit
-            ? "Campfire Burning"
-            : (requiresWood ? "Light Campfire (Needs 1 Wood) [E]" : "Light Campfire [E]");
+        public string InteractionPrompt
+        {
+            get
+            {
+                if (!lit)
+                {
+                    return requiresWood ? "Light Campfire (Needs 1 Wood) [E]" : "Light Campfire [E]";
+                }
+
+                InventorySystem inv = FindAnyObjectByType<InventorySystem>();
+                if (inv != null && (inv.HasItem(ItemId.RawFish) || inv.HasItem(ItemId.RawMeat)))
+                {
+                    return "Cook Raw Fish / Meat on Fire [E]";
+                }
+
+                return "Campfire Burning (Warmth +HP nearby)";
+            }
+        }
 
         private void Awake()
         {
@@ -134,12 +149,21 @@ namespace Gamora.LastSignal
 
         public bool CanInteract(PlayerInteractor interactor)
         {
-            return !lit && interactor != null;
+            if (interactor == null) return false;
+            if (!lit) return true;
+            return interactor.Inventory != null &&
+                   (interactor.Inventory.HasItem(ItemId.RawFish) || interactor.Inventory.HasItem(ItemId.RawMeat));
         }
 
         public void Interact(PlayerInteractor interactor)
         {
-            if (lit || interactor == null) return;
+            if (interactor == null) return;
+
+            if (lit)
+            {
+                CookCarriedFood(interactor.Inventory);
+                return;
+            }
 
             if (requiresWood)
             {
@@ -160,7 +184,32 @@ namespace Gamora.LastSignal
             ApplyState();
             ObjectiveTracker tracker = FindAnyObjectByType<ObjectiveTracker>();
             tracker?.NotifyCampfireLit();
-            tracker?.ShowTransientMessage("Campfire lit! Warm beacon burning (+15 HP/s nearby).", 2.8f);
+            tracker?.ShowTransientMessage("Campfire lit! Warm beacon burning (+6 HP/s nearby).", 2.8f);
+        }
+
+        private void CookCarriedFood(InventorySystem inv)
+        {
+            if (inv == null) return;
+            int fish = inv.GetCount(ItemId.RawFish);
+            int meat = inv.GetCount(ItemId.RawMeat);
+            if (fish <= 0 && meat <= 0) return;
+
+            if (fish > 0)
+            {
+                inv.RemoveItemAmount(ItemId.RawFish, fish);
+                inv.AddItemAmount(ItemId.CookedFish, fish);
+            }
+
+            if (meat > 0)
+            {
+                inv.RemoveItemAmount(ItemId.RawMeat, meat);
+                inv.AddItemAmount(ItemId.CookedMeat, meat);
+            }
+
+            ProceduralSfx.PlayAtPoint("heal", transform.position, 0.65f);
+            ProceduralVfxFactory.SpawnFireIgnitionFlash(transform.position + Vector3.up * 0.2f, 0.9f);
+            FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage(
+                $"Cooked {(fish > 0 ? $"+{fish} Fish " : "")}{(meat > 0 ? $"+{meat} Meat" : "")}! Press [K] to eat or sell to Merchant.", 3.0f);
         }
 
         private void ApplyState()

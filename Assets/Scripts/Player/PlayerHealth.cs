@@ -73,11 +73,53 @@ namespace Gamora.LastSignal
                 }
             }
 
-            // [H] Quick-use Medkit
+            // [H] Quick-use Medkit, [K] Quick-eat Cooked Fish or Cooked Meat
             if (ReadHealPressed())
             {
                 TryUseMedkit();
             }
+            else if (ReadEatPressed())
+            {
+                TryEatCookedFood();
+            }
+        }
+
+        public void UpgradeMaxHealth(float bonusHp)
+        {
+            maxHealth += Mathf.Max(0f, bonusHp);
+            currentHealth = maxHealth;
+            OnHealthChanged?.Invoke(currentHealth, maxHealth);
+            ProceduralSfx.PlayAtPoint("upgrade", transform.position, 0.75f);
+            ProceduralVfxFactory.SpawnHealingPulse(transform.position);
+        }
+
+        public bool TryEatCookedFood()
+        {
+            if (inventory == null) inventory = GetComponent<InventorySystem>() ?? GetComponentInParent<InventorySystem>();
+            if (inventory == null) return false;
+
+            ItemId food = inventory.HasItem(ItemId.CookedMeat)
+                ? ItemId.CookedMeat
+                : (inventory.HasItem(ItemId.CookedFish) ? ItemId.CookedFish : ItemId.None);
+            if (food == ItemId.None)
+            {
+                FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage(
+                    "No cooked food! Cook Raw Fish or Raw Meat at any lit Campfire or Iron Furnace.", 2.5f);
+                return false;
+            }
+
+            if (currentHealth >= maxHealth - 0.5f)
+            {
+                FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage("Health is already full.", 1.8f);
+                return false;
+            }
+
+            float restore = food == ItemId.CookedMeat ? 40f : 32f;
+            inventory.RemoveItemAmount(food, 1);
+            Heal(restore, silent: false);
+            FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage(
+                $"Ate {CollectibleItem.FormatItemName(food)} (+{Mathf.RoundToInt(restore)} HP)!", 2.2f);
+            return true;
         }
 
         public bool TryUseMedkit()
@@ -182,6 +224,14 @@ namespace Gamora.LastSignal
             if (Keyboard.current != null && Keyboard.current.hKey.wasPressedThisFrame) return true;
 #endif
             return Input.GetKeyDown(KeyCode.H);
+        }
+
+        private static bool ReadEatPressed()
+        {
+#if ENABLE_INPUT_SYSTEM
+            if (Keyboard.current != null && Keyboard.current.kKey.wasPressedThisFrame) return true;
+#endif
+            return Input.GetKeyDown(KeyCode.K);
         }
     }
 }

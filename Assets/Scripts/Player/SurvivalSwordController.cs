@@ -43,6 +43,30 @@ namespace Gamora.LastSignal
 
         public bool HasSword => hasSword;
         public bool IsSwinging => swingActive;
+        public float DamageMultiplier { get; private set; } = 1f;
+
+        public void UpgradeBlade(float multiplier)
+        {
+            DamageMultiplier = Mathf.Max(DamageMultiplier, multiplier);
+            ProceduralSfx.PlayAtPoint("anvil", transform.position, 0.75f);
+            ProceduralVfxFactory.SpawnPickupSparkle(transform.position + transform.forward * 0.7f, new Color(1f, 0.78f, 0.28f, 0.95f));
+            if (swordVisualRoot != null)
+            {
+                Renderer[] rs = swordVisualRoot.GetComponentsInChildren<Renderer>(true);
+                for (int i = 0; i < rs.Length; i++)
+                {
+                    if (rs[i] != null && rs[i].material != null)
+                    {
+                        if (rs[i].material.HasProperty("_Metallic")) rs[i].material.SetFloat("_Metallic", 0.98f);
+                        if (rs[i].material.HasProperty("_EmissionColor"))
+                        {
+                            rs[i].material.EnableKeyword("_EMISSION");
+                            rs[i].material.SetColor("_EmissionColor", new Color(0.28f, 0.52f, 0.72f));
+                        }
+                    }
+                }
+            }
+        }
 
         private void Awake()
         {
@@ -318,13 +342,13 @@ namespace Gamora.LastSignal
             Vector3 forward = cam.transform.forward;
             bool isPower = swingMoveType == 3;
             bool isFinisher = swingMoveType == 2 || isPower;
-            float dmg = swingMoveType switch
+            float dmg = (swingMoveType switch
             {
                 1 => swordDamage * 1.2f,  // Backhand 42
                 2 => swordDamage * 1.75f, // Overhead Finisher 61
                 3 => swordDamage * 1.50f, // Power Thrust 52.5 (AoE cone)
                 _ => swordDamage          // Forehand 35
-            };
+            }) * DamageMultiplier;
             float reach = isPower ? meleeHitRange + 0.75f : (swingMoveType == 2 ? meleeHitRange + 0.25f : meleeHitRange);
 
             var hitZombies = new System.Collections.Generic.List<ZombieEnemy>();
@@ -377,11 +401,42 @@ namespace Gamora.LastSignal
                     Random.Range(-1.0f, 1.0f),
                     anyKilled ? 1.6f : 0.8f);
                 GameStateManager.Instance?.TriggerHitstop(anyKilled || isFinisher ? 0.044f : 0.028f);
+                return;
             }
-            else if (isPower)
+
+            // Huntable wildlife hit detection
+            var hitAnimals = new System.Collections.Generic.List<WildAnimalAI>();
+            for (int i = 0; i < nearCols.Length; i++)
             {
-                // Power Thrust can also smash crates / chop trees straight ahead
-                if (Physics.Raycast(origin, forward, out RaycastHit envHit, reach, ~0, QueryTriggerInteraction.Ignore))
+                WildAnimalAI animal = nearCols[i].GetComponentInParent<WildAnimalAI>();
+                if (animal != null && !animal.IsDead && !hitAnimals.Contains(animal)) hitAnimals.Add(animal);
+            }
+            for (int i = 0; i < hits.Length; i++)
+            {
+                WildAnimalAI animal = hits[i].collider.GetComponentInParent<WildAnimalAI>();
+                if (animal != null && !animal.IsDead && !hitAnimals.Contains(animal)) hitAnimals.Add(animal);
+            }
+            if (hitAnimals.Count > 0)
+            {
+                hitAnimals.Sort((a, b) => (a.transform.position - origin).sqrMagnitude.CompareTo((b.transform.position - origin).sqrMagnitude));
+                hitAnimals[0].TakeHit(dmg, origin);
+                FindAnyObjectByType<GameHUD>()?.TriggerHitmarker(isKill: hitAnimals[0].IsDead);
+                FindAnyObjectByType<FirstPersonPlayerController>()?.AddCameraImpulse(-1.35f, Random.Range(-0.8f, 0.8f), 0.7f);
+                GameStateManager.Instance?.TriggerHitstop(hitAnimals[0].IsDead ? 0.042f : 0.025f);
+                return;
+            }
+
+            // Mineable Iron Ore veins & destructible props
+            if (Physics.Raycast(origin, forward, out RaycastHit envHit, reach, ~0, QueryTriggerInteraction.Ignore))
+            {
+                IronOreNode ore = envHit.collider.GetComponentInParent<IronOreNode>();
+                if (ore != null && interactor != null && ore.CanInteract(interactor))
+                {
+                    ore.Interact(interactor);
+                    return;
+                }
+
+                if (isPower)
                 {
                     WoodenCrateInteractable crate = envHit.collider.GetComponentInParent<WoodenCrateInteractable>();
                     if (crate != null && interactor != null && crate.CanInteract(interactor))

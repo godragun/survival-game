@@ -11,8 +11,8 @@ namespace Gamora.LastSignal.EditorTools
     /// </summary>
     public static class SpatialPlacementUtility
     {
-        public const float TerrainSizeX = 240f;
-        public const float TerrainSizeZ = 240f;
+        public const float TerrainSizeX = 340f;
+        public const float TerrainSizeZ = 340f;
         public const float TerrainMaxHeight = 24f;
         public const float TerrainBaseY = -5f;
         public const float WaterLevelY = 0.0f;
@@ -188,14 +188,34 @@ namespace Gamora.LastSignal.EditorTools
             flatGuard *= 1f - SmoothFalloff(Vector2.Distance(new Vector2(x, z), new Vector2(12f, -5.5f)), 2.5f, 4.5f);
             h += noise * Mathf.Clamp01(flatGuard) * Mathf.Max(westMask, eastMask);
 
-            // 5) Carve the central lagoon channel cleanly between x = -6.2 and +6.2
-            float channelFactor = SmoothFalloff(Mathf.Abs(x), 4.4f, 7.2f);
+            // 5) Carve the central lagoon channel cleanly between West Beach & East Camp (z in [-68..+68])
+            float channelZMask = SmoothFalloff(Mathf.Abs(z), 52f, 70f);
+            float channelFactor = SmoothFalloff(Mathf.Abs(x), 4.4f, 7.2f) * channelZMask;
             h = Mathf.Lerp(h, -2.4f, channelFactor);
 
             // 6) Smoothly enforce bridge abutment height (y = 2.60) right at x in [-10..-7.4] and [7.4..10] near z = 0
             float westAbut = SmoothFalloff(Vector2.Distance(new Vector2(x, z), new Vector2(-8.4f, 0f)), 1.9f, 4.0f);
             float eastAbut = SmoothFalloff(Vector2.Distance(new Vector2(x, z), new Vector2(8.4f, 0f)), 1.9f, 4.0f);
             h = Mathf.Lerp(h, BridgeDeckTopY, Mathf.Max(westAbut, eastAbut));
+
+            // 7) Satellite Archipelago Island A — North Fisherman's Shoal (-8, +104)
+            float fishDist = EllipticalDistance(x, z, -8f, 104f, 22f, 18f);
+            float fishMask = SmoothFalloff(fishDist, 0.56f, 1.02f);
+            h = Mathf.Max(h, Mathf.Lerp(-2.8f, 2.48f, fishMask));
+
+            // 8) Satellite Archipelago Island B — South-East Iron Ridge Quarry (+98, -88)
+            float ironDist = EllipticalDistance(x, z, 98f, -88f, 25f, 23f);
+            float ironMask = SmoothFalloff(ironDist, 0.56f, 1.02f);
+            float ironBase = Mathf.Lerp(-2.8f, 2.65f, ironMask);
+            float ironRidge = 2.35f * Mathf.Exp(-((x - 104f) * (x - 104f) + (z + 92f) * (z + 92f)) / 95f);
+            h = Mathf.Max(h, ironBase + ironRidge * ironMask);
+
+            // 9) Satellite Archipelago Island C — North-West Wilds Hunting Island (-98, +88)
+            float huntDist = EllipticalDistance(x, z, -98f, 88f, 27f, 25f);
+            float huntMask = SmoothFalloff(huntDist, 0.56f, 1.02f);
+            float huntBase = Mathf.Lerp(-2.8f, 2.55f, huntMask);
+            float huntKnoll = 1.65f * Mathf.Exp(-((x + 104f) * (x + 104f) + (z - 92f) * (z - 92f)) / 120f);
+            h = Mathf.Max(h, huntBase + huntKnoll * huntMask);
 
             return h;
         }

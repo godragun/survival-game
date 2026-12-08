@@ -45,6 +45,14 @@ namespace Gamora.LastSignal
         private float wakeSplashTimer;
 
         public bool IsOccupied => occupied;
+        public float MotorSpeedMultiplier { get; private set; } = 1f;
+
+        public void UpgradeMotor(float multiplier)
+        {
+            MotorSpeedMultiplier = Mathf.Max(MotorSpeedMultiplier, multiplier);
+            ProceduralSfx.PlayAtPoint("upgrade", transform.position, 0.7f);
+            ProceduralVfxFactory.SpawnPickupSparkle(transform.position + Vector3.up * 0.6f, new Color(0.25f, 0.92f, 1f, 0.95f));
+        }
         public string InteractionPrompt => occupied
             ? "Disembark Boat [E]"
             : "Board Boat [E]  —  W/S Throttle • A/D Steer • Space Boost";
@@ -305,11 +313,11 @@ namespace Gamora.LastSignal
             float targetSpeed = 0f;
             if (move.y > 0.05f)
             {
-                targetSpeed = move.y * moveSpeed * (boost ? boostMultiplier : 1f);
+                targetSpeed = move.y * moveSpeed * MotorSpeedMultiplier * (boost ? boostMultiplier : 1f);
             }
             else if (move.y < -0.05f)
             {
-                targetSpeed = move.y * reverseSpeed;
+                targetSpeed = move.y * reverseSpeed * MotorSpeedMultiplier;
             }
 
             float accel = Mathf.Abs(targetSpeed) > 0.05f ? acceleration : waterDrag;

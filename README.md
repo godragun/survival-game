@@ -18,6 +18,13 @@
   - Board the docked wooden skiff at the lagoon (`[E]`), steer across open water with bow-aligned physics, wake foam trails (`ProceduralVfxFactory.AttachBoatWakeTrail`), rudder tilt, shoreline tangent glide, and disembark (`[E]`) at any shore or dock.
 - **Varied Zombie AI, Abilities & 4 Kill Finishes (`ZombieEnemy` + `ZombieZoneSpawner` + `ZombieFootIK`):**
   - Infected feature 4 distinct attack moves (`QuickSlashCombo`, `ShamblerLungeDive`, `BruteHeavySlam`, `BruteToxicRoar`), arterial & directional blood particle bursts, spreading crimson ground blood decals, and 4 randomized death collapse styles (`BackwardCollapse`, `FaceplantCrumple`, `SpinSideSweep`, `KneeDropCollapse`).
+- **Archipelago Islands Expansion (Sail by Boat!):**
+  - **Fisherman's Shoal (North, `(-8, +104)`):** Sail north from the lagoon dock to find Old Fisher Kael, swimming fish shoals (`LowPolyFish`), and 3 interactive `FishingSpot` piers (`[E]` to catch `RawFish` + sunken Coins).
+  - **Iron Ridge Quarry (South-East, `(+98, -88)`):** Mine 6 metallic `IronOreNode` veins (`[Click / E]`), build the **`IronFurnaceStation`** (`3 Wood + 2 Iron Ore`), and smelt `2 Iron Ore + 1 Wood` into **`IronIngot`**.
+  - **Wilds Hunting Island (North-West, `(-98, +88)`):** Hunt roaming **Wild Boars & Island Deer (`WildAnimalAI`)** for **`RawMeat`** and **`LeatherPelt`**, and roast fish or meat over any lit campfire (`[E]`) to eat later (`[K]`, `+32/+40 HP`).
+- **NPC Quest Givers & Merchant Shop (`ArchipelagoQuestManager` + `NpcQuestGiver` + `NpcTrader`):**
+  - **Captain Mara** (West Lagoon Dock), **Old Fisher Kael**, and **Forge Master Elias** assign side-contracts (Catch Fish, Forge Iron Ingots, Hunt Beasts, Purge Infected) paying **Gold Coins** and supplies.
+  - **Merchant Priya's Trading Post** (Beach Camp): Sell Fish, Ore, Ingots, Meat & Pelts for **Gold Coins**, and buy permanent upgrades (**Forged Steel Sword `+45%` Dmg**, **Twin-Hull Boat Motor `+40%` Speed**, **Reinforced Armor Vest `+40 Max HP`**) plus Medkits & Rations.
 - **Ordered 5-Chapter GAMORA Storyline (`ObjectiveTracker` + `StoryZoneTrigger` + 5 Survivor Logs):**
   1. **Ch 1 — Stranded & First Light:** Wake on the Beach Crash Site, read Log #1, chop palms for Wood, break starter crates, and light a fire.
   2. **Ch 2 — Lagoon Crossing & Quarantine Zone:** Cross the grounded `Bridge.fbx` into the marked **Infected Quarantine Zones** (Ruins & North Trail), fight/evade zone-bound Zombies (`ZombieEnemy`), and open guarded crates.
@@ -49,9 +56,9 @@
 | Swing Survival Sword (3-Hit Combo: Forehand / Backhand / Overhead) | `Left Click` |
 | Power Strike Thrust (AoE Cone + Shockwave, costs Stamina) | `Right Click` |
 | Throw / Recall Survival Sword | `G` |
-| Quick-Heal with Medkit (+45 HP) | `H` |
+| Quick-Heal with Medkit (`+45 HP`) / Eat Cooked Fish or Meat (`+32/+40 HP`) | `H` / `K` |
 | Toggle Survivor Flashlight | `T` |
-| Board / Disembark Boat & Interact (`W/S` Throttle, `A/D` Steer, `Space` Coast) | `E` or `F` |
+| Talk to NPCs / Trade / Fish / Smelt / Build / Board Boat (`W/S` Drive, `A/D` Steer, `Space` Boost) | `E` or `F` |
 | Mini-Games (Tuning / Relays) | Mouse Drag/Click or `A/D`, `W/S`, `1/2/3`, `Space`, `Esc` |
 | Pause / Resume | `P` (or `Esc` while paused) |
 | Unlock / Re-lock Mouse Cursor | `Esc` / Click Game Window |
@@ -94,6 +101,9 @@ Large third-party environment texture/foliage packs (`FreeIslandCollection`, `Yu
 4. **FREE Zombie Male AAB** (*Studio New Punch*, extracted under `Assets/Art/Characters/ZombieMale_AAB/`) — High-detail URP 3D Infected model powering `ZombieZoneSpawner` / `ZombieEnemy`.
 5. **Alstra Infinite Boats LowPoly (`BoatsPolyPack`) / Kenney Watercraft & Nature Kit (`KenneyGLB`, `KenneyNatureKit`, `KenneyBoat`)** — Rideable `Wood_BoatV1.fbx` skiff and island environment props.
 6. **LowPolyFish & Island Assets URP (`LowPolyFish`, `IslandAssetsURP`)** — Underwater lagoon fish schools and extra URP island rocks/foliage.
+7. **Optional Free NPC & Wild Animal Asset Store Packs (Auto-Swap Ready!):**
+   - **NPC Humanoids (`Assets/Art/Characters/NPCs/`):** *Low Poly Fantasy Characters* / *Starter Assets - ThirdPerson* / *Stylized NPCs Free* — Drop any `.prefab` or `.fbx` inside `Assets/Art/Characters/NPCs/` and run **`LAST SIGNAL > Build Full Game Scene (Recommended)`** to auto-swap Captain Mara, Merchant Priya, Old Fisher Kael, and Forge Master Elias!
+   - **Wild Animals (`Assets/Art/Characters/Animals/`):** *Quirky Series - Animals Lite* or *Low Poly Animals Lite (Boar / Deer)* — Drop prefabs/FBXs with `Boar` or `Deer` in the filename inside `Assets/Art/Characters/Animals/` and rebuild the scene to auto-swap wildlife visuals!
 5. **Optional Extra Packs to Make It Even Better:**
    - **Survivor Camp & Shelter Props (FBX)** — Tents, canvas shelters, rusted oil drums, corrugated metal sheets, wooden crates/pallets, or a washed-up wooden boat/raft.
    - **3D Tropical Foliage, Bushes & Cliff Rocks (FBX)** — *Low Poly Tropical Island Lite* (ID `242437`), *Stylized Oasis* (ID `194606`), or *Toon Tropical Lite* (ID `421052`).

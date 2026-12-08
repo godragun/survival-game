@@ -155,6 +155,22 @@ namespace Gamora.LastSignal
                 return;
             }
 
+            WildAnimalAI animal = collision.collider.GetComponentInParent<WildAnimalAI>();
+            if (animal != null && !animal.IsDead)
+            {
+                animal.TakeHit(60f, transform.position);
+                FindAnyObjectByType<GameHUD>()?.TriggerHitmarker(isKill: animal.IsDead);
+                GameStateManager.Instance?.TriggerHitstop(0.036f);
+                return;
+            }
+
+            IronOreNode ore = collision.collider.GetComponentInParent<IronOreNode>();
+            if (ore != null && ore.CanInteract(buyer))
+            {
+                ore.Interact(buyer);
+                return;
+            }
+
             WoodenCrateInteractable crate = collision.collider.GetComponentInParent<WoodenCrateInteractable>();
             if (crate != null && crate.CanInteract(buyer))
             {

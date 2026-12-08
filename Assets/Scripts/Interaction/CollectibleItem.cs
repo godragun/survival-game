@@ -183,6 +183,14 @@ namespace Gamora.LastSignal
                 case ItemId.Keycard: return "Keycard";
                 case ItemId.Wood: return "Wood";
                 case ItemId.Medkit: return "Medkit";
+                case ItemId.RawFish: return "Raw Fish";
+                case ItemId.CookedFish: return "Cooked Fish";
+                case ItemId.IronOre: return "Iron Ore";
+                case ItemId.IronIngot: return "Iron Ingot";
+                case ItemId.RawMeat: return "Raw Meat";
+                case ItemId.CookedMeat: return "Cooked Meat";
+                case ItemId.LeatherPelt: return "Leather Pelt";
+                case ItemId.Coin: return "Gold Coins";
                 default: return id.ToString();
             }
         }

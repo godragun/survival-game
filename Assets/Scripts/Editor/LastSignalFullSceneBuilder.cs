@@ -180,6 +180,7 @@ namespace Gamora.LastSignal.EditorTools
             CreateBridgeLanterns(env.transform, terrain, clearance, palette);
             PlaceLandmarkStorytellingProps(env.transform, terrain, clearance, palette);
             CreateBoatAndDocks(env.transform, terrain, clearance, palette);
+            BuildArchipelagoIslandsAndNpcs(env.transform, terrain, clearance, palette);
             PlaceIslandPackDecor(env.transform, terrain, clearance, palette);
             SpawnSeaFishSchools(env.transform, terrain, palette);
             PlaceVisibleSurvivalMedkit(env.transform, terrain, clearance, palette);
@@ -810,12 +811,12 @@ namespace Gamora.LastSignal.EditorTools
             GameObject decor = new GameObject("EnvironmentDecor");
             decor.transform.SetParent(env, false);
 
-            // 1. Offshore archipelago islets (outside playable 240m island)
+            // 1. Offshore archipelago islets (outside playable 340m ocean terrain)
             Vector3[] isletSpots =
             {
-                new Vector3(-92f, 0f, 64f),
-                new Vector3(94f, 0f, -58f),
-                new Vector3(-84f, 0f, -68f)
+                new Vector3(-152f, 0f, 142f),
+                new Vector3(152f, 0f, -142f),
+                new Vector3(-150f, 0f, -138f)
             };
             float[] isletHeights = { 8.5f, 7.5f, 7.0f };
             for (int i = 0; i < isletSpots.Length; i++)
@@ -2482,11 +2483,12 @@ namespace Gamora.LastSignal.EditorTools
             GameObject root = new GameObject("SeaLife_FishSchools");
             root.transform.SetParent(env, false);
 
-            // Only deep lagoon channel water (visible under the bridge)
+            // Lagoon bridge water + Fisherman's Shoal dock fish schools
             Vector3[] centers =
             {
                 new Vector3(0f, -0.35f, -4.5f),
-                new Vector3(0.5f, -0.32f, 5.5f)
+                new Vector3(0.5f, -0.32f, 5.5f),
+                new Vector3(-8.0f, -0.35f, 82.5f)
             };
 
             for (int s = 0; s < centers.Length; s++)
@@ -2942,6 +2944,361 @@ namespace Gamora.LastSignal.EditorTools
             Vector3 pos = new Vector3(x, y, z);
             clearance.Reserve(pos, 1.8f, tag);
             return new CrateLayoutShuffler.CrateSocket { position = pos, yaw = yaw };
+        }
+
+        private static void BuildArchipelagoIslandsAndNpcs(
+            Transform env,
+            Terrain terrain,
+            SpatialPlacementUtility.ClearanceTracker clearance,
+            UrpMaterialConverter.MaterialPalette palette)
+        {
+            ArchipelagoQuestManager.EnsureInScene();
+            GameObject archRoot = new GameObject("Archipelago_Expansion");
+            archRoot.transform.SetParent(env, false);
+
+            GameObject optionalNpcPrefab = FindOptionalAssetPrefab("Assets/Art/Characters/NPCs");
+            GameObject optionalBoarPrefab = FindOptionalAssetPrefab("Assets/Art/Characters/Animals", "Boar");
+            GameObject optionalDeerPrefab = FindOptionalAssetPrefab("Assets/Art/Characters/Animals", "Deer");
+
+            // 1. Main Island NPCs: Harbor Captain at Boat Dock & Merchant Trader Stall near Beach Camp
+            SpawnQuestNpc(archRoot.transform, terrain, clearance, "NPC_CaptainMara", "Captain Mara",
+                -11.2f, -10.5f, 35f, NpcRoleStyle.HarborCaptain, optionalNpcPrefab,
+                ArchipelagoQuestId.CatchFishContract, ArchipelagoQuestId.SmeltIronContract,
+                ArchipelagoQuestId.HuntWildlifeContract, ArchipelagoQuestId.ClearInfectedContract);
+
+            SpawnMerchantStall(archRoot.transform, terrain, clearance, palette, optionalNpcPrefab, -20.8f, -6.5f, 125f);
+
+            // 2. Island A — North Fisherman's Shoal (-8, +104)
+            BuildDockPier(archRoot.transform, palette, "Dock_FishermansShoal", new Vector3(-8f, 0.35f, 86.2f), 0f);
+            SpawnQuestNpc(archRoot.transform, terrain, clearance, "NPC_FisherKael", "Old Fisher Kael",
+                -8.0f, 96.5f, 180f, NpcRoleStyle.FisherOldSalt, optionalNpcPrefab,
+                ArchipelagoQuestId.CatchFishContract, ArchipelagoQuestId.ClearInfectedContract);
+            CreateArchipelagoCampfire(archRoot.transform, terrain, palette, "Campfire_FishingShoal", -12.5f, 102.5f);
+            SpawnFishingSpot(archRoot.transform, palette, "FishingSpot_A", new Vector3(-13.8f, 0.05f, 86.0f));
+            SpawnFishingSpot(archRoot.transform, palette, "FishingSpot_B", new Vector3(-8.0f, 0.05f, 84.0f));
+            SpawnFishingSpot(archRoot.transform, palette, "FishingSpot_C", new Vector3(-2.2f, 0.05f, 86.0f));
+            ScatterArchipelagoFoliage(archRoot.transform, terrain, palette, -8f, 104f, 16f, 6, includeChoppable: true);
+
+            // 3. Island B — South-East Iron Ridge Quarry (+98, -88)
+            BuildDockPier(archRoot.transform, palette, "Dock_IronRidge", new Vector3(79.5f, 0.35f, -75.0f), -48f);
+            SpawnQuestNpc(archRoot.transform, terrain, clearance, "NPC_ForgeMasterElias", "Forge Master Elias",
+                91.5f, -83.5f, -35f, NpcRoleStyle.ForgeMaster, optionalNpcPrefab,
+                ArchipelagoQuestId.SmeltIronContract, ArchipelagoQuestId.ClearInfectedContract);
+            SpawnIronFurnaceStation(archRoot.transform, terrain, palette, 96.5f, -85.8f, -45f);
+
+            Vector2[] oreCoords =
+            {
+                new Vector2(102.5f, -89.5f),
+                new Vector2(106.5f, -84.0f),
+                new Vector2(100.5f, -95.0f),
+                new Vector2(93.5f, -94.0f),
+                new Vector2(88.5f, -88.0f),
+                new Vector2(104.5f, -79.5f)
+            };
+            for (int i = 0; i < oreCoords.Length; i++)
+            {
+                SpawnIronOreVein(archRoot.transform, terrain, palette, $"IronOreVein_{i + 1}", oreCoords[i].x, oreCoords[i].y, i * 63f);
+            }
+            ScatterArchipelagoFoliage(archRoot.transform, terrain, palette, 98f, -88f, 18f, 4, includeChoppable: true);
+
+            // 4. Island C — North-West Wilds Hunting Island (-98, +88)
+            BuildDockPier(archRoot.transform, palette, "Dock_WildsHunting", new Vector3(-78.5f, 0.35f, 74.0f), 135f);
+            CreateArchipelagoCampfire(archRoot.transform, terrain, palette, "Campfire_HuntingCamp", -90.5f, 83.0f);
+
+            Vector2[] animalSpots =
+            {
+                new Vector2(-99f, 90f),
+                new Vector2(-104f, 84f),
+                new Vector2(-93f, 95f),
+                new Vector2(-105f, 93f),
+                new Vector2(-95f, 81f),
+                new Vector2(-101f, 80f)
+            };
+            for (int i = 0; i < animalSpots.Length; i++)
+            {
+                AnimalSpecies kind = (i % 2 == 0) ? AnimalSpecies.WildBoar : AnimalSpecies.IslandDeer;
+                GameObject animalPrefab = kind == AnimalSpecies.WildBoar ? optionalBoarPrefab : optionalDeerPrefab;
+                SpawnWildAnimal(archRoot.transform, terrain, kind, animalSpots[i].x, animalSpots[i].y, new Vector3(-98f, 2.6f, 88f), 19f, animalPrefab, i + 1);
+            }
+            ScatterArchipelagoFoliage(archRoot.transform, terrain, palette, -98f, 88f, 20f, 8, includeChoppable: true);
+        }
+
+        private static GameObject FindOptionalAssetPrefab(string folder, string keyword = null)
+        {
+            if (!AssetDatabase.IsValidFolder(folder)) return null;
+            string[] guids = AssetDatabase.FindAssets("t:Prefab", new[] { folder });
+            if (guids == null || guids.Length == 0)
+            {
+                guids = AssetDatabase.FindAssets("t:Model", new[] { folder });
+            }
+
+            if (guids == null || guids.Length == 0) return null;
+            for (int i = 0; i < guids.Length; i++)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guids[i]);
+                if (string.IsNullOrEmpty(keyword) || path.IndexOf(keyword, System.StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                }
+            }
+            return AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(guids[0]));
+        }
+
+        private static void SpawnQuestNpc(
+            Transform parent, Terrain terrain, SpatialPlacementUtility.ClearanceTracker clearance,
+            string objName, string npcName, float x, float z, float yaw, NpcRoleStyle role,
+            GameObject optionalPrefab, params ArchipelagoQuestId[] quests)
+        {
+            float y = SpatialPlacementUtility.SampleSurfaceY(terrain, x, z);
+            GameObject npc = new GameObject(objName);
+            npc.transform.SetParent(parent, false);
+            npc.transform.position = new Vector3(x, y, z);
+            npc.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+
+            CapsuleCollider col = npc.AddComponent<CapsuleCollider>();
+            col.center = new Vector3(0f, 0.9f, 0f);
+            col.radius = 0.45f;
+            col.height = 1.85f;
+
+            NpcCharacterVisual vis = npc.AddComponent<NpcCharacterVisual>();
+            vis.Configure(role, optionalPrefab);
+
+            NpcQuestGiver qg = npc.AddComponent<NpcQuestGiver>();
+            qg.Configure(npcName, quests);
+            clearance.Reserve(npc.transform.position, 1.5f, objName);
+        }
+
+        private static void SpawnMerchantStall(
+            Transform parent, Terrain terrain, SpatialPlacementUtility.ClearanceTracker clearance,
+            UrpMaterialConverter.MaterialPalette palette, GameObject optionalNpcPrefab, float x, float z, float yaw)
+        {
+            float y = SpatialPlacementUtility.SampleSurfaceY(terrain, x, z);
+            GameObject stall = new GameObject("Merchant_TradingPost");
+            stall.transform.SetParent(parent, false);
+            stall.transform.position = new Vector3(x, y, z);
+            stall.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+
+            // Wooden counter, canopy posts & lantern
+            CreateVisualBox(stall.transform, "StallCounter", new Vector3(0f, 0.55f, 0.8f), new Vector3(2.4f, 1.1f, 0.75f), palette.BridgeWood);
+            CreateVisualBox(stall.transform, "PostL", new Vector3(-1.1f, 1.25f, 0.8f), new Vector3(0.14f, 2.5f, 0.14f), palette.DeskWood);
+            CreateVisualBox(stall.transform, "PostR", new Vector3(1.1f, 1.25f, 0.8f), new Vector3(0.14f, 2.5f, 0.14f), palette.DeskWood);
+            GameObject canopy = CreateVisualBox(stall.transform, "Canopy", new Vector3(0f, 2.45f, 0.45f), new Vector3(2.65f, 0.12f, 1.8f), palette.CanvasTarp);
+            canopy.transform.localRotation = Quaternion.Euler(-8f, 0f, 0f);
+            Material lanternMat = palette.LighthouseSlots != null && palette.LighthouseSlots.Length > 4 ? palette.LighthouseSlots[4] : palette.FishBodyA;
+            GameObject lantern = CreateVisualBox(stall.transform, "MerchantLantern", new Vector3(1.05f, 2.15f, 0.95f), new Vector3(0.18f, 0.24f, 0.18f), lanternMat);
+            Light lt = lantern.AddComponent<Light>();
+            lt.type = LightType.Point;
+            lt.color = new Color(1f, 0.80f, 0.35f);
+            lt.range = 7.5f;
+            lt.intensity = 2.0f;
+
+            // Shopkeeper standing right behind the counter
+            GameObject trader = new GameObject("NPC_MerchantPriya");
+            trader.transform.SetParent(stall.transform, false);
+            trader.transform.localPosition = Vector3.zero;
+
+            CapsuleCollider col = trader.AddComponent<CapsuleCollider>();
+            col.center = new Vector3(0f, 0.95f, 0f);
+            col.radius = 0.75f;
+            col.height = 1.95f;
+
+            NpcCharacterVisual vis = trader.AddComponent<NpcCharacterVisual>();
+            vis.Configure(NpcRoleStyle.MerchantTrader, optionalNpcPrefab);
+
+            NpcTrader nt = trader.AddComponent<NpcTrader>();
+            nt.Configure("Merchant Priya");
+            clearance.Reserve(stall.transform.position, 2.6f, "Merchant_TradingPost");
+        }
+
+        private static void BuildDockPier(Transform parent, UrpMaterialConverter.MaterialPalette palette, string dockName, Vector3 pos, float yaw)
+        {
+            GameObject dock = new GameObject(dockName);
+            dock.transform.SetParent(parent, false);
+            dock.transform.position = pos;
+            dock.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+
+            CreateVisualBox(dock.transform, "DockDeck", Vector3.zero, new Vector3(2.6f, 0.22f, 6.4f), palette.BridgeWood);
+            float[] zPosts = { -2.6f, 0f, 2.6f };
+            for (int i = 0; i < zPosts.Length; i++)
+            {
+                CreateVisualCylinder(dock.transform, $"PilingL_{i}", new Vector3(-1.15f, -0.55f, zPosts[i]), new Vector3(0.22f, 0.95f, 0.22f), Quaternion.identity, palette.DeskWood);
+                CreateVisualCylinder(dock.transform, $"PilingR_{i}", new Vector3(1.15f, -0.55f, zPosts[i]), new Vector3(0.22f, 0.95f, 0.22f), Quaternion.identity, palette.DeskWood);
+            }
+
+            BoxCollider col = dock.AddComponent<BoxCollider>();
+            col.center = Vector3.zero;
+            col.size = new Vector3(2.6f, 0.26f, 6.4f);
+        }
+
+        private static void CreateArchipelagoCampfire(Transform parent, Terrain terrain, UrpMaterialConverter.MaterialPalette palette, string name, float x, float z)
+        {
+            float y = SpatialPlacementUtility.SampleSurfaceY(terrain, x, z);
+            GameObject fire = new GameObject(name);
+            fire.transform.SetParent(parent, false);
+            fire.transform.position = new Vector3(x, y, z);
+
+            for (int i = 0; i < 6; i++)
+            {
+                float a = i * 60f * Mathf.Deg2Rad;
+                GameObject st = CreateVisualBox(fire.transform, $"Stone_{i}", new Vector3(Mathf.Cos(a) * 0.55f, 0.08f, Mathf.Sin(a) * 0.55f),
+                    new Vector3(0.28f, 0.18f, 0.24f), palette.RustMetal);
+                st.transform.localRotation = Quaternion.Euler(0f, i * 60f, 0f);
+            }
+
+            CreateVisualCylinder(fire.transform, "LogsA", new Vector3(0f, 0.09f, 0f), new Vector3(0.14f, 0.45f, 0.14f), Quaternion.Euler(0f, 20f, 82f), palette.DeskWood);
+            CreateVisualCylinder(fire.transform, "LogsB", new Vector3(0f, 0.09f, 0f), new Vector3(0.14f, 0.45f, 0.14f), Quaternion.Euler(0f, 110f, 82f), palette.DeskWood);
+
+            GameObject vfxRoot = new GameObject("FireEffects");
+            vfxRoot.transform.SetParent(fire.transform, false);
+            AttachFireParticleVFX(vfxRoot.transform, new Vector3(0f, 0.15f, 0f), 0.95f);
+
+            Light lt = fire.AddComponent<Light>();
+            lt.type = LightType.Point;
+            lt.color = new Color(1f, 0.58f, 0.18f);
+            lt.range = 10f;
+            lt.intensity = 2.6f;
+
+            SphereCollider col = fire.AddComponent<SphereCollider>();
+            col.center = new Vector3(0f, 0.35f, 0f);
+            col.radius = 1.1f;
+
+            CampfireInteractable cf = fire.AddComponent<CampfireInteractable>();
+            cf.Configure(startLit: true, needsWood: false, vfxRoot: vfxRoot, lightRef: lt);
+        }
+
+        private static void SpawnFishingSpot(Transform parent, UrpMaterialConverter.MaterialPalette palette, string name, Vector3 pos)
+        {
+            GameObject spot = new GameObject(name);
+            spot.transform.SetParent(parent, false);
+            spot.transform.position = pos;
+
+            GameObject bobber = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            bobber.name = "FishingBobber";
+            bobber.transform.SetParent(spot.transform, false);
+            bobber.transform.localPosition = new Vector3(0f, 0.12f, 0f);
+            bobber.transform.localScale = new Vector3(0.32f, 0.36f, 0.32f);
+            Object.DestroyImmediate(bobber.GetComponent<Collider>());
+            Renderer r = bobber.GetComponent<Renderer>();
+            Material bobberMat = palette.LighthouseSlots != null && palette.LighthouseSlots.Length > 4 ? palette.LighthouseSlots[4] : palette.FishBodyA;
+            if (r != null) r.sharedMaterial = bobberMat;
+
+            Light lt = spot.AddComponent<Light>();
+            lt.type = LightType.Point;
+            lt.color = new Color(0.28f, 0.90f, 1f);
+            lt.range = 4.5f;
+            lt.intensity = 1.1f;
+
+            SphereCollider col = spot.AddComponent<SphereCollider>();
+            col.radius = 1.85f;
+            spot.AddComponent<FishingSpot>();
+        }
+
+        private static void SpawnIronFurnaceStation(Transform parent, Terrain terrain, UrpMaterialConverter.MaterialPalette palette, float x, float z, float yaw)
+        {
+            float y = SpatialPlacementUtility.SampleSurfaceY(terrain, x, z);
+            GameObject root = new GameObject("IronFurnace_Station");
+            root.transform.SetParent(parent, false);
+            root.transform.position = new Vector3(x, y, z);
+            root.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+
+            // Ghost Outline (shown until built)
+            GameObject ghost = new GameObject("FurnaceGhost");
+            ghost.transform.SetParent(root.transform, false);
+            CreateVisualBox(ghost.transform, "GhostBase", new Vector3(0f, 0.75f, 0f), new Vector3(1.8f, 1.5f, 1.6f), palette.RustMetal);
+            CreateVisualCylinder(ghost.transform, "GhostChimney", new Vector3(0f, 2.0f, -0.25f), new Vector3(0.55f, 0.8f, 0.55f), Quaternion.identity, palette.RustMetal);
+
+            // Built Blast Furnace + Chimney + Anvil
+            GameObject built = new GameObject("FurnaceBuilt");
+            built.transform.SetParent(root.transform, false);
+            Material glowMat = palette.LighthouseSlots != null && palette.LighthouseSlots.Length > 4 ? palette.LighthouseSlots[4] : palette.FishBodyA;
+            CreateVisualBox(built.transform, "Hearth", new Vector3(0f, 0.72f, 0f), new Vector3(1.85f, 1.45f, 1.65f), palette.RustMetal);
+            CreateVisualBox(built.transform, "CrucibleGlow", new Vector3(0f, 0.52f, 0.78f), new Vector3(0.75f, 0.58f, 0.16f), glowMat);
+            CreateVisualCylinder(built.transform, "Chimney", new Vector3(0f, 2.10f, -0.25f), new Vector3(0.55f, 0.9f, 0.55f), Quaternion.identity, palette.GeneratorMetal);
+            CreateVisualBox(built.transform, "Anvil", new Vector3(1.45f, 0.42f, 0.2f), new Vector3(0.68f, 0.52f, 0.36f), palette.GeneratorMetal);
+
+            GameObject fireVfx = new GameObject("FurnaceFire");
+            fireVfx.transform.SetParent(built.transform, false);
+            AttachFireParticleVFX(fireVfx.transform, new Vector3(0f, 0.45f, 0.65f), 1.05f);
+            AttachFireParticleVFX(fireVfx.transform, new Vector3(0f, 2.85f, -0.25f), 0.75f);
+
+            Light lt = built.AddComponent<Light>();
+            lt.type = LightType.Point;
+            lt.color = new Color(1f, 0.52f, 0.14f);
+            lt.range = 10f;
+            lt.intensity = 2.8f;
+
+            BoxCollider col = root.AddComponent<BoxCollider>();
+            col.center = new Vector3(0f, 0.9f, 0f);
+            col.size = new Vector3(2.4f, 1.9f, 2.2f);
+
+            IronFurnaceStation station = root.AddComponent<IronFurnaceStation>();
+            station.Configure(ghost, built, fireVfx, lt);
+        }
+
+        private static void SpawnIronOreVein(Transform parent, Terrain terrain, UrpMaterialConverter.MaterialPalette palette, string name, float x, float z, float yaw)
+        {
+            float y = SpatialPlacementUtility.SampleSurfaceY(terrain, x, z);
+            GameObject vein = new GameObject(name);
+            vein.transform.SetParent(parent, false);
+            vein.transform.position = new Vector3(x, y, z);
+            vein.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+
+            GameObject vis = new GameObject("OreVisual");
+            vis.transform.SetParent(vein.transform, false);
+            Material oreGlow = palette.LighthouseSlots != null && palette.LighthouseSlots.Length > 4 ? palette.LighthouseSlots[4] : palette.FishBodyA;
+            GameObject rb = CreateVisualBox(vis.transform, "RockBase", new Vector3(0f, 0.42f, 0f), new Vector3(1.25f, 0.95f, 1.15f), palette.GeneratorMetal);
+            rb.transform.localRotation = Quaternion.Euler(12f, 18f, -8f);
+            GameObject oa = CreateVisualBox(vis.transform, "OreNuggetA", new Vector3(0.32f, 0.76f, 0.18f), new Vector3(0.38f, 0.42f, 0.36f), oreGlow);
+            oa.transform.localRotation = Quaternion.Euler(28f, 10f, 25f);
+            GameObject ob = CreateVisualBox(vis.transform, "OreNuggetB", new Vector3(-0.34f, 0.65f, -0.22f), new Vector3(0.32f, 0.35f, 0.32f), oreGlow);
+            ob.transform.localRotation = Quaternion.Euler(-18f, 45f, 15f);
+
+            SphereCollider col = vein.AddComponent<SphereCollider>();
+            col.center = new Vector3(0f, 0.55f, 0f);
+            col.radius = 1.05f;
+            vein.AddComponent<IronOreNode>();
+        }
+
+        private static void SpawnWildAnimal(
+            Transform parent, Terrain terrain, AnimalSpecies species, float x, float z,
+            Vector3 zoneCenter, float leashRad, GameObject optionalPrefab, int index)
+        {
+            float y = SpatialPlacementUtility.SampleSurfaceY(terrain, x, z);
+            GameObject go = new GameObject($"Wild_{species}_{index}");
+            go.transform.SetParent(parent, false);
+            go.transform.position = new Vector3(x, y, z);
+            go.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+
+            WildAnimalAI ai = go.AddComponent<WildAnimalAI>();
+            ai.Configure(species, zoneCenter, leashRad, optionalPrefab);
+        }
+
+        private static void ScatterArchipelagoFoliage(
+            Transform parent, Terrain terrain, UrpMaterialConverter.MaterialPalette palette,
+            float cx, float cz, float spread, int treeCount, bool includeChoppable)
+        {
+            for (int i = 0; i < treeCount; i++)
+            {
+                float ang = (i / (float)Mathf.Max(1, treeCount)) * Mathf.PI * 2f + 0.35f;
+                float dist = spread * (0.45f + (i % 3) * 0.18f);
+                float px = cx + Mathf.Cos(ang) * dist;
+                float pz = cz + Mathf.Sin(ang) * dist;
+                float y = SpatialPlacementUtility.SampleSurfaceY(terrain, px, pz);
+                if (y < 0.9f) continue;
+
+                string palmPath = YughuesPalms[i % YughuesPalms.Length];
+                GameObject palm = SpatialPlacementUtility.PlaceGroundedModel(
+                    palmPath, parent, $"ArchPalm_{Mathf.RoundToInt(cx)}_{i}", null, px, pz, i * 67f,
+                    targetHeight: 6.4f, sinkOffset: 0.12f, fallbackMat: palette.NvPalmBark);
+                if (palm != null && includeChoppable && (i % 2 == 0))
+                {
+                    CapsuleCollider cap = palm.AddComponent<CapsuleCollider>();
+                    cap.center = new Vector3(0f, 1.8f, 0f);
+                    cap.radius = 0.65f;
+                    cap.height = 4.0f;
+                    palm.AddComponent<ChoppableTree>();
+                }
+            }
         }
     }
 }

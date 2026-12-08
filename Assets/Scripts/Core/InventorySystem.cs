@@ -68,7 +68,16 @@ namespace Gamora.LastSignal
 
         public static bool IsStackable(ItemId id)
         {
-            return id == ItemId.Wood || id == ItemId.Medkit;
+            return id == ItemId.Wood ||
+                   id == ItemId.Medkit ||
+                   id == ItemId.RawFish ||
+                   id == ItemId.CookedFish ||
+                   id == ItemId.IronOre ||
+                   id == ItemId.IronIngot ||
+                   id == ItemId.RawMeat ||
+                   id == ItemId.CookedMeat ||
+                   id == ItemId.LeatherPelt ||
+                   id == ItemId.Coin;
         }
 
         public bool AddItem(ItemId id)
