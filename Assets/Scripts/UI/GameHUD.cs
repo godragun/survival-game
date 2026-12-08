@@ -154,9 +154,11 @@ namespace Gamora.LastSignal
                 }
                 else
                 {
+                    SurvivalSwordController sword = playerController != null ? playerController.GetComponentInChildren<SurvivalSwordController>(true) : null;
+                    string styleTag = sword != null && sword.HasSword ? $"{sword.StyleDisplayLabel} [Q]  |  " : "";
                     controlsHintText.text = unlocked
-                        ? "Mouse Unlocked — Click to look  |  WASD Move  |  LMB Combo  |  RMB Power Strike  |  G Throw  |  E Boat/NPC/Interact  |  P/Esc Pause"
-                        : "WASD Move  |  Shift Sprint  |  LMB Combo  |  RMB Power Strike  |  G Throw  |  H Heal / K Eat  |  T Light  |  E Boat/NPC/Fish/Smelt  |  P/Esc Pause";
+                        ? $"Mouse Unlocked — Click to look  |  {styleTag}LMB Slash  |  RMB Power Thrust  |  G Throw  |  E Boat/NPC  |  P/Esc Pause"
+                        : $"{styleTag}LMB Slash  |  RMB Power  |  G Throw  |  H Heal / K Eat  |  T Light  |  E Boat/NPC/Fish/Smelt";
                 }
             }
 

@@ -5,9 +5,16 @@ using UnityEngine.InputSystem;
 
 namespace Gamora.LastSignal
 {
+    public enum SwordFightingStyle
+    {
+        Duelist = 0,   // Balanced 3-hit combo (Forehand / Backhand / Overhead)
+        Berserker = 1, // Heavy sweeping multi-target cleaves (1.32x dmg)
+        Viper = 2      // Fast piercing combo thrusts & extended reach
+    }
+
     /// <summary>
-    /// First-person Survival Sword controller: realistic 3D sword viewmodel, Left-Click slash,
-    /// [G] to drop / recall the sword, and [E] to pick it back up.
+    /// First-person Survival Sword controller with 3 selectable Fighting Styles ([Q] or [1/2/3]),
+    /// glowing 3D slash arcs, [Left-Click] combos, [Right-Click] Power Thrust, and [G] Throw/Recall.
     /// </summary>
     public class SurvivalSwordController : MonoBehaviour
     {
@@ -40,10 +47,19 @@ namespace Gamora.LastSignal
         private bool equipTweening;
         private float throwWindup;
         private bool throwPending;
+        private SwordFightingStyle currentStyle = SwordFightingStyle.Duelist;
 
         public bool HasSword => hasSword;
         public bool IsSwinging => swingActive;
         public float DamageMultiplier { get; private set; } = 1f;
+        public SwordFightingStyle CurrentStyle => currentStyle;
+
+        public string StyleDisplayLabel => currentStyle switch
+        {
+            SwordFightingStyle.Berserker => "STYLE: BERSERKER [2] (Heavy Cleave)",
+            SwordFightingStyle.Viper => "STYLE: VIPER [3] (Rapid Thrust)",
+            _ => "STYLE: DUELIST [1] (3-Hit Combo)"
+        };
 
         public void UpgradeBlade(float multiplier)
         {
@@ -261,6 +277,8 @@ namespace Gamora.LastSignal
 
             if (Cursor.lockState == CursorLockMode.Locked)
             {
+                HandleStyleSwitchInput();
+
                 if (ReadThrowPressed())
                 {
                     if (hasSword)
@@ -292,21 +310,67 @@ namespace Gamora.LastSignal
             }
         }
 
+        private void HandleStyleSwitchInput()
+        {
+            SwordFightingStyle? target = null;
+#if ENABLE_INPUT_SYSTEM
+            if (Keyboard.current != null)
+            {
+                if (Keyboard.current.qKey.wasPressedThisFrame) target = (SwordFightingStyle)(((int)currentStyle + 1) % 3);
+                else if (Keyboard.current.digit1Key.wasPressedThisFrame) target = SwordFightingStyle.Duelist;
+                else if (Keyboard.current.digit2Key.wasPressedThisFrame) target = SwordFightingStyle.Berserker;
+                else if (Keyboard.current.digit3Key.wasPressedThisFrame) target = SwordFightingStyle.Viper;
+            }
+#endif
+            if (!target.HasValue)
+            {
+                if (Input.GetKeyDown(KeyCode.Q)) target = (SwordFightingStyle)(((int)currentStyle + 1) % 3);
+                else if (Input.GetKeyDown(KeyCode.Alpha1)) target = SwordFightingStyle.Duelist;
+                else if (Input.GetKeyDown(KeyCode.Alpha2)) target = SwordFightingStyle.Berserker;
+                else if (Input.GetKeyDown(KeyCode.Alpha3)) target = SwordFightingStyle.Viper;
+            }
+
+            if (target.HasValue && target.Value != currentStyle)
+            {
+                currentStyle = target.Value;
+                nextComboStep = 0;
+                ProceduralSfx.PlayAtPoint("minigame_tick", transform.position, 0.55f);
+                FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage($"Combat Stance: {StyleDisplayLabel}", 2.0f);
+            }
+        }
+
         public void TriggerSwing()
         {
             if (!hasSword) return;
             swingMoveType = nextComboStep;
             nextComboStep = (nextComboStep + 1) % 3;
-            comboResetTimer = 0.95f;
+            comboResetTimer = 1.05f;
 
             bool isFinisher = swingMoveType == 2;
-            swingDuration = isFinisher ? 0.30f : 0.23f;
-            cooldownTimer = isFinisher ? 0.38f : 0.28f;
+            if (currentStyle == SwordFightingStyle.Berserker)
+            {
+                swingDuration = isFinisher ? 0.36f : 0.30f;
+                cooldownTimer = isFinisher ? 0.44f : 0.36f;
+            }
+            else if (currentStyle == SwordFightingStyle.Viper)
+            {
+                swingDuration = isFinisher ? 0.22f : 0.17f;
+                cooldownTimer = isFinisher ? 0.25f : 0.18f;
+            }
+            else
+            {
+                swingDuration = isFinisher ? 0.30f : 0.23f;
+                cooldownTimer = isFinisher ? 0.38f : 0.28f;
+            }
+
             swingTimer = swingDuration;
             swingActive = true;
             meleeHitResolved = false;
             if (bladeTrail != null) bladeTrail.emitting = true;
-            ProceduralSfx.PlayAtPoint("sword_swing", transform.position, isFinisher ? 0.65f : 0.45f);
+
+            SpawnVisibleSlashVfx(isFinisher, isPowerThrust: false);
+            ProceduralSfx.PlayAtPoint("sword_swing", transform.position, isFinisher ? 0.72f : 0.52f);
+            VoiceAndEffortAudio.PlayEffortGrunt(transform.position, isFinisher ? 0.65f : 0.46f);
         }
 
         public void TriggerPowerStrike()
@@ -321,16 +385,57 @@ namespace Gamora.LastSignal
 
             swingMoveType = 3;
             nextComboStep = 0;
-            powerStrikeCooldown = 1.25f;
-            swingDuration = 0.32f;
-            cooldownTimer = 0.36f;
+            powerStrikeCooldown = 1.15f;
+            swingDuration = 0.30f;
+            cooldownTimer = 0.34f;
             swingTimer = swingDuration;
             swingActive = true;
             meleeHitResolved = false;
             if (bladeTrail != null) bladeTrail.emitting = true;
 
-            pc?.AddForwardImpulse(0.75f);
-            ProceduralSfx.PlayAtPoint("sword_swing", transform.position, 0.72f);
+            pc?.AddForwardImpulse(0.85f);
+            SpawnVisibleSlashVfx(isFinisher: true, isPowerThrust: true);
+            ProceduralSfx.PlayAtPoint("sword_swing", transform.position, 0.80f);
+            VoiceAndEffortAudio.PlayEffortGrunt(transform.position, 0.75f, 0.86f, 0.98f);
+        }
+
+        private void SpawnVisibleSlashVfx(bool isFinisher, bool isPowerThrust)
+        {
+            Camera cam = Camera.main;
+            if (cam == null) return;
+
+            bool viperThrust = currentStyle == SwordFightingStyle.Viper || isPowerThrust;
+            float roll = swingMoveType switch
+            {
+                1 => -155f,                                         // Backhand opposite sweep
+                2 => isPowerThrust ? 0f : -88f,                     // Overhead cleave
+                _ => currentStyle == SwordFightingStyle.Berserker ? 18f : 26f // Forehand diagonal sweep
+            };
+
+            Color cA = currentStyle switch
+            {
+                SwordFightingStyle.Berserker => new Color(1f, 0.52f, 0.14f, 1f),
+                SwordFightingStyle.Viper => new Color(0.24f, 1f, 0.82f, 1f),
+                _ => isFinisher ? new Color(1f, 0.88f, 0.32f, 1f) : new Color(0.62f, 0.92f, 1f, 1f)
+            };
+            Color cB = currentStyle == SwordFightingStyle.Berserker
+                ? new Color(1f, 0.18f, 0.08f, 0.9f)
+                : new Color(0.95f, 0.98f, 1f, 0.9f);
+
+            float arcRadius = currentStyle == SwordFightingStyle.Berserker ? 1.38f : 1.12f;
+            float arcSpan = currentStyle == SwordFightingStyle.Berserker ? 136f : 112f;
+
+            ProceduralVfxFactory.SpawnSlashArc(
+                cam.transform.position,
+                cam.transform.forward,
+                cam.transform.right,
+                cam.transform.up,
+                roll,
+                cA,
+                cB,
+                radius: arcRadius,
+                arcDegrees: arcSpan,
+                isThrust: isPowerThrust || (currentStyle == SwordFightingStyle.Viper && !isFinisher));
         }
 
         private void PerformMeleeHitCheck()
@@ -342,17 +447,24 @@ namespace Gamora.LastSignal
             Vector3 forward = cam.transform.forward;
             bool isPower = swingMoveType == 3;
             bool isFinisher = swingMoveType == 2 || isPower;
+            float styleDmgMul = currentStyle switch
+            {
+                SwordFightingStyle.Berserker => 1.32f,
+                SwordFightingStyle.Viper => 0.88f,
+                _ => 1.0f
+            };
             float dmg = (swingMoveType switch
             {
-                1 => swordDamage * 1.2f,  // Backhand 42
-                2 => swordDamage * 1.75f, // Overhead Finisher 61
-                3 => swordDamage * 1.50f, // Power Thrust 52.5 (AoE cone)
-                _ => swordDamage          // Forehand 35
-            }) * DamageMultiplier;
-            float reach = isPower ? meleeHitRange + 0.75f : (swingMoveType == 2 ? meleeHitRange + 0.25f : meleeHitRange);
+                1 => swordDamage * 1.2f,  // Backhand
+                2 => swordDamage * 1.75f, // Overhead Finisher
+                3 => swordDamage * 1.50f, // Power Thrust (AoE cone)
+                _ => swordDamage          // Forehand
+            }) * DamageMultiplier * styleDmgMul;
+            float styleReachBonus = currentStyle == SwordFightingStyle.Viper ? 0.95f : (currentStyle == SwordFightingStyle.Berserker ? 0.40f : 0f);
+            float reach = (isPower ? meleeHitRange + 0.75f : (swingMoveType == 2 ? meleeHitRange + 0.25f : meleeHitRange)) + styleReachBonus;
 
             var hitZombies = new System.Collections.Generic.List<ZombieEnemy>();
-            Collider[] nearCols = Physics.OverlapSphere(origin + forward * 1.15f, isPower ? 1.45f : 1.05f, ~0, QueryTriggerInteraction.Ignore);
+            Collider[] nearCols = Physics.OverlapSphere(origin + forward * 1.15f, (isPower || currentStyle == SwordFightingStyle.Berserker) ? 1.55f : 1.05f, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < nearCols.Length; i++)
             {
                 ZombieEnemy z = nearCols[i].GetComponentInParent<ZombieEnemy>();
@@ -362,7 +474,7 @@ namespace Gamora.LastSignal
                 }
             }
 
-            RaycastHit[] hits = Physics.SphereCastAll(origin, isPower ? 0.82f : 0.58f, forward, reach, ~0, QueryTriggerInteraction.Ignore);
+            RaycastHit[] hits = Physics.SphereCastAll(origin, (isPower || currentStyle == SwordFightingStyle.Berserker) ? 0.92f : 0.58f, forward, reach, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < hits.Length; i++)
             {
                 ZombieEnemy z = hits[i].collider.GetComponentInParent<ZombieEnemy>();
@@ -377,7 +489,7 @@ namespace Gamora.LastSignal
                 hitZombies.Sort((a, b) =>
                     (a.transform.position - origin).sqrMagnitude.CompareTo((b.transform.position - origin).sqrMagnitude));
 
-                int maxTargets = isPower ? Mathf.Min(3, hitZombies.Count) : 1;
+                int maxTargets = (isPower || currentStyle == SwordFightingStyle.Berserker) ? Mathf.Min(3, hitZombies.Count) : 1;
                 bool anyKilled = false;
                 for (int i = 0; i < maxTargets; i++)
                 {

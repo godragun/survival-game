@@ -53,8 +53,8 @@
 | Move | `W A S D` / Arrow Keys |
 | Sprint | `Left Shift` |
 | Jump / Swim Up (in water) | `Space` |
-| Swing Survival Sword (3-Hit Combo: Forehand / Backhand / Overhead) | `Left Click` |
-| Power Strike Thrust (AoE Cone + Shockwave, costs Stamina) | `Right Click` |
+| Swing Survival Sword (`Left Click`) & Switch Fighting Style (`Duelist [1] / Berserker [2] / Viper [3]`) | `Left Click` / `Q` or `1-3` |
+| Power Strike Thrust (AoE Cone + Shockwave + Slash Wave, costs Stamina) | `Right Click` |
 | Throw / Recall Survival Sword | `G` |
 | Quick-Heal with Medkit (`+45 HP`) / Eat Cooked Fish or Meat (`+32/+40 HP`) | `H` / `K` |
 | Toggle Survivor Flashlight | `T` |
@@ -101,8 +101,9 @@ Large third-party environment texture/foliage packs (`FreeIslandCollection`, `Yu
 4. **FREE Zombie Male AAB** (*Studio New Punch*, extracted under `Assets/Art/Characters/ZombieMale_AAB/`) — High-detail URP 3D Infected model powering `ZombieZoneSpawner` / `ZombieEnemy`.
 5. **Alstra Infinite Boats LowPoly (`BoatsPolyPack`) / Kenney Watercraft & Nature Kit (`KenneyGLB`, `KenneyNatureKit`, `KenneyBoat`)** — Rideable `Wood_BoatV1.fbx` skiff and island environment props.
 6. **LowPolyFish & Island Assets URP (`LowPolyFish`, `IslandAssetsURP`)** — Underwater lagoon fish schools and extra URP island rocks/foliage.
-7. **Optional Free NPC & Wild Animal Asset Store Packs (Auto-Swap Ready!):**
-   - **NPC Humanoids (`Assets/Art/Characters/NPCs/`):** *Low Poly Fantasy Characters* / *Starter Assets - ThirdPerson* / *Stylized NPCs Free* — Drop any `.prefab` or `.fbx` inside `Assets/Art/Characters/NPCs/` and run **`LAST SIGNAL > Build Full Game Scene (Recommended)`** to auto-swap Captain Mara, Merchant Priya, Old Fisher Kael, and Forge Master Elias!
+7. **Stylized NPC - Peasant Nolant (`Assets/Stylized NPC - Peasant Nolant/`), Effort Sounds Male (`Assets/NPC or Player/`), & NPC Merchants Voice Pack (`Assets/NPC Merchants/`):**
+   - Download & import via Unity Asset Store Package Manager (`My Assets`); click **`LAST SIGNAL > Build Full Game Scene (Recommended)`** to attach **Peasant Nolant (Blue / Yellow / Green / Brown)** to all Quest & Merchant NPCs plus real voiced dialogue & combat effort sounds!
+8. **Optional Free Wild Animal Asset Store Packs (Auto-Swap Ready!):**
    - **Wild Animals (`Assets/Art/Characters/Animals/`):** *Quirky Series - Animals Lite* or *Low Poly Animals Lite (Boar / Deer)* — Drop prefabs/FBXs with `Boar` or `Deer` in the filename inside `Assets/Art/Characters/Animals/` and rebuild the scene to auto-swap wildlife visuals!
 5. **Optional Extra Packs to Make It Even Better:**
    - **Survivor Camp & Shelter Props (FBX)** — Tents, canvas shelters, rusted oil drums, corrugated metal sheets, wooden crates/pallets, or a washed-up wooden boat/raft.

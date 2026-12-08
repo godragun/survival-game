@@ -128,7 +128,7 @@ namespace Gamora.LastSignal
             backdrop.transform.SetAsLastSibling();
             RefreshUi();
             GameStateManager.Instance?.EnterMiniGame();
-            ProceduralSfx.PlayAtPoint("minigame_tick", Vector3.zero, 0.45f);
+            VoiceAndEffortAudio.PlayNpcGreeting(activeInteractor != null ? activeInteractor.transform.position : Vector3.zero);
         }
 
         public void CloseShop(bool silent)
@@ -136,6 +136,10 @@ namespace Gamora.LastSignal
             if (!isOpen && backdrop != null && !backdrop.activeSelf) return;
             isOpen = false;
             if (backdrop != null) backdrop.SetActive(false);
+            if (!silent)
+            {
+                VoiceAndEffortAudio.PlayNpcFarewell(activeInteractor != null ? activeInteractor.transform.position : Vector3.zero);
+            }
             if (!silent && GameStateManager.Instance != null && GameStateManager.Instance.IsInMiniGame)
             {
                 GameStateManager.Instance.ExitMiniGame(GameState.Exploring);
@@ -209,6 +213,7 @@ namespace Gamora.LastSignal
                     inv.AddItemAmount(ItemId.Coin, earned);
                     statusText.text = $"Sold Meat for +{earned} Gold Coins!";
                     ProceduralSfx.PlayAtPoint("coin", Vector3.zero, 0.65f);
+                    VoiceAndEffortAudio.PlayNpcTradeSuccess(Vector3.zero);
                     RefreshUi();
                     return;
                 }
@@ -226,6 +231,7 @@ namespace Gamora.LastSignal
                 inv.AddItemAmount(ItemId.Coin, gold);
                 statusText.text = $"Sold {count}x {CollectibleItem.FormatItemName(item)} for +{gold} Gold Coins!";
                 ProceduralSfx.PlayAtPoint("coin", Vector3.zero, 0.65f);
+                VoiceAndEffortAudio.PlayNpcTradeSuccess(Vector3.zero);
                 RefreshUi();
             });
         }
@@ -254,6 +260,7 @@ namespace Gamora.LastSignal
             inv.AddItemAmount(ItemId.Coin, total);
             statusText.text = $"Sold all trade loot for +{total} Gold Coins!";
             ProceduralSfx.PlayAtPoint("coin", Vector3.zero, 0.8f);
+            VoiceAndEffortAudio.PlayNpcTradeSuccess(Vector3.zero);
             RefreshUi();
         }
 
@@ -272,7 +279,7 @@ namespace Gamora.LastSignal
             if (inv == null || !inv.HasItem(ItemId.Coin, 110))
             {
                 statusText.text = "Need 110 Gold Coins for the Forged Steel Sword!";
-                ProceduralSfx.PlayAtPoint("minigame_fail", Vector3.zero, 0.35f);
+                VoiceAndEffortAudio.PlayNpcCantAfford(Vector3.zero);
                 return;
             }
 
@@ -280,6 +287,7 @@ namespace Gamora.LastSignal
             swordUpgraded = true;
             SurvivalSwordController sword = FindAnyObjectByType<SurvivalSwordController>();
             sword?.UpgradeBlade(1.45f);
+            VoiceAndEffortAudio.PlayNpcTradeSuccess(Vector3.zero);
             statusText.text = "Upgraded! Forged Steel Sword (+45% Slash & Power Thrust damage)!";
             RefreshUi();
         }
@@ -291,7 +299,7 @@ namespace Gamora.LastSignal
             if (inv == null || !inv.HasItem(ItemId.Coin, 95))
             {
                 statusText.text = "Need 95 Gold Coins for the Twin-Hull Boat Motor!";
-                ProceduralSfx.PlayAtPoint("minigame_fail", Vector3.zero, 0.35f);
+                VoiceAndEffortAudio.PlayNpcCantAfford(Vector3.zero);
                 return;
             }
 
@@ -299,6 +307,7 @@ namespace Gamora.LastSignal
             boatUpgraded = true;
             IslandBoatController boat = FindAnyObjectByType<IslandBoatController>();
             boat?.UpgradeMotor(1.40f);
+            VoiceAndEffortAudio.PlayNpcTradeSuccess(Vector3.zero);
             statusText.text = "Upgraded! Boat cruises +40% faster across the Archipelago!";
             RefreshUi();
         }
@@ -310,7 +319,7 @@ namespace Gamora.LastSignal
             if (inv == null || !inv.HasItem(ItemId.Coin, 100))
             {
                 statusText.text = "Need 100 Gold Coins for the Reinforced Armor Vest!";
-                ProceduralSfx.PlayAtPoint("minigame_fail", Vector3.zero, 0.35f);
+                VoiceAndEffortAudio.PlayNpcCantAfford(Vector3.zero);
                 return;
             }
 
@@ -318,6 +327,7 @@ namespace Gamora.LastSignal
             vestUpgraded = true;
             PlayerHealth hp = FindAnyObjectByType<PlayerHealth>();
             hp?.UpgradeMaxHealth(40f);
+            VoiceAndEffortAudio.PlayNpcTradeSuccess(Vector3.zero);
             statusText.text = "Equipped Reinforced Armor Vest (+40 Max HP & Full Heal)!";
             RefreshUi();
         }
@@ -328,7 +338,7 @@ namespace Gamora.LastSignal
             if (inv == null || !inv.HasItem(ItemId.Coin, cost))
             {
                 statusText.text = $"Need {cost} Gold Coins to buy {label}!";
-                ProceduralSfx.PlayAtPoint("minigame_fail", Vector3.zero, 0.35f);
+                VoiceAndEffortAudio.PlayNpcCantAfford(Vector3.zero);
                 return;
             }
 
@@ -336,6 +346,7 @@ namespace Gamora.LastSignal
             inv.AddItemAmount(item, 1);
             statusText.text = $"Purchased +1 {label}!";
             ProceduralSfx.PlayAtPoint("pickup", Vector3.zero, 0.65f);
+            VoiceAndEffortAudio.PlayNpcTradeSuccess(Vector3.zero);
             RefreshUi();
         }
 

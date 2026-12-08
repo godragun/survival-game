@@ -190,6 +190,7 @@ namespace Gamora.LastSignal
             OnHealthChanged?.Invoke(currentHealth, maxHealth);
 
             ProceduralSfx.PlayAtPoint("player_hurt", transform.position, 0.75f);
+            VoiceAndEffortAudio.PlayEffortGrunt(transform.position, 0.72f, 0.85f, 1.02f);
             GetComponent<FirstPersonPlayerController>()?.AddCameraImpulse(
                 UnityEngine.Random.Range(-1.8f, 1.4f),
                 UnityEngine.Random.Range(-1.5f, 1.5f),

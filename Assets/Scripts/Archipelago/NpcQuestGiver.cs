@@ -76,40 +76,92 @@ namespace Gamora.LastSignal
             if (interactor == null) return;
             ArchipelagoQuestManager qm = ArchipelagoQuestManager.EnsureInScene();
             ObjectiveTracker tracker = FindAnyObjectByType<ObjectiveTracker>();
+            NpcDialogueOverlay dlg = NpcDialogueOverlay.EnsureOnCanvas();
 
             ArchipelagoContract ready = FindReadyContract();
-            if (ready != null && qm.TurnInContract(ready.id, interactor.Inventory))
-            {
-                ProceduralSfx.PlayAtPoint("coin", transform.position, 0.75f);
-                ProceduralVfxFactory.SpawnPickupSparkle(transform.position + Vector3.up * 1.4f, new Color(1f, 0.85f, 0.25f, 0.95f));
-                string bonus = ready.bonusItem != ItemId.None
-                    ? $" & +{ready.bonusItemCount} {CollectibleItem.FormatItemName(ready.bonusItem)}"
-                    : string.Empty;
-                tracker?.ShowTransientMessage(
-                    $"{npcName}: \"Well done, survivor! Here's +{ready.rewardCoins} Gold Coins{bonus}!\"", 3.6f);
-                return;
-            }
-
             ArchipelagoContract next = FindNextAvailableContract();
-            if (next != null && qm.AcceptContract(next.id))
-            {
-                ProceduralSfx.PlayAtPoint("pickup", transform.position, 0.6f);
-                ProceduralVfxFactory.SpawnPickupSparkle(transform.position + Vector3.up * 1.4f, new Color(0.35f, 0.92f, 1f, 0.95f));
-                tracker?.ShowTransientMessage(
-                    $"{npcName}: \"{next.description}\" (Reward: {next.rewardCoins} Coins)", 4.4f);
-                return;
-            }
-
             ArchipelagoContract active = FindActiveContract();
-            if (active != null)
+
+            if (dlg == null)
             {
-                ProceduralSfx.PlayAtPoint("minigame_tick", transform.position, 0.4f);
-                tracker?.ShowTransientMessage(
-                    $"{npcName}: \"Contract in progress — {active.title} ({active.progressCount}/{active.targetCount}).\"", 3.2f);
+                // Fallback direct interaction if Canvas missing
+                if (ready != null && qm.TurnInContract(ready.id, interactor.Inventory))
+                {
+                    VoiceAndEffortAudio.PlayNpcTradeSuccess(transform.position);
+                    ProceduralSfx.PlayAtPoint("coin", transform.position, 0.75f);
+                }
+                else if (next != null)
+                {
+                    qm.AcceptContract(next.id);
+                }
                 return;
             }
 
-            tracker?.ShowTransientMessage($"{npcName}: \"Safe sailing out there! Visit Merchant Priya to spend your Gold Coins.\"", 3.0f);
+            string opening;
+            string btnLabel;
+            System.Action onPrimary;
+
+            if (ready != null)
+            {
+                opening = $"\"Incredible work out there, survivor! Ready to hand in '{ready.title}' for +{ready.rewardCoins} Gold Coins?\"";
+                btnLabel = $"Turn In (+{ready.rewardCoins}g)";
+                onPrimary = () =>
+                {
+                    if (qm.TurnInContract(ready.id, interactor.Inventory))
+                    {
+                        VoiceAndEffortAudio.PlayNpcTradeSuccess(transform.position);
+                        ProceduralSfx.PlayAtPoint("coin", transform.position, 0.78f);
+                        ProceduralVfxFactory.SpawnPickupSparkle(transform.position + Vector3.up * 1.4f, new Color(1f, 0.85f, 0.25f, 0.95f));
+                        string bonus = ready.bonusItem != ItemId.None ? $" + {ready.bonusItemCount} {CollectibleItem.FormatItemName(ready.bonusItem)}" : "";
+                        tracker?.ShowTransientMessage($"{npcName}: Received +{ready.rewardCoins} Coins{bonus}!", 3.2f);
+                    }
+                    dlg.Close(silent: true);
+                };
+            }
+            else if (next != null)
+            {
+                opening = $"\"Need work and Gold Coins? {next.description}\"\n\nReward: +{next.rewardCoins} Coins & Supplies.";
+                btnLabel = $"Accept: {next.title}";
+                onPrimary = () =>
+                {
+                    if (qm.AcceptContract(next.id))
+                    {
+                        VoiceAndEffortAudio.PlayNpcTradeSuccess(transform.position);
+                        ProceduralVfxFactory.SpawnPickupSparkle(transform.position + Vector3.up * 1.4f, new Color(0.35f, 0.92f, 1f, 0.95f));
+                        tracker?.ShowTransientMessage($"Accepted Contract: {next.title}", 3.0f);
+                    }
+                    dlg.Close(silent: true);
+                };
+            }
+            else if (active != null)
+            {
+                opening = $"\"Still working on '{active.title}' ({active.progressCount}/{active.targetCount}).\n{active.description}\"";
+                btnLabel = null;
+                onPrimary = null;
+            }
+            else
+            {
+                opening = "\"You've finished every island contract I have! Visit the Trading Post near the West Beach to spend your Gold Coins.\"";
+                btnLabel = null;
+                onPrimary = null;
+            }
+
+            dlg.OpenConversation(
+                npcName,
+                opening,
+                transform.position,
+                btnLabel,
+                onPrimary,
+                "Archipelago Map Tips",
+                () =>
+                {
+                    VoiceAndEffortAudio.PlayEffortGrunt(transform.position, 0.45f);
+                    dlg.UpdateSpeech(
+                        "• NORTH: Fisherman's Shoal — Cast line [E] for Raw Fish + Coins.\n" +
+                        "• SOUTH-EAST: Iron Ridge Quarry — Mine Iron Ore [Click] & build Iron Furnace.\n" +
+                        "• NORTH-WEST: Wilds Island — Hunt Boars & Deer for Meat & Pelts!\n" +
+                        "• WEST BEACH: Merchant Post — Sell loot & upgrade Sword, Boat & Armor!");
+                });
         }
 
         private ArchipelagoContract FindReadyContract()

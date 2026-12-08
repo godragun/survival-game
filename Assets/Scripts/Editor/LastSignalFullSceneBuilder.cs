@@ -208,8 +208,8 @@ namespace Gamora.LastSignal.EditorTools
                 StoryChapter.Chapter4_RadioAndSignalLock,
                 "Reached Radio Overlook! Restore grid power, repair SM_Radio [E], and tune the rescue frequency.");
 
-            PlaceQuarantineZone(env.transform, terrain, clearance, palette, "Quarantine_Ruins_South", 21.5f, -12.5f, zoneRadius: 9.5f, aggroRadius: 8.5f, zombieCount: 3);
-            PlaceQuarantineZone(env.transform, terrain, clearance, palette, "Quarantine_Trail_North", 19.0f, 12.5f, zoneRadius: 8.8f, aggroRadius: 8.0f, zombieCount: 2);
+            PlaceQuarantineZone(env.transform, terrain, clearance, palette, "Quarantine_Ruins_South", 24.5f, -10.5f, zoneRadius: 9.2f, aggroRadius: 8.5f, zombieCount: 3);
+            PlaceQuarantineZone(env.transform, terrain, clearance, palette, "Quarantine_Trail_North", 21.8f, 10.2f, zoneRadius: 8.8f, aggroRadius: 8.0f, zombieCount: 2);
 
             // 9. Tropical Vegetation, Choppable Trees, Rocks, Clouds, Birds & Offshore Islets
             PopulateEnvironmentDecor(env.transform, terrain, clearance, palette);
@@ -2953,25 +2953,31 @@ namespace Gamora.LastSignal.EditorTools
             UrpMaterialConverter.MaterialPalette palette)
         {
             ArchipelagoQuestManager.EnsureInScene();
+            WireVoiceAndEffortAudioBank();
             GameObject archRoot = new GameObject("Archipelago_Expansion");
             archRoot.transform.SetParent(env, false);
 
-            GameObject optionalNpcPrefab = FindOptionalAssetPrefab("Assets/Art/Characters/NPCs");
+            GameObject fallbackNpcPrefab = FindOptionalAssetPrefab("Assets/Art/Characters/NPCs");
+            GameObject nolantBlue = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Stylized NPC - Peasant Nolant/Prefabs/Peasant Nolant Blue(Free Version).prefab") ?? fallbackNpcPrefab;
+            GameObject nolantYellow = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Stylized NPC - Peasant Nolant/Prefabs/Peasant Nolant Yellow(Free Version).prefab") ?? fallbackNpcPrefab;
+            GameObject nolantGreen = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Stylized NPC - Peasant Nolant/Prefabs/Peasant Nolant Green(Free Version).prefab") ?? fallbackNpcPrefab;
+            GameObject nolantBrown = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Stylized NPC - Peasant Nolant/Prefabs/Peasant Nolant Brown(Free Version).prefab") ?? fallbackNpcPrefab;
+
             GameObject optionalBoarPrefab = FindOptionalAssetPrefab("Assets/Art/Characters/Animals", "Boar");
             GameObject optionalDeerPrefab = FindOptionalAssetPrefab("Assets/Art/Characters/Animals", "Deer");
 
-            // 1. Main Island NPCs: Harbor Captain at Boat Dock & Merchant Trader Stall near Beach Camp
-            SpawnQuestNpc(archRoot.transform, terrain, clearance, "NPC_CaptainMara", "Captain Mara",
-                -11.2f, -10.5f, 35f, NpcRoleStyle.HarborCaptain, optionalNpcPrefab,
+            // 1. Main Island NPCs: Harbor Captain at Boat Dock & Merchant Nolant Stall near Beach Camp
+            SpawnQuestNpc(archRoot.transform, terrain, clearance, palette, "NPC_CaptainMara", "Harbor Master Nolant",
+                -11.2f, -10.5f, 35f, NpcRoleStyle.HarborCaptain, nolantBlue,
                 ArchipelagoQuestId.CatchFishContract, ArchipelagoQuestId.SmeltIronContract,
                 ArchipelagoQuestId.HuntWildlifeContract, ArchipelagoQuestId.ClearInfectedContract);
 
-            SpawnMerchantStall(archRoot.transform, terrain, clearance, palette, optionalNpcPrefab, -20.8f, -6.5f, 125f);
+            SpawnMerchantStall(archRoot.transform, terrain, clearance, palette, nolantYellow, -20.8f, -6.5f, 125f);
 
             // 2. Island A — North Fisherman's Shoal (-8, +104)
             BuildDockPier(archRoot.transform, palette, "Dock_FishermansShoal", new Vector3(-8f, 0.35f, 86.2f), 0f);
-            SpawnQuestNpc(archRoot.transform, terrain, clearance, "NPC_FisherKael", "Old Fisher Kael",
-                -8.0f, 96.5f, 180f, NpcRoleStyle.FisherOldSalt, optionalNpcPrefab,
+            SpawnQuestNpc(archRoot.transform, terrain, clearance, palette, "NPC_FisherKael", "Fisher Nolant",
+                -8.0f, 96.5f, 180f, NpcRoleStyle.FisherOldSalt, nolantGreen,
                 ArchipelagoQuestId.CatchFishContract, ArchipelagoQuestId.ClearInfectedContract);
             CreateArchipelagoCampfire(archRoot.transform, terrain, palette, "Campfire_FishingShoal", -12.5f, 102.5f);
             SpawnFishingSpot(archRoot.transform, palette, "FishingSpot_A", new Vector3(-13.8f, 0.05f, 86.0f));
@@ -2981,8 +2987,8 @@ namespace Gamora.LastSignal.EditorTools
 
             // 3. Island B — South-East Iron Ridge Quarry (+98, -88)
             BuildDockPier(archRoot.transform, palette, "Dock_IronRidge", new Vector3(79.5f, 0.35f, -75.0f), -48f);
-            SpawnQuestNpc(archRoot.transform, terrain, clearance, "NPC_ForgeMasterElias", "Forge Master Elias",
-                91.5f, -83.5f, -35f, NpcRoleStyle.ForgeMaster, optionalNpcPrefab,
+            SpawnQuestNpc(archRoot.transform, terrain, clearance, palette, "NPC_ForgeMasterElias", "Smith Nolant",
+                91.5f, -83.5f, -35f, NpcRoleStyle.ForgeMaster, nolantBrown,
                 ArchipelagoQuestId.SmeltIronContract, ArchipelagoQuestId.ClearInfectedContract);
             SpawnIronFurnaceStation(archRoot.transform, terrain, palette, 96.5f, -85.8f, -45f);
 
@@ -3023,6 +3029,58 @@ namespace Gamora.LastSignal.EditorTools
             ScatterArchipelagoFoliage(archRoot.transform, terrain, palette, -98f, 88f, 20f, 8, includeChoppable: true);
         }
 
+        private static void WireVoiceAndEffortAudioBank()
+        {
+            VoiceAndEffortAudio bank = VoiceAndEffortAudio.EnsureInScene();
+            if (bank == null) return;
+
+            var efforts = LoadClipsInFolder("Assets/NPC or Player/Effort Sounds");
+            var greetings = LoadClipsMatching("Assets/NPC Merchants",
+                "What Can I Do", "What'll It Be", "How Can I", "Need Something", "Take a Look", "Buying or Selling");
+            var tradeOk = LoadClipsMatching("Assets/NPC Merchants",
+                "Good Choice", "Spectacular", "Simply Marvelous", "Great Choice", "Big Spender", "Popular Item", "That's A Good One");
+            var cantAfford = LoadClipsMatching("Assets/NPC Merchants",
+                "Can't Afford", "Too Expensive", "Paycheck", "Not For Sale");
+            var farewell = LoadClipsMatching("Assets/NPC Merchants",
+                "Until Next Time", "Come Back", "Have a Good Day", "Thanks For Coming");
+
+            bank.ConfigureClips(efforts, greetings, tradeOk, cantAfford, farewell);
+        }
+
+        private static AudioClip[] LoadClipsInFolder(string folder)
+        {
+            if (!AssetDatabase.IsValidFolder(folder)) return System.Array.Empty<AudioClip>();
+            string[] guids = AssetDatabase.FindAssets("t:AudioClip", new[] { folder });
+            var list = new System.Collections.Generic.List<AudioClip>(guids.Length);
+            for (int i = 0; i < guids.Length; i++)
+            {
+                AudioClip c = AssetDatabase.LoadAssetAtPath<AudioClip>(AssetDatabase.GUIDToAssetPath(guids[i]));
+                if (c != null) list.Add(c);
+            }
+            return list.ToArray();
+        }
+
+        private static AudioClip[] LoadClipsMatching(string folder, params string[] keywords)
+        {
+            if (!AssetDatabase.IsValidFolder(folder)) return System.Array.Empty<AudioClip>();
+            string[] guids = AssetDatabase.FindAssets("t:AudioClip", new[] { folder });
+            var list = new System.Collections.Generic.List<AudioClip>();
+            for (int i = 0; i < guids.Length; i++)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guids[i]);
+                for (int k = 0; k < keywords.Length; k++)
+                {
+                    if (path.IndexOf(keywords[k], System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        AudioClip c = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+                        if (c != null) list.Add(c);
+                        break;
+                    }
+                }
+            }
+            return list.ToArray();
+        }
+
         private static GameObject FindOptionalAssetPrefab(string folder, string keyword = null)
         {
             if (!AssetDatabase.IsValidFolder(folder)) return null;
@@ -3046,6 +3104,7 @@ namespace Gamora.LastSignal.EditorTools
 
         private static void SpawnQuestNpc(
             Transform parent, Terrain terrain, SpatialPlacementUtility.ClearanceTracker clearance,
+            UrpMaterialConverter.MaterialPalette palette,
             string objName, string npcName, float x, float z, float yaw, NpcRoleStyle role,
             GameObject optionalPrefab, params ArchipelagoQuestId[] quests)
         {
@@ -3062,6 +3121,7 @@ namespace Gamora.LastSignal.EditorTools
 
             NpcCharacterVisual vis = npc.AddComponent<NpcCharacterVisual>();
             vis.Configure(role, optionalPrefab);
+            UrpMaterialConverter.EnsureUrpMaterials(npc, palette.CanvasTarp);
 
             NpcQuestGiver qg = npc.AddComponent<NpcQuestGiver>();
             qg.Configure(npcName, quests);
@@ -3104,9 +3164,10 @@ namespace Gamora.LastSignal.EditorTools
 
             NpcCharacterVisual vis = trader.AddComponent<NpcCharacterVisual>();
             vis.Configure(NpcRoleStyle.MerchantTrader, optionalNpcPrefab);
+            UrpMaterialConverter.EnsureUrpMaterials(trader, palette.CanvasTarp);
 
             NpcTrader nt = trader.AddComponent<NpcTrader>();
-            nt.Configure("Merchant Priya");
+            nt.Configure("Merchant Nolant");
             clearance.Reserve(stall.transform.position, 2.6f, "Merchant_TradingPost");
         }
 

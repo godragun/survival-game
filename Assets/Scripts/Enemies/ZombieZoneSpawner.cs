@@ -62,32 +62,7 @@ namespace Gamora.LastSignal
 
             for (int i = 0; i < zombieCount; i++)
             {
-                Vector3 pos = transform.position;
-                for (int attempt = 0; attempt < 12; attempt++)
-                {
-                    float angle = baseAngle + (i / (float)Mathf.Max(1, zombieCount)) * Mathf.PI * 2f + Random.Range(-0.55f, 0.55f);
-                    float dist = Random.Range(2.4f, Mathf.Max(3.2f, zoneRadius * 0.62f));
-                    Vector3 candidate = transform.position + new Vector3(Mathf.Cos(angle) * dist, 0f, Mathf.Sin(angle) * dist);
-                    candidate.y = SampleGroundHeight(candidate);
-                    if (candidate.y < 0.25f) continue;
-
-                    bool tooClose = false;
-                    for (int p = 0; p < spawnedPositions.Count; p++)
-                    {
-                        if ((spawnedPositions[p] - candidate).sqrMagnitude < 4.5f)
-                        {
-                            tooClose = true;
-                            break;
-                        }
-                    }
-
-                    if (!tooClose || attempt == 11)
-                    {
-                        pos = candidate;
-                        break;
-                    }
-                }
-
+                Vector3 pos = FindClearSpawnPosition(baseAngle, i, spawnedPositions);
                 spawnedPositions.Add(pos);
                 bool isBrute = i == 0 && zombieCount >= 2;
                 // Occasional extra shambler speed variance for encounter pacing
@@ -115,6 +90,69 @@ namespace Gamora.LastSignal
                     speedMultiplier: speedMul,
                     scaleMultiplier: scaleMul);
             }
+        }
+
+        private Vector3 FindClearSpawnPosition(float baseAngle, int slotIndex, System.Collections.Generic.List<Vector3> occupied)
+        {
+            float goldenStep = 2.399963f; // Golden angle avoids radial clumping
+            Vector3 bestFallback = transform.position;
+            float bestMinSep = -1f;
+
+            for (int attempt = 0; attempt < 36; attempt++)
+            {
+                float angle = baseAngle + (slotIndex * 2.1f) + attempt * goldenStep + Random.Range(-0.25f, 0.25f);
+                float ringT = Mathf.Clamp01(0.24f + (attempt % 6) * 0.12f);
+                float dist = Mathf.Lerp(2.0f, Mathf.Max(3.5f, zoneRadius * 0.85f), ringT);
+
+                Vector3 candidate = transform.position + new Vector3(Mathf.Cos(angle) * dist, 0f, Mathf.Sin(angle) * dist);
+                candidate.y = SampleGroundHeight(candidate);
+                if (candidate.y < 0.45f) continue;
+
+                // Ensure no house, barrel, tree, crate, rock, or collider blocks this spot
+                if (IsObstacleAtSpawn(candidate)) continue;
+
+                float nearestSq = float.MaxValue;
+                for (int p = 0; p < occupied.Count; p++)
+                {
+                    float sq = (occupied[p] - candidate).sqrMagnitude;
+                    if (sq < nearestSq) nearestSq = sq;
+                }
+
+                if (nearestSq >= 9.0f) // >= 3.0m between zombies
+                {
+                    return candidate;
+                }
+
+                if (nearestSq > bestMinSep)
+                {
+                    bestMinSep = nearestSq;
+                    bestFallback = candidate;
+                }
+            }
+
+            bestFallback.y = SampleGroundHeight(bestFallback);
+            return bestFallback;
+        }
+
+        private static bool IsObstacleAtSpawn(Vector3 worldPos)
+        {
+            Collider[] hits = Physics.OverlapCapsule(
+                worldPos + Vector3.up * 0.65f,
+                worldPos + Vector3.up * 1.75f,
+                0.92f,
+                ~0,
+                QueryTriggerInteraction.Ignore);
+
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider c = hits[i];
+                if (c == null || c is TerrainCollider) continue;
+                if (c.GetComponentInParent<ZombieEnemy>() != null) continue;
+                if (c.GetComponentInParent<FirstPersonPlayerController>() != null) continue;
+                return true;
+            }
+
+            return false;
         }
 
         private static float SampleGroundHeight(Vector3 pos)

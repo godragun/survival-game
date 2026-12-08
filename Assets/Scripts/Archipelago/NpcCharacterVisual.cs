@@ -107,7 +107,9 @@ namespace Gamora.LastSignal
             {
                 GameObject spawned = Instantiate(customNpcPrefab, transform, false);
                 spawned.name = "NpcVisual";
-                NormalizeToGround(spawned, 1.78f);
+                Collider[] cols = spawned.GetComponentsInChildren<Collider>(true);
+                for (int i = 0; i < cols.Length; i++) if (cols[i] != null) Destroy(cols[i]);
+                NormalizeToGround(spawned, 1.82f);
                 visualRoot = spawned.transform;
             }
             else

@@ -27,7 +27,8 @@ namespace Gamora.LastSignal
         [SerializeField] private Transform seatPoint;
         [SerializeField] private Transform exitPoint;
         [SerializeField] private float boardRadius = 5.5f;
-        [SerializeField] private float maxGroundDriveHeight = 0.42f;
+        [SerializeField] private float maxGroundDriveHeight = -0.35f;
+        [SerializeField] private float worldHalfLimit = 160f;
 
         private FirstPersonPlayerController boardedPlayer;
         private CharacterController boardedCc;
@@ -328,7 +329,22 @@ namespace Gamora.LastSignal
             float speedScale = Mathf.Lerp(0.55f, 1.0f, Mathf.Clamp01(Mathf.Abs(currentSpeed) / moveSpeed));
             float targetTurn = move.x * turnSpeed * speedScale * steerSign;
             currentTurnRate = Mathf.Lerp(currentTurnRate, targetTurn, Time.deltaTime * 6.5f);
+            Quaternion prevRot = transform.rotation;
             transform.Rotate(0f, currentTurnRate * Time.deltaTime, 0f, Space.World);
+            if (!IsBoatHullClear(transform.position, transform.forward, out Vector3 rotPush))
+            {
+                // Keep turning from clipping the bow into the island or docks
+                Vector3 pushed = transform.position + rotPush * (Time.deltaTime * 3.5f);
+                pushed.y = waterSurfaceY;
+                if (IsBoatHullClear(pushed, transform.forward, out _))
+                {
+                    transform.position = pushed;
+                }
+                else
+                {
+                    transform.rotation = prevRot;
+                }
+            }
 
             if (Mathf.Abs(currentSpeed) > 0.02f)
             {
@@ -372,38 +388,119 @@ namespace Gamora.LastSignal
             Vector3 next = transform.position + forwardDir * stepDist;
             next.y = waterSurfaceY;
 
-            Terrain t = Terrain.activeTerrain;
-            if (t != null)
+            if (!IsBoatHullClear(next, forwardDir, out Vector3 pushOut))
             {
-                float ground = t.SampleHeight(next) + t.transform.position.y;
-                if (ground > maxGroundDriveHeight)
+                float[] angles = { 24f, -24f, 48f, -48f, 72f, -72f, 92f, -92f };
+                bool slid = false;
+                for (int i = 0; i < angles.Length; i++)
                 {
-                    // Try angled forward deflections along shore curve cleanly (zero sudden sideways snaps)
-                    float[] angles = { 28f, -28f, 54f, -54f, 76f, -76f };
-                    bool slid = false;
-                    for (int i = 0; i < angles.Length; i++)
+                    Vector3 altDir = Quaternion.Euler(0f, angles[i], 0f) * forwardDir;
+                    Vector3 candidate = transform.position + altDir * (stepDist * 0.72f);
+                    candidate.y = waterSurfaceY;
+                    if (IsBoatHullClear(candidate, forwardDir, out _))
                     {
-                        Vector3 altDir = Quaternion.Euler(0f, angles[i], 0f) * forwardDir;
-                        Vector3 candidate = transform.position + altDir * (stepDist * 0.72f);
-                        candidate.y = waterSurfaceY;
-                        if (t.SampleHeight(candidate) + t.transform.position.y <= maxGroundDriveHeight)
-                        {
-                            next = candidate;
-                            slid = true;
-                            break;
-                        }
+                        next = candidate;
+                        slid = true;
+                        break;
                     }
+                }
 
-                    if (!slid)
-                    {
-                        next = transform.position;
-                        currentSpeed *= 0.25f;
-                    }
+                if (!slid)
+                {
+                    Vector3 rescue = transform.position + pushOut * Mathf.Max(0.08f, Mathf.Abs(stepDist));
+                    rescue.y = waterSurfaceY;
+                    next = IsBoatHullClear(rescue, forwardDir, out _) ? rescue : transform.position;
+                    currentSpeed *= 0.20f;
                 }
             }
 
+            next.x = Mathf.Clamp(next.x, -worldHalfLimit, worldHalfLimit);
+            next.z = Mathf.Clamp(next.z, -worldHalfLimit, worldHalfLimit);
             next.y = waterSurfaceY;
             transform.position = next;
+        }
+
+        private bool IsBoatHullClear(Vector3 center, Vector3 forward, out Vector3 outwardPush)
+        {
+            outwardPush = Vector3.zero;
+            if (Mathf.Abs(center.x) > worldHalfLimit || Mathf.Abs(center.z) > worldHalfLimit)
+            {
+                outwardPush = (-center).normalized;
+                outwardPush.y = 0f;
+                return false;
+            }
+
+            Vector3 fwd = new Vector3(forward.x, 0f, forward.z).normalized;
+            if (fwd.sqrMagnitude < 0.001f) fwd = Vector3.forward;
+            Vector3 right = new Vector3(fwd.z, 0f, -fwd.x);
+
+            // Check full 4.4m x 2.1m boat hull footprint against shallow island terrain
+            Terrain t = Terrain.activeTerrain;
+            if (t != null)
+            {
+                Vector3[] hullPoints =
+                {
+                    center,
+                    center + fwd * 2.30f,
+                    center + fwd * 1.25f,
+                    center + fwd * 1.55f + right * 0.95f,
+                    center + fwd * 1.55f - right * 0.95f,
+                    center + right * 1.05f,
+                    center - right * 1.05f,
+                    center - fwd * 2.15f,
+                    center - fwd * 1.55f + right * 0.95f,
+                    center - fwd * 1.55f - right * 0.95f
+                };
+
+                bool grounded = false;
+                Vector3 accum = Vector3.zero;
+                for (int i = 0; i < hullPoints.Length; i++)
+                {
+                    float g = t.SampleHeight(hullPoints[i]) + t.transform.position.y;
+                    if (g > maxGroundDriveHeight)
+                    {
+                        grounded = true;
+                        Vector3 away = center - hullPoints[i];
+                        away.y = 0f;
+                        accum += away.sqrMagnitude > 0.001f ? away.normalized : -fwd;
+                    }
+                }
+
+                if (grounded)
+                {
+                    outwardPush = accum.sqrMagnitude > 0.001f ? accum.normalized : -fwd;
+                    return false;
+                }
+            }
+
+            // Also prevent boat hull from intersecting solid piers, rocks, docks, bridge pilings, or buildings
+            Quaternion rot = Quaternion.LookRotation(fwd, Vector3.up);
+            Collider[] cols = Physics.OverlapBox(
+                center + Vector3.up * 0.65f,
+                new Vector3(1.02f, 0.72f, 2.20f),
+                rot,
+                ~0,
+                QueryTriggerInteraction.Ignore);
+
+            for (int i = 0; i < cols.Length; i++)
+            {
+                Collider c = cols[i];
+                if (c == null) continue;
+                if (c is TerrainCollider) continue;
+                if (c.transform.IsChildOf(transform)) continue;
+                if (c.GetComponentInParent<FirstPersonPlayerController>() != null) continue;
+                if (c.GetComponentInParent<SeaFishSchool>() != null) continue;
+                string n = c.gameObject.name;
+                if (n.Contains("Ocean") || n.Contains("Water") || n.Contains("Seabed")) continue;
+
+                Vector3 closest = c.ClosestPoint(center + Vector3.up * 0.65f);
+                Vector3 away = center - closest;
+                away.y = 0f;
+                outwardPush = away.sqrMagnitude > 0.001f ? away.normalized : -fwd;
+                return false;
+            }
+
+            return true;
         }
 
         private void UpdateVisualFeedback(float speedNorm, float turnNorm, bool boosting)

@@ -214,6 +214,102 @@ namespace Gamora.LastSignal
                 additive: true);
         }
 
+        public static void SpawnSlashArc(
+            Vector3 eyePos,
+            Vector3 camForward,
+            Vector3 camRight,
+            Vector3 camUp,
+            float rollDegrees,
+            Color colorA,
+            Color colorB,
+            float radius = 1.15f,
+            float arcDegrees = 112f,
+            bool isThrust = false)
+        {
+            GameObject go = new GameObject("VFX_SlashArc");
+            Vector3 center = eyePos + camForward.normalized * (isThrust ? 1.55f : 1.05f) - camUp * 0.12f;
+            go.transform.position = center;
+
+            Quaternion basis = Quaternion.LookRotation(camForward.normalized, camUp.normalized) * Quaternion.Euler(0f, 0f, rollDegrees);
+            LineRenderer lr = go.AddComponent<LineRenderer>();
+            lr.useWorldSpace = true;
+            lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            lr.receiveShadows = false;
+            lr.sharedMaterial = GetAdditiveGlowMaterial();
+            lr.numCapVertices = 4;
+
+            AnimationCurve widthCurve = new AnimationCurve(
+                new Keyframe(0f, 0.01f),
+                new Keyframe(0.5f, isThrust ? 0.16f : 0.22f),
+                new Keyframe(1f, 0.01f));
+            lr.widthCurve = widthCurve;
+
+            Gradient g = new Gradient();
+            g.SetKeys(
+                new[] { new GradientColorKey(colorA, 0f), new GradientColorKey(Color.white, 0.5f), new GradientColorKey(colorB, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.95f, 0.25f), new GradientAlphaKey(0.95f, 0.75f), new GradientAlphaKey(0f, 1f) });
+            lr.colorGradient = g;
+
+            const int segments = 16;
+            lr.positionCount = segments;
+            if (isThrust)
+            {
+                for (int i = 0; i < segments; i++)
+                {
+                    float t = i / (float)(segments - 1);
+                    float ang = t * Mathf.PI * 2f;
+                    Vector3 offset = basis * new Vector3(Mathf.Cos(ang) * (radius * 0.38f), Mathf.Sin(ang) * (radius * 0.38f), (0.5f - Mathf.Abs(t - 0.5f)) * 0.45f);
+                    lr.SetPosition(i, center + offset);
+                }
+            }
+            else
+            {
+                float halfRad = arcDegrees * 0.5f * Mathf.Deg2Rad;
+                for (int i = 0; i < segments; i++)
+                {
+                    float t = (i / (float)(segments - 1)) * 2f - 1f;
+                    float ang = t * halfRad;
+                    Vector3 offset = basis * new Vector3(Mathf.Sin(ang) * radius, -Mathf.Cos(ang) * 0.14f, (Mathf.Cos(ang) - 0.65f) * (radius * 0.52f));
+                    lr.SetPosition(i, center + offset);
+                }
+            }
+
+            SlashArcFade fade = go.AddComponent<SlashArcFade>();
+            fade.Init(lr, camForward.normalized, isThrust ? 1.8f : 1.1f);
+        }
+
+        private sealed class SlashArcFade : MonoBehaviour
+        {
+            private LineRenderer line;
+            private Vector3 driftDir;
+            private float driftSpeed;
+            private float life = 0.20f;
+            private float elapsed;
+
+            public void Init(LineRenderer lr, Vector3 fwd, float speed)
+            {
+                line = lr;
+                driftDir = fwd;
+                driftSpeed = speed;
+            }
+
+            private void Update()
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / life);
+                if (line != null)
+                {
+                    Vector3 step = driftDir * (driftSpeed * Time.deltaTime);
+                    for (int i = 0; i < line.positionCount; i++)
+                    {
+                        line.SetPosition(i, line.GetPosition(i) + step);
+                    }
+                    line.widthMultiplier = Mathf.Lerp(1.05f, 0.05f, t);
+                }
+                if (t >= 1f) Destroy(gameObject);
+            }
+        }
+
         public static void SpawnWaterSplash(Vector3 worldPos, float scale = 1f)
         {
             float s = Mathf.Clamp(scale, 0.4f, 2.2f);

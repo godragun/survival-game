@@ -131,5 +131,9 @@ InitTestScene*.unity*
 /[Aa]ssets/[Aa]rt/[Ee]nvironment/[Ii]sland[Aa]ssets[Uu][Rr][Pp]/
 /[Aa]ssets/[Aa]rt/[Cc]haracters/
 /[Aa]ssets/[Aa]rt/[Ee]nvironment/[Kk]enney[Bb]oat/
+/[Aa]ssets/[Ss]tylized [Nn][Pp][Cc]*/
+/[Aa]ssets/[Nn][Pp][Cc] */
+/[Aa]ssets/[Nn][Pp][Cc][Mm]erchants/
+/[Aa]ssets/[Bb]izzle[Ss]tudios/
 /_disabled_nvjob_boids_*/
 *.meta.bak

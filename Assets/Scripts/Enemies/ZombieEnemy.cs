@@ -155,6 +155,56 @@ namespace Gamora.LastSignal
             PickNextPatrolPoint();
         }
 
+        private void Start()
+        {
+            EnsureSpawnClearance();
+        }
+
+        private void EnsureSpawnClearance()
+        {
+            if (dead) return;
+            if (!IsBlockedAtPoint(transform.position)) return;
+
+            for (int i = 0; i < 24; i++)
+            {
+                float angle = i * 2.399963f;
+                float dist = 1.4f + (i / 4) * 1.15f;
+                Vector3 candidate = transform.position + new Vector3(Mathf.Cos(angle) * dist, 0f, Mathf.Sin(angle) * dist);
+                float gy = SampleGroundHeight(candidate);
+                if (gy < 0.35f) continue;
+                candidate.y = gy;
+
+                if (!IsBlockedAtPoint(candidate))
+                {
+                    transform.position = candidate;
+                    spawnAnchor = candidate;
+                    PickNextPatrolPoint();
+                    return;
+                }
+            }
+        }
+
+        private bool IsBlockedAtPoint(Vector3 pos)
+        {
+            Collider[] cols = Physics.OverlapCapsule(
+                pos + Vector3.up * 0.65f,
+                pos + Vector3.up * 1.70f,
+                0.76f,
+                ~0,
+                QueryTriggerInteraction.Ignore);
+
+            for (int i = 0; i < cols.Length; i++)
+            {
+                Collider c = cols[i];
+                if (c == null || c is TerrainCollider) continue;
+                if (c.transform.IsChildOf(transform)) continue;
+                if (c.GetComponentInParent<FirstPersonPlayerController>() != null) continue;
+                return true;
+            }
+
+            return false;
+        }
+
         private void BuildOrBindVisual()
         {
             Transform existingVisual = transform.Find("ZombieVisual");
@@ -556,22 +606,46 @@ namespace Gamora.LastSignal
             dir.y = 0f;
             if (dir.sqrMagnitude < 0.0001f) return;
 
+            // Soft separation from sibling zombies so packs don't stack on top of each other
+            Vector3 separation = ComputeZombieSeparation();
+            Vector3 desiredDir = (dir.normalized + separation * 0.85f);
+            desiredDir.y = 0f;
+            if (desiredDir.sqrMagnitude < 0.001f) desiredDir = dir;
+            desiredDir.Normalize();
+
             float stepDist = speed * Time.deltaTime;
-            Vector3 moveDir = dir.normalized;
+            Vector3 moveDir = desiredDir;
             Vector3 next = transform.position + moveDir * stepDist;
 
-            // Prevent walking straight through walls, barricades, trees, oil drums, or rocks
-            if (IsObstacleBlocking(transform.position, moveDir, stepDist + 0.22f, out Vector3 hitNormal))
+            // Smoothly steer around barrels, trees, rocks, and buildings instead of clipping or stalling
+            if (IsObstacleBlocking(transform.position, moveDir, stepDist + 0.30f, out Vector3 hitNormal))
             {
-                Vector3 slideDir = Vector3.ProjectOnPlane(moveDir, hitNormal);
-                slideDir.y = 0f;
-                if (slideDir.sqrMagnitude > 0.05f && !IsObstacleBlocking(transform.position, slideDir.normalized, stepDist + 0.18f, out _))
+                bool routed = false;
+                float[] detourAngles = { 46f, -46f, 76f, -76f };
+                for (int i = 0; i < detourAngles.Length; i++)
                 {
-                    next = transform.position + slideDir.normalized * (stepDist * 0.75f);
+                    Vector3 alt = Quaternion.Euler(0f, detourAngles[i], 0f) * moveDir;
+                    if (!IsObstacleBlocking(transform.position, alt, stepDist + 0.25f, out _))
+                    {
+                        next = transform.position + alt * (stepDist * 0.82f);
+                        routed = true;
+                        break;
+                    }
                 }
-                else
+
+                if (!routed)
                 {
-                    return;
+                    Vector3 slideDir = Vector3.ProjectOnPlane(moveDir, hitNormal);
+                    slideDir.y = 0f;
+                    if (slideDir.sqrMagnitude > 0.05f && !IsObstacleBlocking(transform.position, slideDir.normalized, stepDist + 0.18f, out _))
+                    {
+                        next = transform.position + slideDir.normalized * (stepDist * 0.7f);
+                    }
+                    else
+                    {
+                        PickNextPatrolPoint();
+                        return;
+                    }
                 }
             }
 
@@ -584,6 +658,27 @@ namespace Gamora.LastSignal
 
             next.y = groundY;
             transform.position = next;
+        }
+
+        private Vector3 ComputeZombieSeparation()
+        {
+            Vector3 push = Vector3.zero;
+            if (transform.parent == null) return push;
+
+            ZombieEnemy[] peers = transform.parent.GetComponentsInChildren<ZombieEnemy>(false);
+            for (int i = 0; i < peers.Length; i++)
+            {
+                ZombieEnemy peer = peers[i];
+                if (peer == null || peer == this || peer.dead) continue;
+                Vector3 diff = transform.position - peer.transform.position;
+                diff.y = 0f;
+                float dSq = diff.sqrMagnitude;
+                if (dSq > 0.0001f && dSq < 1.35f * 1.35f)
+                {
+                    push += diff.normalized * (1.35f - Mathf.Sqrt(dSq));
+                }
+            }
+            return push;
         }
 
         private bool IsObstacleBlocking(Vector3 fromPos, Vector3 dir, float distance, out Vector3 hitNormal)
@@ -956,6 +1051,8 @@ namespace Gamora.LastSignal
 
             ProceduralVfxFactory.SpawnArterialDeathSpray(transform.position + Vector3.up * 1.15f, lastHitFromDir);
             SpawnGroundBloodPool();
+            ProceduralSfx.PlayAtPoint("zombie_kill", transform.position + Vector3.up * 1.2f, 0.96f);
+            VoiceAndEffortAudio.PlayEffortGrunt(transform.position + Vector3.up * 1.2f, 0.72f, 0.65f, 0.78f);
             FindAnyObjectByType<ObjectiveTracker>()?.NotifyZombieDefeated();
             FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage("Infected Defeated! Loot dropped nearby.", 2.2f);
             SpawnLootDrop();
