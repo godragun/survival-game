@@ -77,7 +77,8 @@ namespace Gamora.LastSignal
                    id == ItemId.RawMeat ||
                    id == ItemId.CookedMeat ||
                    id == ItemId.LeatherPelt ||
-                   id == ItemId.Coin;
+                   id == ItemId.Coin ||
+                   id == ItemId.Mango;
         }
 
         public bool AddItem(ItemId id)

@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System.Collections.Generic;
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -2963,8 +2964,9 @@ namespace Gamora.LastSignal.EditorTools
             GameObject nolantGreen = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Stylized NPC - Peasant Nolant/Prefabs/Peasant Nolant Green(Free Version).prefab") ?? fallbackNpcPrefab;
             GameObject nolantBrown = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Stylized NPC - Peasant Nolant/Prefabs/Peasant Nolant Brown(Free Version).prefab") ?? fallbackNpcPrefab;
 
-            GameObject optionalBoarPrefab = FindOptionalAssetPrefab("Assets/Art/Characters/Animals", "Boar");
-            GameObject optionalDeerPrefab = FindOptionalAssetPrefab("Assets/Art/Characters/Animals", "Deer");
+            GameObject henPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/ithappy/Animals_FREE/Prefabs/Chicken_001.prefab");
+            GameObject horsePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/ithappy/Animals_FREE/Prefabs/Horse_001.prefab");
+            GameObject tigerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/ithappy/Animals_FREE/Prefabs/Tiger_001.prefab");
 
             // 1. Main Island NPCs: Harbor Captain at Boat Dock & Merchant Nolant Stall near Beach Camp
             SpawnQuestNpc(archRoot.transform, terrain, clearance, palette, "NPC_CaptainMara", "Harbor Master Nolant",
@@ -2973,6 +2975,9 @@ namespace Gamora.LastSignal.EditorTools
                 ArchipelagoQuestId.HuntWildlifeContract, ArchipelagoQuestId.ClearInfectedContract);
 
             SpawnMerchantStall(archRoot.transform, terrain, clearance, palette, nolantYellow, -20.8f, -6.5f, 125f);
+            SpawnMangoTree(archRoot.transform, terrain, clearance, "MangoTree_MainBeach", -22.5f, 11.5f);
+            SpawnMangoTree(archRoot.transform, terrain, clearance, "MangoTree_MainEastA", 16.5f, 16.5f);
+            SpawnMangoTree(archRoot.transform, terrain, clearance, "MangoTree_MainEastB", 13.5f, -15.5f);
 
             // 2. Island A — North Fisherman's Shoal (-8, +104)
             BuildDockPier(archRoot.transform, palette, "Dock_FishermansShoal", new Vector3(-8f, 0.35f, 86.2f), 0f);
@@ -2980,53 +2985,68 @@ namespace Gamora.LastSignal.EditorTools
                 -8.0f, 96.5f, 180f, NpcRoleStyle.FisherOldSalt, nolantGreen,
                 ArchipelagoQuestId.CatchFishContract, ArchipelagoQuestId.ClearInfectedContract);
             CreateArchipelagoCampfire(archRoot.transform, terrain, palette, "Campfire_FishingShoal", -12.5f, 102.5f);
+            SpawnMangoTree(archRoot.transform, terrain, clearance, "MangoTree_FishingShoal", -14.5f, 108.5f);
             SpawnFishingSpot(archRoot.transform, palette, "FishingSpot_A", new Vector3(-13.8f, 0.05f, 86.0f));
             SpawnFishingSpot(archRoot.transform, palette, "FishingSpot_B", new Vector3(-8.0f, 0.05f, 84.0f));
             SpawnFishingSpot(archRoot.transform, palette, "FishingSpot_C", new Vector3(-2.2f, 0.05f, 86.0f));
-            ScatterArchipelagoFoliage(archRoot.transform, terrain, palette, -8f, 104f, 16f, 6, includeChoppable: true);
+            ScatterArchipelagoFoliage(archRoot.transform, terrain, clearance, palette, -8f, 104f, 16f, 6, includeChoppable: true);
 
-            // 3. Island B — South-East Iron Ridge Quarry (+98, -88)
-            BuildDockPier(archRoot.transform, palette, "Dock_IronRidge", new Vector3(79.5f, 0.35f, -75.0f), -48f);
+            // 3. Island B — Expanded South-East Iron Ridge Quarry & Zigzag Mine (+116, -112)
+            BuildDockPier(archRoot.transform, palette, "Dock_IronRidge", new Vector3(86.5f, 0.35f, -86.5f), -45f);
             SpawnQuestNpc(archRoot.transform, terrain, clearance, palette, "NPC_ForgeMasterElias", "Smith Nolant",
-                91.5f, -83.5f, -35f, NpcRoleStyle.ForgeMaster, nolantBrown,
+                93.0f, -89.5f, -35f, NpcRoleStyle.ForgeMaster, nolantBrown,
                 ArchipelagoQuestId.SmeltIronContract, ArchipelagoQuestId.ClearInfectedContract);
-            SpawnIronFurnaceStation(archRoot.transform, terrain, palette, 96.5f, -85.8f, -45f);
+            SpawnQuestNpc(archRoot.transform, terrain, clearance, palette, "NPC_MineForeman", "Miner Nolant",
+                96.8f, -87.2f, -52f, NpcRoleStyle.HarborCaptain, nolantBlue,
+                ArchipelagoQuestId.SmeltIronContract);
+            SpawnIronFurnaceStation(archRoot.transform, terrain, palette, 96.5f, -93.8f, -45f);
+            CreateArchipelagoCampfire(archRoot.transform, terrain, palette, "Campfire_IronRidge", 91.5f, -85.8f);
+            BuildIronRidgeMine(archRoot.transform, terrain, clearance, palette);
+            SpawnMangoTree(archRoot.transform, terrain, clearance, "MangoTree_MiningIslandA", 89.5f, -103.5f);
+            SpawnMangoTree(archRoot.transform, terrain, clearance, "MangoTree_MiningIslandB", 114.5f, -79.5f);
+            ScatterArchipelagoFoliage(archRoot.transform, terrain, clearance, palette, 116f, -112f, 36f, 6, includeChoppable: true);
 
-            Vector2[] oreCoords =
+            // 4. Island C — Expanded North-West Wilds Mountain & Animal Island (-110, +112)
+            BuildDockPier(archRoot.transform, palette, "Dock_WildsHunting", new Vector3(-74.5f, 0.35f, 84.5f), 135f);
+            CreateArchipelagoCampfire(archRoot.transform, terrain, palette, "Campfire_HuntingCamp", -84.5f, 91.5f);
+            SpawnMangoTree(archRoot.transform, terrain, clearance, "MangoTree_HuntingA", -80.0f, 99.5f);
+            SpawnMangoTree(archRoot.transform, terrain, clearance, "MangoTree_HuntingB", -96.0f, 83.0f);
+
+            // Build Mountain Crags & Tiger Cave
+            Vector3 caveTigerPos = BuildAnimalIslandMountainsAndCave(archRoot.transform, terrain, clearance, palette);
+
+            // 5 Hens across the grassy meadow
+            Vector2[] henSpots =
             {
-                new Vector2(102.5f, -89.5f),
-                new Vector2(106.5f, -84.0f),
-                new Vector2(100.5f, -95.0f),
-                new Vector2(93.5f, -94.0f),
-                new Vector2(88.5f, -88.0f),
-                new Vector2(104.5f, -79.5f)
+                new Vector2(-92.0f,  95.0f),
+                new Vector2(-100.0f, 102.0f),
+                new Vector2(-88.0f,  106.0f),
+                new Vector2(-104.0f, 92.0f),
+                new Vector2(-95.0f,  110.0f)
             };
-            for (int i = 0; i < oreCoords.Length; i++)
+            for (int i = 0; i < henSpots.Length; i++)
             {
-                SpawnIronOreVein(archRoot.transform, terrain, palette, $"IronOreVein_{i + 1}", oreCoords[i].x, oreCoords[i].y, i * 63f);
+                SpawnWildAnimal(archRoot.transform, terrain, AnimalSpecies.Hen, henSpots[i].x, henSpots[i].y,
+                    new Vector3(-96f, 2.75f, 100f), 18f, henPrefab, i + 1, stayInCave: false);
             }
-            ScatterArchipelagoFoliage(archRoot.transform, terrain, palette, 98f, -88f, 18f, 4, includeChoppable: true);
 
-            // 4. Island C — North-West Wilds Hunting Island (-98, +88)
-            BuildDockPier(archRoot.transform, palette, "Dock_WildsHunting", new Vector3(-78.5f, 0.35f, 74.0f), 135f);
-            CreateArchipelagoCampfire(archRoot.transform, terrain, palette, "Campfire_HuntingCamp", -90.5f, 83.0f);
-
-            Vector2[] animalSpots =
+            // 2 Tameable Horses in the wide open meadow
+            Vector2[] horseSpots =
             {
-                new Vector2(-99f, 90f),
-                new Vector2(-104f, 84f),
-                new Vector2(-93f, 95f),
-                new Vector2(-105f, 93f),
-                new Vector2(-95f, 81f),
-                new Vector2(-101f, 80f)
+                new Vector2(-108.0f, 96.0f),
+                new Vector2(-94.0f,  88.0f)
             };
-            for (int i = 0; i < animalSpots.Length; i++)
+            for (int i = 0; i < horseSpots.Length; i++)
             {
-                AnimalSpecies kind = (i % 2 == 0) ? AnimalSpecies.WildBoar : AnimalSpecies.IslandDeer;
-                GameObject animalPrefab = kind == AnimalSpecies.WildBoar ? optionalBoarPrefab : optionalDeerPrefab;
-                SpawnWildAnimal(archRoot.transform, terrain, kind, animalSpots[i].x, animalSpots[i].y, new Vector3(-98f, 2.6f, 88f), 19f, animalPrefab, i + 1);
+                SpawnWildAnimal(archRoot.transform, terrain, AnimalSpecies.Horse, horseSpots[i].x, horseSpots[i].y,
+                    new Vector3(-100f, 2.75f, 94f), 24f, horsePrefab, i + 1, stayInCave: false);
             }
-            ScatterArchipelagoFoliage(archRoot.transform, terrain, palette, -98f, 88f, 20f, 8, includeChoppable: true);
+
+            // 1 Cave Tiger inside the Mountain Cave
+            SpawnWildAnimal(archRoot.transform, terrain, AnimalSpecies.Tiger, caveTigerPos.x, caveTigerPos.z,
+                caveTigerPos, 8.5f, tigerPrefab, 1, stayInCave: true);
+
+            ScatterArchipelagoFoliage(archRoot.transform, terrain, clearance, palette, -104f, 102f, 36f, 10, includeChoppable: true);
         }
 
         private static void WireVoiceAndEffortAudioBank()
@@ -3102,6 +3122,473 @@ namespace Gamora.LastSignal.EditorTools
             return AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(guids[0]));
         }
 
+        private static RuntimeAnimatorController cachedNpcIdleController;
+
+        private static void ApplyIdleControllerToNpc(GameObject npcRoot)
+        {
+            if (npcRoot == null) return;
+            Animator anim = npcRoot.GetComponentInChildren<Animator>(true);
+            if (anim == null) return;
+            anim.applyRootMotion = false;
+            RuntimeAnimatorController ctrl = GetOrCreateNpcIdleController();
+            if (ctrl != null) anim.runtimeAnimatorController = ctrl;
+        }
+
+        private static RuntimeAnimatorController GetOrCreateNpcIdleController()
+        {
+            if (cachedNpcIdleController != null) return cachedNpcIdleController;
+
+            UrpMaterialConverter.EnsureFolder("Assets/Art/Environment/GeneratedMaterials");
+            const string ctrlPath = "Assets/Art/Environment/GeneratedMaterials/LS_NpcIdle.controller";
+            AnimatorController existing = AssetDatabase.LoadAssetAtPath<AnimatorController>(ctrlPath);
+            if (existing != null)
+            {
+                cachedNpcIdleController = existing;
+                return existing;
+            }
+
+            const string fbxPath = "Assets/Stylized NPC - Peasant Nolant/Models/Peasant Nolant(Free Version).fbx";
+            Object[] subAssets = AssetDatabase.LoadAllAssetsAtPath(fbxPath);
+            AnimationClip idleClip = null;
+            for (int i = 0; i < subAssets.Length; i++)
+            {
+                if (subAssets[i] is AnimationClip clip && clip.name.IndexOf("Idle", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    idleClip = clip;
+                    break;
+                }
+            }
+
+            if (idleClip == null) return null;
+
+            AnimatorController ctrl = AnimatorController.CreateAnimatorControllerAtPath(ctrlPath);
+            var sm = ctrl.layers[0].stateMachine;
+            var idleState = sm.AddState("Idle");
+            idleState.motion = idleClip;
+            sm.defaultState = idleState;
+            EditorUtility.SetDirty(ctrl);
+            cachedNpcIdleController = ctrl;
+            return ctrl;
+        }
+
+        private static void BuildIronRidgeMine(
+            Transform parent, Terrain terrain, SpatialPlacementUtility.ClearanceTracker clearance,
+            UrpMaterialConverter.MaterialPalette palette)
+        {
+            const string MineBase = "Assets/Mine/Prefabs/Base/";
+            const string MineProps = "Assets/Mine/Prefabs/Props/";
+            const string MineRocks = "Assets/Mine/Prefabs/Rocks/";
+
+            Vector3 mineAnchor = new Vector3(100.0f, SpatialPlacementUtility.SampleSurfaceY(terrain, 100.0f, -90.0f), -90.0f);
+            GameObject mineRoot = new GameObject("IronRidge_MineComplex");
+            mineRoot.transform.SetParent(parent, false);
+            mineRoot.transform.position = mineAnchor;
+            mineRoot.transform.rotation = Quaternion.Euler(0f, 135f, 0f);
+
+            const float s = 0.75f;
+            const float U = 6.0f * s; // 4.5m grid unit (half of 9.0m tunnel length)
+
+            // 1. Entrance Straight Corridor (0..2U)
+            PlaceMinePiece(MineBase + "Tunnel1.prefab", mineRoot.transform, "Mine_Entry_Tunnel",
+                new Vector3(0f, 0.04f, U), Quaternion.identity, Vector3.one * s, addMeshCollider: true);
+
+            // 2. First 3-Way Cross-Section (Turn3 at z = 2U -> exits at (-U, 3U) and (+U, 3U))
+            PlaceMinePiece(MineBase + "Turn3.prefab", mineRoot.transform, "Mine_CrossSection_1",
+                new Vector3(0f, 0.04f, 2f * U), Quaternion.identity, Vector3.one * s, addMeshCollider: true);
+
+            // 3. LEFT ZIGZAG WING: (-U, 3U) -> (-3U, 3U) -> turn -> (-4U, 4U..6U) -> turn -> (-3U, 7U) -> (-U, 7U)
+            PlaceMinePiece(MineBase + "Tunnel2.prefab", mineRoot.transform, "Mine_LeftWing_CorridorA",
+                new Vector3(-2f * U, 0.04f, 3f * U), Quaternion.Euler(0f, -90f, 0f), Vector3.one * s, addMeshCollider: true);
+            PlaceMineTurnAuto(MineBase, mineRoot.transform, "Mine_LeftWing_TurnA",
+                new Vector3(-3f * U, 0.04f, 3f * U), entryYaw: -90f, wantTurnLeft: false, s: s);
+            PlaceMinePiece(MineBase + "Tunnel3.prefab", mineRoot.transform, "Mine_LeftWing_CrystalCavern",
+                new Vector3(-4f * U, 0.04f, 5f * U), Quaternion.identity, Vector3.one * s, addMeshCollider: true);
+            PlaceMineTurnAuto(MineBase, mineRoot.transform, "Mine_LeftWing_TurnB",
+                new Vector3(-4f * U, 0.04f, 6f * U), entryYaw: 0f, wantTurnLeft: false, s: s);
+            PlaceMinePiece(MineBase + "Tunnel1.prefab", mineRoot.transform, "Mine_LeftWing_CorridorB",
+                new Vector3(-2f * U, 0.04f, 7f * U), Quaternion.Euler(0f, 90f, 0f), Vector3.one * s, addMeshCollider: true);
+
+            // 4. RIGHT ZIGZAG WING: (+U, 3U) -> (+3U, 3U) -> turn -> (+4U, 4U..6U) -> turn -> (+3U, 7U) -> (+U, 7U)
+            PlaceMinePiece(MineBase + "Tunnel1.prefab", mineRoot.transform, "Mine_RightWing_CorridorA",
+                new Vector3(2f * U, 0.04f, 3f * U), Quaternion.Euler(0f, 90f, 0f), Vector3.one * s, addMeshCollider: true);
+            PlaceMineTurnAuto(MineBase, mineRoot.transform, "Mine_RightWing_TurnA",
+                new Vector3(3f * U, 0.04f, 3f * U), entryYaw: 90f, wantTurnLeft: true, s: s);
+            PlaceMinePiece(MineBase + "Tunnel3.prefab", mineRoot.transform, "Mine_RightWing_IronCavern",
+                new Vector3(4f * U, 0.04f, 5f * U), Quaternion.identity, Vector3.one * s, addMeshCollider: true);
+            PlaceMineTurnAuto(MineBase, mineRoot.transform, "Mine_RightWing_TurnB",
+                new Vector3(4f * U, 0.04f, 6f * U), entryYaw: 0f, wantTurnLeft: true, s: s);
+            PlaceMinePiece(MineBase + "Tunnel2.prefab", mineRoot.transform, "Mine_RightWing_CorridorB",
+                new Vector3(2f * U, 0.04f, 7f * U), Quaternion.Euler(0f, -90f, 0f), Vector3.one * s, addMeshCollider: true);
+
+            // 5. Deep 3-Way Cross-Section connecting BOTH wings (Turn3 at (0, 8U) rotated 180 deg) + Motherlode Vault!
+            PlaceMinePiece(MineBase + "Turn3.prefab", mineRoot.transform, "Mine_CrossSection_2",
+                new Vector3(0f, 0.04f, 8f * U), Quaternion.Euler(0f, 180f, 0f), Vector3.one * s, addMeshCollider: true);
+            PlaceMinePiece(MineBase + "Tunnel3.prefab", mineRoot.transform, "Mine_Motherlode_Vault",
+                new Vector3(0f, 0.04f, 9f * U), Quaternion.identity, Vector3.one * s, addMeshCollider: true);
+
+            // 6. Entrance Timber Portal, Boardwalk & Props
+            PlaceMinePiece(MineProps + "Support1.prefab", mineRoot.transform, "Mine_PortalPost_L",
+                new Vector3(-1.48f, 0.02f, -0.10f), Quaternion.identity, Vector3.one * s, addMeshCollider: true);
+            PlaceMinePiece(MineProps + "Support1.prefab", mineRoot.transform, "Mine_PortalPost_R",
+                new Vector3(1.48f, 0.02f, -0.10f), Quaternion.Euler(0f, 180f, 0f), Vector3.one * s, addMeshCollider: true);
+            PlaceMinePiece(MineProps + "Support2.prefab", mineRoot.transform, "Mine_PortalBeam",
+                new Vector3(0f, 2.72f, -0.10f), Quaternion.Euler(0f, 0f, 90f), Vector3.one * s, addMeshCollider: false);
+            PlaceMinePiece(MineProps + "Planks.prefab", mineRoot.transform, "Mine_EntryPlanks",
+                new Vector3(0f, 0.05f, -1.15f), Quaternion.identity, Vector3.one * 0.95f, addMeshCollider: true);
+            PlaceMinePiece(MineProps + "Planks.prefab", mineRoot.transform, "Mine_Cross1Planks",
+                new Vector3(0f, 0.05f, 2.35f * U), Quaternion.Euler(0f, 3f, 0f), Vector3.one * 0.95f, addMeshCollider: true);
+            PlaceMinePiece(MineProps + "Planks.prefab", mineRoot.transform, "Mine_Cross2Planks",
+                new Vector3(0f, 0.05f, 7.65f * U), Quaternion.Euler(0f, -4f, 0f), Vector3.one * 0.95f, addMeshCollider: true);
+
+            // Interactive Miner's Pickaxe Pickup on Entrance Crate
+            PlaceMinePiece(MineProps + "Crate.prefab", mineRoot.transform, "Mine_EntryCrate",
+                new Vector3(-1.45f, 0.02f, -1.35f), Quaternion.Euler(0f, 18f, 0f), Vector3.one * 1.0f, addMeshCollider: true);
+            GameObject pickPickup = new GameObject("Miner_Pickaxe_Pickup");
+            pickPickup.transform.SetParent(mineRoot.transform, false);
+            pickPickup.transform.localPosition = new Vector3(-1.45f, 1.05f, -1.35f);
+            GameObject pickVis = PlaceMinePiece(MineProps + "Pickaxe.prefab", pickPickup.transform, "PickaxeVisual",
+                Vector3.zero, Quaternion.Euler(0f, 0f, -38f), Vector3.one * 1.1f, addMeshCollider: false);
+            if (pickVis == null)
+            {
+                CreateVisualBox(pickPickup.transform, "PickaxeVisual", Vector3.zero, new Vector3(0.55f, 0.14f, 0.14f), palette.GeneratorMetal);
+            }
+            Light pickLight = pickPickup.AddComponent<Light>();
+            pickLight.type = LightType.Point;
+            pickLight.color = new Color(1f, 0.82f, 0.28f);
+            pickLight.range = 4.5f;
+            pickLight.intensity = 1.8f;
+            SphereCollider pickCol = pickPickup.AddComponent<SphereCollider>();
+            pickCol.radius = 0.95f;
+            pickPickup.AddComponent<MinerPickaxePickup>();
+
+            // Interior Mining Props (Crates, Pickaxes, Ladders)
+            PlaceMinePiece(MineProps + "Pickaxe.prefab", mineRoot.transform, "Mine_DecorPickaxe_Entry",
+                new Vector3(1.38f, 0.42f, -0.30f), Quaternion.Euler(18f, -40f, 22f), Vector3.one * 1.05f, addMeshCollider: false);
+            PlaceMinePiece(MineProps + "Crate.prefab", mineRoot.transform, "Mine_LeftCrate",
+                new Vector3(-4f * U - 1.6f, 0.02f, 4.3f * U), Quaternion.Euler(0f, 25f, 0f), Vector3.one, addMeshCollider: true);
+            PlaceMinePiece(MineProps + "Ladder.prefab", mineRoot.transform, "Mine_LeftLadder",
+                new Vector3(-4f * U - 1.85f, 0.04f, 5.4f * U), Quaternion.Euler(10f, 90f, 0f), Vector3.one * 0.88f, addMeshCollider: false);
+            PlaceMinePiece(MineProps + "Crate.prefab", mineRoot.transform, "Mine_RightCrate",
+                new Vector3(4f * U + 1.6f, 0.02f, 4.4f * U), Quaternion.Euler(0f, -20f, 0f), Vector3.one, addMeshCollider: true);
+            PlaceMinePiece(MineProps + "Pickaxe.prefab", mineRoot.transform, "Mine_DecorPickaxe_Vault",
+                new Vector3(1.45f, 0.45f, 9.2f * U), Quaternion.Euler(12f, 55f, -20f), Vector3.one * 1.05f, addMeshCollider: false);
+
+            // Warm Glowing Mine Lanterns throughout all branches & cross-sections
+            Vector3[] lanternSpots =
+            {
+                new Vector3( 1.28f,      2.15f, -0.05f),
+                new Vector3(-1.15f,      2.20f,  1.1f * U),
+                new Vector3( 0.00f,      2.35f,  2.55f * U), // Cross-section 1
+                new Vector3(-2.0f * U,   2.20f,  3.0f * U - 1.1f),
+                new Vector3(-4.0f * U,   2.55f,  5.0f * U),   // Left Crystal Cavern
+                new Vector3(-2.0f * U,   2.20f,  7.0f * U + 1.1f),
+                new Vector3( 2.0f * U,   2.20f,  3.0f * U - 1.1f),
+                new Vector3( 4.0f * U,   2.55f,  5.0f * U),   // Right Iron Cavern
+                new Vector3( 2.0f * U,   2.20f,  7.0f * U + 1.1f),
+                new Vector3( 0.00f,      2.35f,  7.55f * U),  // Cross-section 2
+                new Vector3( 0.00f,      2.65f,  9.5f * U)    // Motherlode Vault
+            };
+            for (int i = 0; i < lanternSpots.Length; i++)
+            {
+                GameObject lan = PlaceMinePiece(MineProps + "Lantern.prefab", mineRoot.transform, $"Mine_Lantern_{i + 1}",
+                    lanternSpots[i], Quaternion.identity, Vector3.one * 1.15f, addMeshCollider: false);
+                GameObject lightHost = lan != null ? lan : new GameObject($"Mine_LanternLight_{i + 1}");
+                if (lan == null)
+                {
+                    lightHost.transform.SetParent(mineRoot.transform, false);
+                    lightHost.transform.localPosition = lanternSpots[i];
+                }
+                Light lt = lightHost.AddComponent<Light>();
+                lt.type = LightType.Point;
+                lt.color = new Color(1f, 0.65f, 0.25f);
+                lt.range = 10.5f;
+                lt.intensity = 2.6f;
+            }
+
+            // Back-end Mountain Cap at Motherlode Vault (z = 10U) + Outer Cliff Boulders (strictly outside tunnel corridors!)
+            Vector3[] backCaps =
+            {
+                new Vector3(-2.0f, 1.5f, 10.25f * U),
+                new Vector3( 0.0f, 1.6f, 10.35f * U),
+                new Vector3( 2.0f, 1.5f, 10.25f * U),
+                new Vector3( 0.0f, 3.4f, 10.15f * U)
+            };
+            for (int i = 0; i < backCaps.Length; i++)
+            {
+                PlaceMinePiece(MineRocks + "Rock2.prefab", mineRoot.transform, $"Mine_VaultBackCap_{i + 1}",
+                    backCaps[i], Quaternion.Euler(i * 15f, i * 70f, 0f), Vector3.one * 0.95f, addMeshCollider: true);
+            }
+
+            // Central Courtyard & Outer Mountain Rocks (completely clear of all tunnels!)
+            PlaceMinePiece(MineRocks + "Rock2.prefab", mineRoot.transform, "Mine_CenterPillarRock",
+                new Vector3(0f, 1.6f, 5.0f * U), Quaternion.Euler(0f, 35f, 0f), Vector3.one * 1.3f, addMeshCollider: true);
+            PlaceMinePiece(MineRocks + "Rock2.prefab", mineRoot.transform, "Mine_OuterFlank_L1",
+                new Vector3(-5.55f * U, 1.6f, 4.8f * U), Quaternion.Euler(0f, 42f, 0f), Vector3.one * 1.25f, addMeshCollider: true);
+            PlaceMinePiece(MineRocks + "Rock2.prefab", mineRoot.transform, "Mine_OuterFlank_R1",
+                new Vector3(5.55f * U, 1.6f, 4.8f * U), Quaternion.Euler(0f, -42f, 0f), Vector3.one * 1.25f, addMeshCollider: true);
+            PlaceMinePiece(MineRocks + "Rock1.prefab", mineRoot.transform, "Mine_EntryBluff_L",
+                new Vector3(-3.8f, 1.4f, 0.8f * U), Quaternion.Euler(0f, 20f, 0f), Vector3.one * 1.2f, addMeshCollider: true);
+            PlaceMinePiece(MineRocks + "Rock1.prefab", mineRoot.transform, "Mine_EntryBluff_R",
+                new Vector3(3.8f, 1.4f, 0.8f * U), Quaternion.Euler(0f, -20f, 0f), Vector3.one * 1.2f, addMeshCollider: true);
+
+            // 8 Rich Mineable Ore Veins INSIDE the Zigzag Mine (Red Iron, Blue Cobalt, Green Emerald, Motherlode!)
+            SpawnMineOreLocal(mineRoot.transform, MineRocks + "OreRed.prefab", "MineOre_Entry_Red",
+                new Vector3(1.18f, 0.05f, 1.15f * U), Quaternion.Euler(0f, -90f, 0f),
+                "Rich Iron Ore", 3, 2, 0, new Color(1f, 0.35f, 0.22f));
+            SpawnMineOreLocal(mineRoot.transform, MineRocks + "OreBlue.prefab", "MineOre_Left_CobaltA",
+                new Vector3(-2.1f * U, 0.05f, 3.0f * U + 1.15f), Quaternion.Euler(0f, 180f, 0f),
+                "Cobalt Iron Vein", 3, 2, 15, new Color(0.28f, 0.72f, 1f));
+            SpawnMineOreLocal(mineRoot.transform, MineRocks + "OreGreen.prefab", "MineOre_Left_EmeraldA",
+                new Vector3(-4.0f * U - 1.55f, 0.05f, 4.8f * U), Quaternion.Euler(0f, 90f, 0f),
+                "Emerald Iron Vein", 3, 2, 20, new Color(0.28f, 1f, 0.55f));
+            SpawnMineOreLocal(mineRoot.transform, MineRocks + "OreBlue.prefab", "MineOre_Left_CobaltB",
+                new Vector3(-2.0f * U, 0.05f, 7.0f * U - 1.15f), Quaternion.identity,
+                "Cobalt Iron Vein", 3, 2, 15, new Color(0.28f, 0.72f, 1f));
+            SpawnMineOreLocal(mineRoot.transform, MineRocks + "OreRed.prefab", "MineOre_Right_IronA",
+                new Vector3(2.1f * U, 0.05f, 3.0f * U + 1.15f), Quaternion.Euler(0f, 180f, 0f),
+                "Rich Iron Ore", 3, 2, 0, new Color(1f, 0.38f, 0.22f));
+            SpawnMineOreLocal(mineRoot.transform, MineRocks + "OreBlue.prefab", "MineOre_Right_CobaltA",
+                new Vector3(4.0f * U + 1.55f, 0.05f, 5.1f * U), Quaternion.Euler(0f, -90f, 0f),
+                "Cobalt Iron Vein", 3, 2, 15, new Color(0.28f, 0.72f, 1f));
+            SpawnMineOreLocal(mineRoot.transform, MineRocks + "OreGreen.prefab", "MineOre_Vault_Emerald",
+                new Vector3(-1.55f, 0.05f, 9.1f * U), Quaternion.Euler(0f, 90f, 0f),
+                "Emerald Motherlode", 3, 3, 25, new Color(0.28f, 1f, 0.55f));
+            SpawnMineOreLocal(mineRoot.transform, MineRocks + "OreRed.prefab", "MineOre_Vault_Motherlode",
+                new Vector3(0.0f, 0.05f, 9.75f * U), Quaternion.Euler(0f, 180f, 0f),
+                "Motherlode Iron Vein", 4, 4, 20, new Color(1f, 0.52f, 0.22f));
+
+            // 5 Exterior Quarry Ore Veins across the expanded Iron Ridge plateau
+            (float x, float z, float yaw, string prefab, string label, int coins, Color glow)[] outdoorVeins =
+            {
+                ( 91.5f,  -97.5f,  40f, MineRocks + "OreRed.prefab",   "Iron Ore",         0,  new Color(1f, 0.42f, 0.22f)),
+                ( 98.5f,  -81.5f, 145f, MineRocks + "OreBlue.prefab",  "Cobalt Iron Ore",  12, new Color(0.28f, 0.72f, 1f)),
+                (108.5f,  -83.5f, -65f, MineRocks + "OreGreen.prefab", "Emerald Iron Ore", 15, new Color(0.28f, 1f, 0.55f)),
+                ( 93.0f, -108.5f,  75f, MineRocks + "OreRed.prefab",   "Iron Ore",         0,  new Color(1f, 0.42f, 0.22f)),
+                (122.0f,  -87.0f, -120f, MineRocks + "OreRed.prefab",  "Rich Iron Ore",    0,  new Color(1f, 0.42f, 0.22f))
+            };
+            for (int i = 0; i < outdoorVeins.Length; i++)
+            {
+                var v = outdoorVeins[i];
+                SpawnIronOreVein(parent, terrain, palette, $"IronOreVein_{i + 1}", v.x, v.z, v.yaw, v.prefab, v.label, v.coins, v.glow);
+            }
+
+            clearance.Reserve(new Vector3(116.0f, mineAnchor.y, -106.0f), 22.0f, "IronRidge_MineComplex");
+        }
+
+        private static void PlaceMineTurnAuto(
+            string mineBaseFolder, Transform parent, string name,
+            Vector3 entryLocalPos, float entryYaw, bool wantTurnLeft, float s)
+        {
+            string primary = mineBaseFolder + (wantTurnLeft ? "TurnL.prefab" : "TurnR.prefab");
+            string fallback = mineBaseFolder + (wantTurnLeft ? "TurnR.prefab" : "TurnL.prefab");
+            GameObject go = PlaceMinePiece(primary, parent, name, entryLocalPos, Quaternion.Euler(0f, entryYaw, 0f), Vector3.one * s, addMeshCollider: true);
+            if (go == null) return;
+
+            // Verify which direction the turn mesh physically bends in world space relative to entry orientation
+            Bounds b = SpatialPlacementUtility.MeasureRendererBounds(go);
+            float sideDot = Vector3.Dot(b.center - go.transform.position, go.transform.right);
+            bool actuallyTurnsLeft = sideDot < 0f;
+            if (actuallyTurnsLeft != wantTurnLeft)
+            {
+                Object.DestroyImmediate(go);
+                PlaceMinePiece(fallback, parent, name, entryLocalPos, Quaternion.Euler(0f, entryYaw, 0f), Vector3.one * s, addMeshCollider: true);
+            }
+        }
+
+        private static GameObject PlaceMinePiece(
+            string prefabPath, Transform parent, string name,
+            Vector3 localPos, Quaternion localRot, Vector3 localScale, bool addMeshCollider)
+        {
+            GameObject src = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+            if (src == null)
+            {
+                Debug.LogWarning($"[LAST SIGNAL] Missing Mine prefab: {prefabPath}");
+                return null;
+            }
+
+            GameObject go = Object.Instantiate(src, parent, false);
+            go.name = name;
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = localRot;
+            go.transform.localScale = localScale;
+            UrpMaterialConverter.EnsureUrpMaterials(go, null);
+
+            if (addMeshCollider)
+            {
+                MeshFilter[] filters = go.GetComponentsInChildren<MeshFilter>(true);
+                for (int i = 0; i < filters.Length; i++)
+                {
+                    if (filters[i] == null || filters[i].sharedMesh == null) continue;
+                    if (filters[i].GetComponent<Collider>() == null)
+                    {
+                        MeshCollider mc = filters[i].gameObject.AddComponent<MeshCollider>();
+                        mc.sharedMesh = filters[i].sharedMesh;
+                        mc.convex = false;
+                    }
+                }
+            }
+            else
+            {
+                Collider[] cols = go.GetComponentsInChildren<Collider>(true);
+                for (int i = 0; i < cols.Length; i++) if (cols[i] != null) Object.DestroyImmediate(cols[i]);
+            }
+
+            return go;
+        }
+
+        private static void SpawnMineOreLocal(
+            Transform parent, string prefabPath, string name,
+            Vector3 localPos, Quaternion localRot, string displayName, int hits, int yieldOre, int bonusCoins, Color glow)
+        {
+            GameObject vein = new GameObject(name);
+            vein.transform.SetParent(parent, false);
+            vein.transform.localPosition = localPos;
+            vein.transform.localRotation = localRot;
+            BuildOreVeinContents(vein, prefabPath, displayName, hits, yieldOre, bonusCoins, glow);
+        }
+
+        private static void BuildOreVeinContents(
+            GameObject vein, string prefabPath, string displayName, int hits, int yieldOre, int bonusCoins, Color glow)
+        {
+            GameObject src = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+            GameObject vis = null;
+            if (src != null)
+            {
+                vis = Object.Instantiate(src, vein.transform, false);
+                vis.name = "OreVisual";
+                Collider[] cols = vis.GetComponentsInChildren<Collider>(true);
+                for (int i = 0; i < cols.Length; i++) if (cols[i] != null) Object.DestroyImmediate(cols[i]);
+                UrpMaterialConverter.EnsureUrpMaterials(vis, null);
+
+                Bounds b = SpatialPlacementUtility.MeasureRendererBounds(vis);
+                if (b.size.y > 0.01f)
+                {
+                    float targetH = 1.45f;
+                    vis.transform.localScale *= (targetH / b.size.y);
+                }
+                Bounds fitted = SpatialPlacementUtility.MeasureRendererBounds(vis);
+                vis.transform.position += new Vector3(
+                    vein.transform.position.x - fitted.center.x,
+                    vein.transform.position.y - fitted.min.y,
+                    vein.transform.position.z - fitted.center.z);
+            }
+            else
+            {
+                vis = new GameObject("OreVisual");
+                vis.transform.SetParent(vein.transform, false);
+                CreateVisualBox(vis.transform, "RockBase", new Vector3(0f, 0.45f, 0f), new Vector3(1.1f, 0.9f, 1.0f), null);
+            }
+
+            Light lt = vein.AddComponent<Light>();
+            lt.type = LightType.Point;
+            lt.color = glow;
+            lt.range = 4.2f;
+            lt.intensity = 1.2f;
+
+            SphereCollider col = vein.AddComponent<SphereCollider>();
+            col.center = new Vector3(0f, 0.65f, 0f);
+            col.radius = 1.25f;
+
+            IronOreNode node = vein.AddComponent<IronOreNode>();
+            node.Configure(displayName, hits, yieldOre, bonusCoins, glow);
+        }
+
+        private static void SpawnMangoTree(
+            Transform parent, Terrain terrain, SpatialPlacementUtility.ClearanceTracker clearance,
+            string name, float x, float z)
+        {
+            float y = SpatialPlacementUtility.SampleSurfaceY(terrain, x, z);
+            if (y < 0.8f) return;
+
+            GameObject tree = new GameObject(name);
+            tree.transform.SetParent(parent, false);
+            tree.transform.position = new Vector3(x, y, z);
+            tree.transform.rotation = Quaternion.Euler(0f, (x * 17f + z * 31f) % 360f, 0f);
+
+            Material barkMat = GetOrCreateSimpleUrpMat("LS_MangoBark", new Color(0.38f, 0.24f, 0.13f), 0.18f);
+            Material leafMat = GetOrCreateSimpleUrpMat("LS_MangoLeaf", new Color(0.14f, 0.46f, 0.16f), 0.25f);
+            Material mangoMat = GetOrCreateSimpleUrpMat("LS_MangoFruit", new Color(1.0f, 0.58f, 0.08f), 0.58f, new Color(0.35f, 0.14f, 0.02f));
+
+            // Trunk & Forked Branches
+            CreateVisualCylinder(tree.transform, "Trunk", new Vector3(0f, 1.25f, 0f), new Vector3(0.36f, 1.30f, 0.36f), Quaternion.identity, barkMat);
+            CreateVisualCylinder(tree.transform, "BranchA", new Vector3(0.45f, 2.35f, 0.22f), new Vector3(0.18f, 0.72f, 0.18f), Quaternion.Euler(18f, 0f, -38f), barkMat);
+            CreateVisualCylinder(tree.transform, "BranchB", new Vector3(-0.42f, 2.30f, -0.20f), new Vector3(0.18f, 0.68f, 0.18f), Quaternion.Euler(-16f, 0f, 36f), barkMat);
+            CreateVisualCylinder(tree.transform, "BranchC", new Vector3(0.08f, 2.45f, -0.42f), new Vector3(0.16f, 0.65f, 0.16f), Quaternion.Euler(-35f, 0f, -10f), barkMat);
+
+            // Lush Rounded Tropical Canopy
+            CreateVisualSphere(tree.transform, "CanopyCore", new Vector3(0f, 3.25f, 0f), new Vector3(2.85f, 1.85f, 2.85f), leafMat);
+            CreateVisualSphere(tree.transform, "CanopyL", new Vector3(-0.95f, 2.95f, 0.45f), new Vector3(1.85f, 1.45f, 1.85f), leafMat);
+            CreateVisualSphere(tree.transform, "CanopyR", new Vector3(0.95f, 2.95f, -0.35f), new Vector3(1.90f, 1.45f, 1.90f), leafMat);
+            CreateVisualSphere(tree.transform, "CanopyTop", new Vector3(0.15f, 3.85f, 0.10f), new Vector3(1.95f, 1.35f, 1.95f), leafMat);
+
+            // Hanging Ripe Golden-Orange Mangoes
+            GameObject fruitsRoot = new GameObject("MangoFruits");
+            fruitsRoot.transform.SetParent(tree.transform, false);
+            Vector3[] fruitSpots =
+            {
+                new Vector3( 0.85f, 2.28f,  0.42f),
+                new Vector3(-0.78f, 2.18f,  0.55f),
+                new Vector3( 0.55f, 2.22f, -0.82f),
+                new Vector3(-0.88f, 2.30f, -0.42f),
+                new Vector3( 0.10f, 2.34f,  0.92f)
+            };
+            for (int i = 0; i < fruitSpots.Length; i++)
+            {
+                GameObject mango = CreateVisualSphere(fruitsRoot.transform, $"Mango_{i + 1}", fruitSpots[i], new Vector3(0.24f, 0.34f, 0.24f), mangoMat);
+                mango.transform.localRotation = Quaternion.Euler(12f, i * 72f, 10f);
+            }
+
+            CapsuleCollider cap = tree.AddComponent<CapsuleCollider>();
+            cap.center = new Vector3(0f, 1.6f, 0f);
+            cap.radius = 0.85f;
+            cap.height = 3.4f;
+
+            MangoTreeInteractable mt = tree.AddComponent<MangoTreeInteractable>();
+            mt.Configure(fruitsRoot.transform, yieldCount: 2);
+            clearance.Reserve(tree.transform.position, 2.0f, name);
+        }
+
+        private static GameObject CreateVisualSphere(Transform parent, string name, Vector3 localPos, Vector3 scale, Material mat)
+        {
+            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localScale = scale;
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+            Renderer r = go.GetComponent<Renderer>();
+            if (r != null && mat != null) r.sharedMaterial = mat;
+            return go;
+        }
+
+        private static Material GetOrCreateSimpleUrpMat(string name, Color color, float smoothness, Color? emission = null)
+        {
+            UrpMaterialConverter.EnsureFolder(UrpMaterialConverter.GeneratedMatFolder);
+            string path = $"{UrpMaterialConverter.GeneratedMatFolder}/{name}.mat";
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            Shader s = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            if (mat == null)
+            {
+                mat = new Material(s);
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            else
+            {
+                mat.shader = s;
+            }
+
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", color);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
+            if (emission.HasValue)
+            {
+                mat.EnableKeyword("_EMISSION");
+                if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", emission.Value);
+            }
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
         private static void SpawnQuestNpc(
             Transform parent, Terrain terrain, SpatialPlacementUtility.ClearanceTracker clearance,
             UrpMaterialConverter.MaterialPalette palette,
@@ -3121,7 +3608,8 @@ namespace Gamora.LastSignal.EditorTools
 
             NpcCharacterVisual vis = npc.AddComponent<NpcCharacterVisual>();
             vis.Configure(role, optionalPrefab);
-            UrpMaterialConverter.EnsureUrpMaterials(npc, palette.CanvasTarp);
+            UrpMaterialConverter.EnsureUrpMaterials(npc, null);
+            ApplyIdleControllerToNpc(npc);
 
             NpcQuestGiver qg = npc.AddComponent<NpcQuestGiver>();
             qg.Configure(npcName, quests);
@@ -3164,7 +3652,8 @@ namespace Gamora.LastSignal.EditorTools
 
             NpcCharacterVisual vis = trader.AddComponent<NpcCharacterVisual>();
             vis.Configure(NpcRoleStyle.MerchantTrader, optionalNpcPrefab);
-            UrpMaterialConverter.EnsureUrpMaterials(trader, palette.CanvasTarp);
+            UrpMaterialConverter.EnsureUrpMaterials(trader, null);
+            ApplyIdleControllerToNpc(trader);
 
             NpcTrader nt = trader.AddComponent<NpcTrader>();
             nt.Configure("Merchant Nolant");
@@ -3293,49 +3782,119 @@ namespace Gamora.LastSignal.EditorTools
             col.size = new Vector3(2.4f, 1.9f, 2.2f);
 
             IronFurnaceStation station = root.AddComponent<IronFurnaceStation>();
-            station.Configure(ghost, built, fireVfx, lt);
+            station.Configure(ghost, built, fireVfx, lt, builtByDefault: true);
         }
 
-        private static void SpawnIronOreVein(Transform parent, Terrain terrain, UrpMaterialConverter.MaterialPalette palette, string name, float x, float z, float yaw)
+        private static void SpawnIronOreVein(
+            Transform parent, Terrain terrain, UrpMaterialConverter.MaterialPalette palette,
+            string name, float x, float z, float yaw, string prefabPath, string displayName, int bonusCoins, Color glow)
         {
             float y = SpatialPlacementUtility.SampleSurfaceY(terrain, x, z);
             GameObject vein = new GameObject(name);
             vein.transform.SetParent(parent, false);
             vein.transform.position = new Vector3(x, y, z);
             vein.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            BuildOreVeinContents(vein, prefabPath, displayName, hits: 3, yieldOre: 2, bonusCoins: bonusCoins, glow: glow);
+        }
 
-            GameObject vis = new GameObject("OreVisual");
-            vis.transform.SetParent(vein.transform, false);
-            Material oreGlow = palette.LighthouseSlots != null && palette.LighthouseSlots.Length > 4 ? palette.LighthouseSlots[4] : palette.FishBodyA;
-            GameObject rb = CreateVisualBox(vis.transform, "RockBase", new Vector3(0f, 0.42f, 0f), new Vector3(1.25f, 0.95f, 1.15f), palette.GeneratorMetal);
-            rb.transform.localRotation = Quaternion.Euler(12f, 18f, -8f);
-            GameObject oa = CreateVisualBox(vis.transform, "OreNuggetA", new Vector3(0.32f, 0.76f, 0.18f), new Vector3(0.38f, 0.42f, 0.36f), oreGlow);
-            oa.transform.localRotation = Quaternion.Euler(28f, 10f, 25f);
-            GameObject ob = CreateVisualBox(vis.transform, "OreNuggetB", new Vector3(-0.34f, 0.65f, -0.22f), new Vector3(0.32f, 0.35f, 0.32f), oreGlow);
-            ob.transform.localRotation = Quaternion.Euler(-18f, 45f, 15f);
+        private static Vector3 BuildAnimalIslandMountainsAndCave(
+            Transform parent, Terrain terrain, SpatialPlacementUtility.ClearanceTracker clearance,
+            UrpMaterialConverter.MaterialPalette palette)
+        {
+            const string MineBase = "Assets/Mine/Prefabs/Base/";
+            const string MineRocks = "Assets/Mine/Prefabs/Rocks/";
 
-            SphereCollider col = vein.AddComponent<SphereCollider>();
-            col.center = new Vector3(0f, 0.55f, 0f);
-            col.radius = 1.05f;
-            vein.AddComponent<IronOreNode>();
+            GameObject root = new GameObject("AnimalIsland_MountainsAndCave");
+            root.transform.SetParent(parent, false);
+
+            // Craggy rocky boulders crowning the 3 sculpted mountain peaks (-135,135), (-144,104), (-104,143)
+            (float x, float z, float scale, float yaw)[] mountainCrags =
+            {
+                (-135f, 135f, 2.6f,  25f),
+                (-139f, 131f, 2.1f, 110f),
+                (-130f, 139f, 2.0f, 210f),
+                (-144f, 104f, 2.3f,  55f),
+                (-141f, 112f, 1.8f, 145f),
+                (-104f, 143f, 2.4f,  80f),
+                (-111f, 141f, 1.9f, 295f),
+                (-122f, 138f, 2.2f,  15f)
+            };
+            for (int i = 0; i < mountainCrags.Length; i++)
+            {
+                var c = mountainCrags[i];
+                float cy = SpatialPlacementUtility.SampleSurfaceY(terrain, c.x, c.z);
+                string rockPath = (i % 2 == 0) ? (MineRocks + "Rock2.prefab") : (MineRocks + "Rock1.prefab");
+                GameObject crag = PlaceMinePiece(rockPath, root.transform, $"MountainCrag_{i + 1}",
+                    new Vector3(c.x, cy + 0.6f, c.z), Quaternion.Euler(0f, c.yaw, 0f), Vector3.one * c.scale, addMeshCollider: true);
+                if (crag != null) crag.transform.position = new Vector3(c.x, cy + 0.6f, c.z);
+            }
+
+            // Tiger Cave nestled against the NW mountain base at (-118, +118) facing SE (+X, -Z) toward the meadow
+            float caveY = SpatialPlacementUtility.SampleSurfaceY(terrain, -118f, 118f);
+            GameObject cave = new GameObject("Tiger_MountainCave");
+            cave.transform.SetParent(root.transform, false);
+            cave.transform.position = new Vector3(-118f, caveY, 118f);
+            cave.transform.rotation = Quaternion.Euler(0f, -45f, 0f); // +Z points NW (-X, +Z) into the mountain
+
+            // Wide rocky cavern interior (scaled 0.85 -> ~5.3m wide, 4.5m tall, 10.2m deep)
+            PlaceMinePiece(MineBase + "Tunnel3.prefab", cave.transform, "TigerCave_CavernShell",
+                new Vector3(0f, 0.05f, 5.1f), Quaternion.identity, Vector3.one * 0.85f, addMeshCollider: true);
+
+            // Natural rock boulders encasing the cave mouth, flanks, roof, and rear wall
+            Vector3[] caveRocks =
+            {
+                new Vector3(-3.8f, 1.2f,  1.2f),
+                new Vector3( 3.8f, 1.2f,  1.2f),
+                new Vector3(-4.2f, 1.4f,  5.5f),
+                new Vector3( 4.2f, 1.4f,  5.5f),
+                new Vector3( 0.0f, 4.4f,  1.6f),
+                new Vector3(-1.4f, 4.5f,  5.2f),
+                new Vector3( 1.4f, 4.5f,  5.2f),
+                new Vector3(-1.8f, 1.5f, 10.6f),
+                new Vector3( 0.0f, 1.8f, 10.8f),
+                new Vector3( 1.8f, 1.5f, 10.6f),
+                new Vector3( 0.0f, 3.6f, 10.4f)
+            };
+            for (int i = 0; i < caveRocks.Length; i++)
+            {
+                string rp = (i % 3 == 0) ? (MineRocks + "Rock1.prefab") : (MineRocks + "Rock2.prefab");
+                PlaceMinePiece(rp, cave.transform, $"TigerCave_Rock_{i + 1}",
+                    caveRocks[i], Quaternion.Euler(i * 12f, i * 52f, 0f), Vector3.one * 1.15f, addMeshCollider: true);
+            }
+
+            // Atmospheric flickering torch light at cave mouth so player spots the Tiger Cave from the meadow
+            GameObject caveTorch = new GameObject("TigerCave_MouthLight");
+            caveTorch.transform.SetParent(cave.transform, false);
+            caveTorch.transform.localPosition = new Vector3(1.9f, 1.6f, 0.6f);
+            Light lt = caveTorch.AddComponent<Light>();
+            lt.type = LightType.Point;
+            lt.color = new Color(1f, 0.54f, 0.22f);
+            lt.range = 11f;
+            lt.intensity = 2.6f;
+
+            Vector3 tigerWorld = cave.transform.TransformPoint(new Vector3(0f, 0.05f, 4.4f));
+            tigerWorld.y = SpatialPlacementUtility.SampleSurfaceY(terrain, tigerWorld.x, tigerWorld.z);
+            clearance.Reserve(new Vector3(-121f, caveY, 121f), 9.5f, "Tiger_MountainCave");
+            return tigerWorld;
         }
 
         private static void SpawnWildAnimal(
             Transform parent, Terrain terrain, AnimalSpecies species, float x, float z,
-            Vector3 zoneCenter, float leashRad, GameObject optionalPrefab, int index)
+            Vector3 zoneCenter, float leashRad, GameObject optionalPrefab, int index, bool stayInCave = false)
         {
             float y = SpatialPlacementUtility.SampleSurfaceY(terrain, x, z);
             GameObject go = new GameObject($"Wild_{species}_{index}");
             go.transform.SetParent(parent, false);
             go.transform.position = new Vector3(x, y, z);
-            go.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+            go.transform.rotation = Quaternion.Euler(0f, stayInCave ? 135f : Random.Range(0f, 360f), 0f);
 
             WildAnimalAI ai = go.AddComponent<WildAnimalAI>();
-            ai.Configure(species, zoneCenter, leashRad, optionalPrefab);
+            ai.Configure(species, zoneCenter, leashRad, optionalPrefab, stayInCave);
+            UrpMaterialConverter.EnsureUrpMaterials(go, null);
         }
 
         private static void ScatterArchipelagoFoliage(
-            Transform parent, Terrain terrain, UrpMaterialConverter.MaterialPalette palette,
+            Transform parent, Terrain terrain, SpatialPlacementUtility.ClearanceTracker clearance, UrpMaterialConverter.MaterialPalette palette,
             float cx, float cz, float spread, int treeCount, bool includeChoppable)
         {
             for (int i = 0; i < treeCount; i++)
@@ -3344,13 +3903,18 @@ namespace Gamora.LastSignal.EditorTools
                 float dist = spread * (0.45f + (i % 3) * 0.18f);
                 float px = cx + Mathf.Cos(ang) * dist;
                 float pz = cz + Mathf.Sin(ang) * dist;
+                if (clearance != null && clearance.HasOverlap(px, pz, 2.8f, out _)) continue;
                 float y = SpatialPlacementUtility.SampleSurfaceY(terrain, px, pz);
                 if (y < 0.9f) continue;
 
                 string palmPath = YughuesPalms[i % YughuesPalms.Length];
                 GameObject palm = SpatialPlacementUtility.PlaceGroundedModel(
                     palmPath, parent, $"ArchPalm_{Mathf.RoundToInt(cx)}_{i}", null, px, pz, i * 67f,
-                    targetHeight: 6.4f, sinkOffset: 0.12f, fallbackMat: palette.NvPalmBark);
+                    targetHeight: 6.4f, sinkOffset: 0.12f, fallbackMat: palette.YughuesPalm);
+                if (palm != null)
+                {
+                    UrpMaterialConverter.ApplySlotMaterials(palm, new[] { palette.YughuesPalm });
+                }
                 if (palm != null && includeChoppable && (i % 2 == 0))
                 {
                     CapsuleCollider cap = palm.AddComponent<CapsuleCollider>();

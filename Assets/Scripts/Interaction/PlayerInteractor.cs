@@ -60,6 +60,8 @@ namespace Gamora.LastSignal
                 bool ePressed = ReadInteractPressed();
                 bool atkPressed = ReadAttackPressed();
                 bool canSwingHit = currentTarget is WoodenCrateInteractable ||
+                                   currentTarget is IronOreNode ||
+                                   currentTarget is MangoTreeInteractable ||
                                    (currentTarget is ChoppableTree && HasSwordEquipped());
                 if (ePressed || (atkPressed && canSwingHit))
                 {

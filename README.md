@@ -103,9 +103,9 @@ Large third-party environment texture/foliage packs (`FreeIslandCollection`, `Yu
 6. **LowPolyFish & Island Assets URP (`LowPolyFish`, `IslandAssetsURP`)** — Underwater lagoon fish schools and extra URP island rocks/foliage.
 7. **Stylized NPC - Peasant Nolant (`Assets/Stylized NPC - Peasant Nolant/`), Effort Sounds Male (`Assets/NPC or Player/`), & NPC Merchants Voice Pack (`Assets/NPC Merchants/`):**
    - Download & import via Unity Asset Store Package Manager (`My Assets`); click **`LAST SIGNAL > Build Full Game Scene (Recommended)`** to attach **Peasant Nolant (Blue / Yellow / Green / Brown)** to all Quest & Merchant NPCs plus real voiced dialogue & combat effort sounds!
-8. **Optional Free Wild Animal Asset Store Packs (Auto-Swap Ready!):**
-   - **Wild Animals (`Assets/Art/Characters/Animals/`):** *Quirky Series - Animals Lite* or *Low Poly Animals Lite (Boar / Deer)* — Drop prefabs/FBXs with `Boar` or `Deer` in the filename inside `Assets/Art/Characters/Animals/` and rebuild the scene to auto-swap wildlife visuals!
-5. **Optional Extra Packs to Make It Even Better:**
+8. **Mine (`Assets/Mine/` — *Gregory Seguru: Mine*, Free)** & **Animals FREE - Animated Low Poly (`Assets/ithappy/` — *ithappy*, Free):**
+   - Download & import via Unity Asset Store Package Manager (`My Assets`); click **`LAST SIGNAL > Build Playable Island Scene`** to wire the zigzag Mine complex, Ore veins, Mountains, Tiger Cave, Hens, Cave Tiger, and Tameable/Boat-Carriable Horses!
+9. **Optional Extra Packs to Make It Even Better:**
    - **Survivor Camp & Shelter Props (FBX)** — Tents, canvas shelters, rusted oil drums, corrugated metal sheets, wooden crates/pallets, or a washed-up wooden boat/raft.
    - **3D Tropical Foliage, Bushes & Cliff Rocks (FBX)** — *Low Poly Tropical Island Lite* (ID `242437`), *Stylized Oasis* (ID `194606`), or *Toon Tropical Lite* (ID `421052`).
    - **Industrial Diesel Generator Model (FBX)** — Search Fab / Asset Store for *"Industrial Generator Free"* to swap onto the `Generator` object while keeping `GeneratorStation.cs` and `BoxCollider` attached.

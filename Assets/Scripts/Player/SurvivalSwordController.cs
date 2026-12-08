@@ -50,9 +50,17 @@ namespace Gamora.LastSignal
         private SwordFightingStyle currentStyle = SwordFightingStyle.Duelist;
 
         public bool HasSword => hasSword;
+        public bool HasPickaxe { get; private set; }
         public bool IsSwinging => swingActive;
         public float DamageMultiplier { get; private set; } = 1f;
         public SwordFightingStyle CurrentStyle => currentStyle;
+
+        public void UnlockPickaxe()
+        {
+            HasPickaxe = true;
+            ProceduralSfx.PlayAtPoint("upgrade", transform.position, 0.8f);
+            ProceduralVfxFactory.SpawnPickupSparkle(transform.position + transform.forward * 0.7f, new Color(1f, 0.82f, 0.25f, 0.95f));
+        }
 
         public string StyleDisplayLabel => currentStyle switch
         {
@@ -521,12 +529,12 @@ namespace Gamora.LastSignal
             for (int i = 0; i < nearCols.Length; i++)
             {
                 WildAnimalAI animal = nearCols[i].GetComponentInParent<WildAnimalAI>();
-                if (animal != null && !animal.IsDead && !hitAnimals.Contains(animal)) hitAnimals.Add(animal);
+                if (animal != null && !animal.IsDead && !animal.IsTamed && !hitAnimals.Contains(animal)) hitAnimals.Add(animal);
             }
             for (int i = 0; i < hits.Length; i++)
             {
                 WildAnimalAI animal = hits[i].collider.GetComponentInParent<WildAnimalAI>();
-                if (animal != null && !animal.IsDead && !hitAnimals.Contains(animal)) hitAnimals.Add(animal);
+                if (animal != null && !animal.IsDead && !animal.IsTamed && !hitAnimals.Contains(animal)) hitAnimals.Add(animal);
             }
             if (hitAnimals.Count > 0)
             {
@@ -538,13 +546,21 @@ namespace Gamora.LastSignal
                 return;
             }
 
-            // Mineable Iron Ore veins & destructible props
-            if (Physics.Raycast(origin, forward, out RaycastHit envHit, reach, ~0, QueryTriggerInteraction.Ignore))
+            // Mineable Iron Ore veins, Mango Trees & destructible props
+            float mineReach = reach + 1.4f;
+            if (Physics.Raycast(origin, forward, out RaycastHit envHit, mineReach, ~0, QueryTriggerInteraction.Collide))
             {
                 IronOreNode ore = envHit.collider.GetComponentInParent<IronOreNode>();
                 if (ore != null && interactor != null && ore.CanInteract(interactor))
                 {
                     ore.Interact(interactor);
+                    return;
+                }
+
+                MangoTreeInteractable mangoTree = envHit.collider.GetComponentInParent<MangoTreeInteractable>();
+                if (mangoTree != null && interactor != null && mangoTree.CanInteract(interactor))
+                {
+                    mangoTree.Interact(interactor);
                     return;
                 }
 
@@ -562,6 +578,18 @@ namespace Gamora.LastSignal
                     {
                         tree.Interact(interactor);
                         if (!tree.IsChopped && tree.CanInteract(interactor)) tree.Interact(interactor);
+                    }
+                }
+            }
+            else
+            {
+                for (int i = 0; i < hits.Length; i++)
+                {
+                    IronOreNode ore = hits[i].collider.GetComponentInParent<IronOreNode>();
+                    if (ore != null && interactor != null && ore.CanInteract(interactor))
+                    {
+                        ore.Interact(interactor);
+                        return;
                     }
                 }
             }

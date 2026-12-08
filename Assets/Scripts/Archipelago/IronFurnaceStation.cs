@@ -10,6 +10,7 @@ namespace Gamora.LastSignal
     public class IronFurnaceStation : MonoBehaviour, IInteractable
     {
         [Header("Build Recipe")]
+        [SerializeField] private bool startBuilt = true;
         [SerializeField] private int buildWoodCost = 3;
         [SerializeField] private int buildOreCost = 2;
 
@@ -36,9 +37,9 @@ namespace Gamora.LastSignal
                 }
 
                 InventorySystem inv = FindAnyObjectByType<InventorySystem>();
-                if (inv != null && inv.HasItem(ItemId.IronOre, 2) && inv.HasItem(ItemId.Wood, 1))
+                if (inv != null && inv.HasItem(ItemId.IronOre, 2))
                 {
-                    return "Smelt 2 Iron Ore + 1 Wood → +2 Iron Ingots [E]";
+                    return "Smelt 2 Iron Ore → +2 Iron Ingots [E]";
                 }
 
                 if (inv != null && (inv.HasItem(ItemId.RawFish) || inv.HasItem(ItemId.RawMeat)))
@@ -46,12 +47,14 @@ namespace Gamora.LastSignal
                     return "Roast Raw Fish / Meat in Furnace [E]";
                 }
 
-                return "Iron Furnace Ready (Need 2 Iron Ore + 1 Wood to Smelt)";
+                return "Iron Blast Furnace Ready (Mine 2 Iron Ore to Smelt Ingots)";
             }
         }
 
-        public void Configure(GameObject ghost, GameObject built, GameObject fireVfx, Light lightRef)
+        public void Configure(GameObject ghost, GameObject built, GameObject fireVfx, Light lightRef, bool builtByDefault = true)
         {
+            startBuilt = builtByDefault;
+            isBuilt = startBuilt;
             ghostRoot = ghost;
             builtRoot = built;
             furnaceFireRoot = fireVfx;
@@ -73,6 +76,7 @@ namespace Gamora.LastSignal
 
         private void Awake()
         {
+            isBuilt = startBuilt;
             if (ghostRoot == null) ghostRoot = transform.Find("FurnaceGhost")?.gameObject;
             if (builtRoot == null) builtRoot = transform.Find("FurnaceBuilt")?.gameObject;
             if (furnaceFireRoot == null && builtRoot != null) furnaceFireRoot = builtRoot.transform.Find("FurnaceFire")?.gameObject;
@@ -161,18 +165,21 @@ namespace Gamora.LastSignal
                 return;
             }
 
-            if (inv.HasItem(ItemId.IronOre, 2) && inv.HasItem(ItemId.Wood, 1))
+            if (inv.HasItem(ItemId.IronOre, 2))
             {
                 inv.RemoveItemAmount(ItemId.IronOre, 2);
-                inv.RemoveItemAmount(ItemId.Wood, 1);
-                inv.AddItemAmount(ItemId.IronIngot, 2);
+                bool usedWood = inv.HasItem(ItemId.Wood, 1);
+                if (usedWood) inv.RemoveItemAmount(ItemId.Wood, 1);
+                int ingotsOut = usedWood ? 3 : 2;
+                inv.AddItemAmount(ItemId.IronIngot, ingotsOut);
 
                 ProceduralSfx.PlayAtPoint("anvil", transform.position, 0.85f);
                 ProceduralVfxFactory.SpawnFireIgnitionFlash(transform.position + Vector3.up * 1.1f, 1.25f);
                 ProceduralVfxFactory.SpawnSwordImpactBurst(transform.position + Vector3.up * 1.2f);
                 FindAnyObjectByType<FirstPersonPlayerController>()?.AddCameraImpulse(-0.6f, 0f, 0.3f);
-                tracker?.NotifyIngotSmelted(2);
-                tracker?.ShowTransientMessage("Smelted +2 Iron Ingots! Deliver for contracts or sell to Merchant Priya (42g each)!", 3.2f);
+                tracker?.NotifyIngotSmelted(ingotsOut);
+                string bonusMsg = usedWood ? " (Coal+Wood Bonus!)" : "";
+                tracker?.ShowTransientMessage($"Smelted +{ingotsOut} Iron Ingots{bonusMsg}! Deliver to Smith Nolant or sell at Trading Post!", 3.2f);
                 return;
             }
 
@@ -188,7 +195,7 @@ namespace Gamora.LastSignal
                 return;
             }
 
-            tracker?.ShowTransientMessage("Need 2 Iron Ore + 1 Wood to smelt 2 Iron Ingots!", 2.5f);
+            tracker?.ShowTransientMessage("Mine 2 Iron Ore inside the Mine first, then press [E] to smelt Iron Ingots!", 2.5f);
         }
     }
 }

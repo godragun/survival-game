@@ -284,10 +284,11 @@ namespace Gamora.LastSignal
                 int ingots = inventory.GetCount(ItemId.IronIngot);
                 int meat = inventory.GetCount(ItemId.RawMeat) + inventory.GetCount(ItemId.CookedMeat);
                 int pelts = inventory.GetCount(ItemId.LeatherPelt);
+                int mangoes = inventory.GetCount(ItemId.Mango);
                 sb.Append($"Parts: {(hasFuse ? "[OK]" : "[  ]")} Fuse  |  {(hasCell ? "[OK]" : "[  ]")} Cell  |  {(hasMod ? "[OK]" : "[  ]")} Module  |  Wood: {wood}  |  Medkits: {medkits}  |  Coins: {coins}");
-                if (fish > 0 || ore > 0 || ingots > 0 || meat > 0 || pelts > 0)
+                if (fish > 0 || ore > 0 || ingots > 0 || meat > 0 || pelts > 0 || mangoes > 0)
                 {
-                    sb.Append($"    •    Fish:{fish}  Ore:{ore}  Ingots:{ingots}  Meat:{meat}  Pelts:{pelts}");
+                    sb.Append($"    •    Fish:{fish}  Ore:{ore}  Ingots:{ingots}  Meat:{meat}  Pelts:{pelts}  Mangoes:{mangoes}");
                 }
             }
             else

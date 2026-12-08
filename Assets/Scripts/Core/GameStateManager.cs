@@ -68,9 +68,21 @@ namespace Gamora.LastSignal
             }
 #endif
             // P or Esc toggles pause while exploring/transmitting; Esc also resumes from Pause.
-            // Mini-game Esc is owned by MiniGameOverlayController cancel.
-            if (currentState == GameState.MiniGame ||
-                currentState == GameState.Victory ||
+            // Mini-game Esc is owned by the active overlay, but if no overlay is open, recover safely!
+            if (currentState == GameState.MiniGame)
+            {
+                bool anyOverlayOpen =
+                    (NpcDialogueOverlay.Instance != null && NpcDialogueOverlay.Instance.IsOpen) ||
+                    (TraderShopOverlay.Instance != null && TraderShopOverlay.Instance.IsOpen) ||
+                    (MiniGameOverlayController.Instance != null && MiniGameOverlayController.Instance.IsOpen);
+                if (!anyOverlayOpen)
+                {
+                    ExitMiniGame(GameState.Exploring);
+                }
+                return;
+            }
+
+            if (currentState == GameState.Victory ||
                 currentState == GameState.GameOver)
             {
                 return;

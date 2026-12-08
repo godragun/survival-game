@@ -92,6 +92,7 @@ namespace Gamora.LastSignal.EditorTools
 
         public static MaterialPalette BuildPalette()
         {
+            ConvertedCache.Clear();
             EnsureFolder(GeneratedMatFolder);
 
             MaterialPalette p = new MaterialPalette
@@ -234,36 +235,139 @@ namespace Gamora.LastSignal.EditorTools
             EnsureFolder(GeneratedMatFolder);
             string safeName = "LS_Auto_" + source.name.Replace("/", "_").Replace("\\", "_").Replace(" ", "_");
             string path = $"{GeneratedMatFolder}/{safeName}.mat";
+
+            bool isParticleFire = (source.shader != null && source.shader.name.IndexOf("Particle", System.StringComparison.OrdinalIgnoreCase) >= 0) ||
+                                  source.name.Equals("Fire", System.StringComparison.OrdinalIgnoreCase);
+            Shader targetShader = isParticleFire
+                ? (Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Universal Render Pipeline/Unlit") ?? urpLit)
+                : urpLit;
+
             Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (mat == null)
             {
-                mat = new Material(urpLit);
+                mat = new Material(targetShader);
                 AssetDatabase.CreateAsset(mat, path);
             }
             else
             {
-                mat.shader = urpLit;
+                mat.shader = targetShader;
             }
 
             if (source.HasProperty("_MainTex") && source.GetTexture("_MainTex") != null)
             {
-                mat.SetTexture("_BaseMap", source.GetTexture("_MainTex"));
+                Texture tex = source.GetTexture("_MainTex");
+                Vector2 scale = source.GetTextureScale("_MainTex");
+                Vector2 offset = source.GetTextureOffset("_MainTex");
+                if (mat.HasProperty("_BaseMap"))
+                {
+                    mat.SetTexture("_BaseMap", tex);
+                    mat.SetTextureScale("_BaseMap", scale);
+                    mat.SetTextureOffset("_BaseMap", offset);
+                }
+                if (mat.HasProperty("_MainTex"))
+                {
+                    mat.SetTexture("_MainTex", tex);
+                    mat.SetTextureScale("_MainTex", scale);
+                    mat.SetTextureOffset("_MainTex", offset);
+                }
             }
 
             if (source.HasProperty("_Color"))
             {
                 Color c = source.GetColor("_Color");
-                if (c.maxColorComponent < 0.01f) c = new Color(0.55f, 0.55f, 0.55f, 1f);
-                mat.SetColor("_BaseColor", c);
+                if (c.maxColorComponent < 0.01f && c.a > 0.05f) c = Color.white;
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", c);
+                if (mat.HasProperty("_Color")) mat.SetColor("_Color", c);
             }
 
-            if (source.HasProperty("_BumpMap") && source.GetTexture("_BumpMap") != null)
+            if (isParticleFire)
+            {
+                if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+                if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 2f); // Additive
+                mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                mat.renderQueue = 3000;
+                EditorUtility.SetDirty(mat);
+                ConvertedCache[source] = mat;
+                return mat;
+            }
+
+            if (source.HasProperty("_BumpMap") && source.GetTexture("_BumpMap") != null && mat.HasProperty("_BumpMap"))
             {
                 mat.SetTexture("_BumpMap", source.GetTexture("_BumpMap"));
                 mat.EnableKeyword("_NORMALMAP");
+                if (source.HasProperty("_BumpScale") && mat.HasProperty("_BumpScale"))
+                {
+                    mat.SetFloat("_BumpScale", source.GetFloat("_BumpScale"));
+                }
             }
 
-            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.35f);
+            if (source.HasProperty("_MetallicGlossMap") && source.GetTexture("_MetallicGlossMap") != null && mat.HasProperty("_MetallicGlossMap"))
+            {
+                mat.SetTexture("_MetallicGlossMap", source.GetTexture("_MetallicGlossMap"));
+                mat.EnableKeyword("_METALLICSPECGLOSSMAP");
+            }
+
+            if (source.HasProperty("_Metallic") && mat.HasProperty("_Metallic"))
+            {
+                mat.SetFloat("_Metallic", source.GetFloat("_Metallic"));
+            }
+
+            if (mat.HasProperty("_Smoothness"))
+            {
+                float smooth = source.HasProperty("_Glossiness") ? source.GetFloat("_Glossiness") : 0.30f;
+                if (source.name.IndexOf("Nolant", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    smooth = Mathf.Min(smooth, 0.22f);
+                }
+                mat.SetFloat("_Smoothness", smooth);
+            }
+
+            if (source.HasProperty("_OcclusionMap") && source.GetTexture("_OcclusionMap") != null && mat.HasProperty("_OcclusionMap"))
+            {
+                mat.SetTexture("_OcclusionMap", source.GetTexture("_OcclusionMap"));
+                if (source.HasProperty("_OcclusionStrength") && mat.HasProperty("_OcclusionStrength"))
+                {
+                    mat.SetFloat("_OcclusionStrength", source.GetFloat("_OcclusionStrength"));
+                }
+            }
+
+            bool hasEmissive = source.IsKeywordEnabled("_EMISSION") ||
+                               (source.HasProperty("_EmissionMap") && source.GetTexture("_EmissionMap") != null) ||
+                               (source.HasProperty("_EmissionColor") && source.GetColor("_EmissionColor").maxColorComponent > 0.02f);
+            if (hasEmissive)
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                if (source.HasProperty("_EmissionMap") && source.GetTexture("_EmissionMap") != null && mat.HasProperty("_EmissionMap"))
+                {
+                    mat.SetTexture("_EmissionMap", source.GetTexture("_EmissionMap"));
+                }
+                if (source.HasProperty("_EmissionColor") && mat.HasProperty("_EmissionColor"))
+                {
+                    mat.SetColor("_EmissionColor", source.GetColor("_EmissionColor"));
+                }
+            }
+
+            if (source.HasProperty("_Mode"))
+            {
+                int mode = Mathf.RoundToInt(source.GetFloat("_Mode"));
+                if (mode == 1) // Cutout
+                {
+                    if (mat.HasProperty("_AlphaClip")) mat.SetFloat("_AlphaClip", 1f);
+                    if (source.HasProperty("_Cutoff") && mat.HasProperty("_Cutoff")) mat.SetFloat("_Cutoff", source.GetFloat("_Cutoff"));
+                    mat.EnableKeyword("_ALPHATEST_ON");
+                    mat.SetOverrideTag("RenderType", "TransparentCutout");
+                    mat.renderQueue = 2450;
+                }
+                else if (mode >= 2) // Fade / Transparent
+                {
+                    if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+                    mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                    mat.SetOverrideTag("RenderType", "Transparent");
+                    mat.renderQueue = 3000;
+                }
+            }
+
             EditorUtility.SetDirty(mat);
             ConvertedCache[source] = mat;
             return mat;

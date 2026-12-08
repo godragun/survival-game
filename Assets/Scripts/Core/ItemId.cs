@@ -20,6 +20,7 @@ namespace Gamora.LastSignal
         RawMeat = 12,
         CookedMeat = 13,
         LeatherPelt = 14,
-        Coin = 15
+        Coin = 15,
+        Mango = 16
     }
 }

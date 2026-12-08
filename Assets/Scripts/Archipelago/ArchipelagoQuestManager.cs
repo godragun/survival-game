@@ -91,7 +91,7 @@ namespace Gamora.LastSignal
             {
                 id = ArchipelagoQuestId.SmeltIronContract,
                 title = "Forge 2 Iron Ingots",
-                description = "Sail South-East to Iron Ridge, mine Iron Ore, build the Iron Furnace, and smelt 2 Iron Ingots.",
+                description = "Sail South-East to Iron Ridge, mine Iron Ore inside the Mine, and smelt 2 Iron Ingots at the Iron Furnace.",
                 targetCount = 2,
                 rewardCoins = 95,
                 bonusItem = ItemId.Medkit,
@@ -100,8 +100,8 @@ namespace Gamora.LastSignal
             Register(new ArchipelagoContract
             {
                 id = ArchipelagoQuestId.HuntWildlifeContract,
-                title = "Hunt 3 Wild Island Beasts",
-                description = "Sail North-West to Wilds Hunting Island and hunt 3 Boars or Deer for Meat & Pelts.",
+                title = "Hunt 3 Wild Island Animals",
+                description = "Sail North-West to Wilds Mountain Island — hunt Hens or the Cave Tiger for Meat & Pelts (or tame a Horse!).",
                 targetCount = 3,
                 rewardCoins = 85,
                 bonusItem = ItemId.CookedMeat,

@@ -40,6 +40,23 @@ namespace Gamora.LastSignal
             BuildIfNeeded();
         }
 
+        private void Start()
+        {
+            if (visualRoot != null)
+            {
+                Animator anim = visualRoot.GetComponentInChildren<Animator>(true);
+                if (anim != null)
+                {
+                    anim.applyRootMotion = false;
+                    int idleHash = Animator.StringToHash("metarig|Idle");
+                    if (anim.HasState(0, idleHash))
+                    {
+                        anim.Play(idleHash, 0, Random.value);
+                    }
+                }
+            }
+        }
+
         private void Update()
         {
             FirstPersonPlayerController player = FindAnyObjectByType<FirstPersonPlayerController>();
@@ -109,6 +126,10 @@ namespace Gamora.LastSignal
                 spawned.name = "NpcVisual";
                 Collider[] cols = spawned.GetComponentsInChildren<Collider>(true);
                 for (int i = 0; i < cols.Length; i++) if (cols[i] != null) Destroy(cols[i]);
+                Animator anim = spawned.GetComponentInChildren<Animator>(true);
+                if (anim != null) anim.applyRootMotion = false;
+                SkinnedMeshRenderer[] smrs = spawned.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                for (int i = 0; i < smrs.Length; i++) if (smrs[i] != null) smrs[i].updateWhenOffscreen = true;
                 NormalizeToGround(spawned, 1.82f);
                 visualRoot = spawned.transform;
             }

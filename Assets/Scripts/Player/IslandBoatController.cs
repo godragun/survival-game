@@ -44,8 +44,12 @@ namespace Gamora.LastSignal
         private float currentSpeed;
         private float currentTurnRate;
         private float wakeSplashTimer;
+        private Transform horseCargoPoint;
+        private WildAnimalAI carriedHorse;
 
         public bool IsOccupied => occupied;
+        public bool HasCarriedHorse => carriedHorse != null && !carriedHorse.IsDead;
+        public Transform HorseCargoPoint => EnsureHorseCargoPoint();
         public float MotorSpeedMultiplier { get; private set; } = 1f;
 
         public void UpgradeMotor(float multiplier)
@@ -198,10 +202,63 @@ namespace Gamora.LastSignal
 
             if (hullCollider != null) hullCollider.enabled = false;
 
+            // Automatically load any nearby following Tamed Horse onto the boat!
+            if (!HasCarriedHorse)
+            {
+                WildAnimalAI[] animals = FindObjectsByType<WildAnimalAI>(FindObjectsSortMode.None);
+                for (int i = 0; i < animals.Length; i++)
+                {
+                    WildAnimalAI a = animals[i];
+                    if (a != null && !a.IsDead && a.Species == AnimalSpecies.Horse && a.IsTamed && a.IsFollowing && !a.IsOnBoat)
+                    {
+                        if (HorizontalDistance(a.transform.position, transform.position) <= 11f)
+                        {
+                            TryLoadHorse(a);
+                            break;
+                        }
+                    }
+                }
+            }
+
             ProceduralSfx.PlayAtPoint("pickup", transform.position, 0.55f);
             ProceduralVfxFactory.SpawnWaterSplash(transform.position + transform.forward * 1.1f, 0.75f);
+            string horseCue = HasCarriedHorse ? " (Tamed Horse aboard!)" : "";
             FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage(
-                "Boat boarded! W/S Drive Forward/Back  |  A/D Steer  |  Space Boost  |  [E] Exit", 3.2f);
+                $"Boat boarded{horseCue}! W/S Drive  |  A/D Steer  |  Space Boost  |  [E] Exit", 3.2f);
+        }
+
+        public bool TryLoadHorse(WildAnimalAI horse)
+        {
+            if (horse == null || horse.IsDead || horse.Species != AnimalSpecies.Horse || !horse.IsTamed || HasCarriedHorse)
+            {
+                return false;
+            }
+
+            carriedHorse = horse;
+            horse.BoardBoat(this);
+            ProceduralSfx.PlayAtPoint("pickup", transform.position, 0.65f);
+            ProceduralVfxFactory.SpawnPickupSparkle(HorseCargoPoint.position + Vector3.up * 0.4f, new Color(0.35f, 1f, 0.65f, 0.95f));
+            FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage(
+                "Tamed Horse loaded onto your Boat! Sail anywhere and disembark [E] to bring it ashore.", 3.2f);
+            return true;
+        }
+
+        private Transform EnsureHorseCargoPoint()
+        {
+            if (horseCargoPoint != null) return horseCargoPoint;
+            Transform existing = transform.Find("HorseCargoPoint");
+            if (existing != null)
+            {
+                horseCargoPoint = existing;
+                return horseCargoPoint;
+            }
+
+            GameObject go = new GameObject("HorseCargoPoint");
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(0.36f, 0.28f, 0.95f);
+            go.transform.localRotation = Quaternion.Euler(0f, 12f, 0f);
+            horseCargoPoint = go.transform;
+            return horseCargoPoint;
         }
 
         private void Disembark()
@@ -214,6 +271,18 @@ namespace Gamora.LastSignal
             boardedPlayer.transform.position = exitPos;
             boardedPlayer.transform.rotation = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
             boardedPlayer.SetBoatRiding(false);
+
+            if (carriedHorse != null)
+            {
+                Vector3 horsePos = exitPos + transform.right * 1.45f;
+                Terrain t = Terrain.activeTerrain;
+                if (t != null)
+                {
+                    horsePos.y = t.SampleHeight(horsePos) + t.transform.position.y;
+                }
+                carriedHorse.DisembarkBoat(horsePos);
+                carriedHorse = null;
+            }
 
             if (boardedCc != null) boardedCc.enabled = true;
             if (hullCollider != null) hullCollider.enabled = true;

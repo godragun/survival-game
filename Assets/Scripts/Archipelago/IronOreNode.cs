@@ -4,25 +4,41 @@ using UnityEngine;
 namespace Gamora.LastSignal
 {
     /// <summary>
-    /// Mineable metallic Iron Ore vein on Iron Ridge Island.
-    /// Strike 3 times with the Survival Sword [Click] or [E] to harvest Iron Ore.
-    /// Regenerates cleanly after a short cooldown so you never run out of ore.
+    /// Mineable metallic Iron Ore / Crystal vein on Iron Ridge Island & inside the Mine.
+    /// Strike with [Click] or [E] to harvest Iron Ore (and bonus Gold Coins on Crystal veins).
+    /// Picking up the Miner's Pickaxe doubles mining speed and adds +1 bonus Ore per vein!
     /// </summary>
     public class IronOreNode : MonoBehaviour, IInteractable
     {
+        [SerializeField] private string veinDisplayName = "Iron Ore";
         [SerializeField] private int maxHits = 3;
         [SerializeField] private int oreYield = 2;
-        [SerializeField] private float respawnSeconds = 26f;
+        [SerializeField] private int bonusCoins = 0;
+        [SerializeField] private float respawnSeconds = 24f;
+        [SerializeField] private Color sparkleColor = new Color(0.95f, 0.62f, 0.25f, 0.95f);
 
         private int remainingHits;
         private bool depleted;
+        private int lastHitFrame = -1;
         private Transform visualRoot;
         private Vector3 baseScale = Vector3.one;
         private Quaternion baseRotation = Quaternion.identity;
 
+        public bool IsDepleted => depleted;
+
         public string InteractionPrompt => depleted
-            ? "Ore Vein Depleted (Regenerating)"
-            : $"Mine Iron Ore [Click / E] ({remainingHits}/{maxHits})";
+            ? $"{veinDisplayName} Vein Depleted (Regenerating)"
+            : $"Mine {veinDisplayName} [Click / E] ({remainingHits}/{maxHits})";
+
+        public void Configure(string displayName, int hits = 3, int yieldOre = 2, int coins = 0, Color? glowColor = null)
+        {
+            if (!string.IsNullOrEmpty(displayName)) veinDisplayName = displayName;
+            maxHits = Mathf.Max(1, hits);
+            remainingHits = maxHits;
+            oreYield = Mathf.Max(1, yieldOre);
+            bonusCoins = Mathf.Max(0, coins);
+            if (glowColor.HasValue) sparkleColor = glowColor.Value;
+        }
 
         private void Awake()
         {
@@ -37,6 +53,8 @@ namespace Gamora.LastSignal
         public void Interact(PlayerInteractor interactor)
         {
             if (depleted || interactor == null) return;
+            if (lastHitFrame == Time.frameCount) return;
+            lastHitFrame = Time.frameCount;
 
             SurvivalSwordController sword = interactor.GetComponentInChildren<SurvivalSwordController>();
             if (sword != null && !sword.IsSwinging && sword.HasSword)
@@ -44,13 +62,17 @@ namespace Gamora.LastSignal
                 sword.TriggerSwing();
             }
 
-            remainingHits--;
-            ProceduralSfx.PlayAtPoint("anvil", transform.position + Vector3.up * 0.5f, 0.7f);
-            ProceduralVfxFactory.SpawnSwordImpactBurst(transform.position + Vector3.up * 0.55f);
-            ProceduralVfxFactory.SpawnWoodDustBurst(transform.position + Vector3.up * 0.4f);
+            bool hasPickaxe = sword != null && sword.HasPickaxe;
+            int hitPower = hasPickaxe ? 2 : 1;
+            remainingHits = Mathf.Max(0, remainingHits - hitPower);
+
+            Vector3 vfxPos = transform.position + Vector3.up * 0.65f;
+            ProceduralSfx.PlayAtPoint("anvil", vfxPos, 0.78f);
+            ProceduralVfxFactory.SpawnSwordImpactBurst(vfxPos);
+            ProceduralVfxFactory.SpawnWoodDustBurst(vfxPos - Vector3.up * 0.2f);
             FindAnyObjectByType<GameHUD>()?.TriggerHitmarker(isKill: remainingHits <= 0);
             FindAnyObjectByType<FirstPersonPlayerController>()?.AddCameraImpulse(-1.15f, Random.Range(-0.7f, 0.7f), 0.7f);
-            GameStateManager.Instance?.TriggerHitstop(remainingHits <= 0 ? 0.036f : 0.024f);
+            GameStateManager.Instance?.TriggerHitstop(remainingHits <= 0 ? 0.036f : 0.022f);
 
             if (remainingHits > 0)
             {
@@ -60,15 +82,23 @@ namespace Gamora.LastSignal
             }
 
             depleted = true;
+            int totalOre = oreYield + (hasPickaxe ? 1 : 0);
+            int totalCoins = bonusCoins > 0 ? bonusCoins + (hasPickaxe ? Mathf.Max(5, bonusCoins / 2) : 0) : 0;
+
             if (interactor.Inventory != null)
             {
-                interactor.Inventory.AddItemAmount(ItemId.IronOre, oreYield);
+                interactor.Inventory.AddItemAmount(ItemId.IronOre, totalOre);
+                if (totalCoins > 0)
+                {
+                    interactor.Inventory.AddItemAmount(ItemId.Coin, totalCoins);
+                }
             }
 
-            ProceduralSfx.PlayAtPoint("pickup", transform.position + Vector3.up * 0.5f, 0.75f);
-            ProceduralVfxFactory.SpawnPickupSparkle(transform.position + Vector3.up * 0.6f, new Color(0.95f, 0.62f, 0.25f, 0.95f));
+            ProceduralSfx.PlayAtPoint("pickup", vfxPos, 0.75f);
+            ProceduralVfxFactory.SpawnPickupSparkle(vfxPos, sparkleColor);
+            string coinPart = totalCoins > 0 ? $" & +{totalCoins} Gold Coins" : string.Empty;
             FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage(
-                $"Mined +{oreYield} Iron Ore! Smelt into Ingots at the Iron Furnace.", 2.8f);
+                $"Mined +{totalOre} Iron Ore{coinPart} from {veinDisplayName}! Smelt Ore at the Iron Furnace.", 3.0f);
 
             StopAllCoroutines();
             StartCoroutine(DepleteAndRegenerateRoutine());

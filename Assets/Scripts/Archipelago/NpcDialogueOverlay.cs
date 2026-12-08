@@ -126,14 +126,16 @@ namespace Gamora.LastSignal
 
         public void Close(bool silent)
         {
-            if (!isOpen && backdrop != null && !backdrop.activeSelf) return;
+            bool wasOpen = isOpen || (backdrop != null && backdrop.activeSelf);
             isOpen = false;
             if (backdrop != null) backdrop.SetActive(false);
+            if (!wasOpen) return;
+
             if (!silent)
             {
                 VoiceAndEffortAudio.PlayNpcFarewell(speakerPos);
             }
-            if (!silent && GameStateManager.Instance != null && GameStateManager.Instance.IsInMiniGame)
+            if (GameStateManager.Instance != null && GameStateManager.Instance.IsInMiniGame)
             {
                 GameStateManager.Instance.ExitMiniGame(GameState.Exploring);
             }

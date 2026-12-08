@@ -156,7 +156,7 @@ namespace Gamora.LastSignal
             }
 
             WildAnimalAI animal = collision.collider.GetComponentInParent<WildAnimalAI>();
-            if (animal != null && !animal.IsDead)
+            if (animal != null && !animal.IsDead && !animal.IsTamed)
             {
                 animal.TakeHit(60f, transform.position);
                 FindAnyObjectByType<GameHUD>()?.TriggerHitmarker(isKill: animal.IsDead);

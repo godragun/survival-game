@@ -133,14 +133,16 @@ namespace Gamora.LastSignal
 
         public void CloseShop(bool silent)
         {
-            if (!isOpen && backdrop != null && !backdrop.activeSelf) return;
+            bool wasOpen = isOpen || (backdrop != null && backdrop.activeSelf);
             isOpen = false;
             if (backdrop != null) backdrop.SetActive(false);
+            if (!wasOpen) return;
+
             if (!silent)
             {
                 VoiceAndEffortAudio.PlayNpcFarewell(activeInteractor != null ? activeInteractor.transform.position : Vector3.zero);
             }
-            if (!silent && GameStateManager.Instance != null && GameStateManager.Instance.IsInMiniGame)
+            if (GameStateManager.Instance != null && GameStateManager.Instance.IsInMiniGame)
             {
                 GameStateManager.Instance.ExitMiniGame(GameState.Exploring);
             }
@@ -169,14 +171,15 @@ namespace Gamora.LastSignal
             // Left Column: SELL LOOT
             CreateText(win.transform, "SellHeader", "SELL GATHERED LOOT FOR GOLD COINS", font, 18, FontStyle.Bold, new Color(1f, 0.78f, 0.36f), new Vector2(0.03f, 0.73f), new Vector2(0.48f, 0.80f));
 
-            CreateSellRow(win.transform, "SellRawFish", "Sell Raw Fish (+15g each)", ItemId.RawFish, 15, font, 0.64f);
-            CreateSellRow(win.transform, "SellCookedFish", "Sell Cooked Fish (+28g each)", ItemId.CookedFish, 28, font, 0.55f);
-            CreateSellRow(win.transform, "SellOre", "Sell Iron Ore (+18g each)", ItemId.IronOre, 18, font, 0.46f);
-            CreateSellRow(win.transform, "SellIngot", "Sell Iron Ingot (+42g each)", ItemId.IronIngot, 42, font, 0.37f);
-            CreateSellRow(win.transform, "SellMeat", "Sell Raw/Cooked Meat (+20/38g)", ItemId.RawMeat, 20, font, 0.28f);
-            CreateSellRow(win.transform, "SellPelt", "Sell Leather Pelt (+34g each)", ItemId.LeatherPelt, 34, font, 0.19f);
+            CreateSellRow(win.transform, "SellRawFish", "Sell Raw Fish (+15g each)", ItemId.RawFish, 15, font, 0.65f, 0.062f);
+            CreateSellRow(win.transform, "SellCookedFish", "Sell Cooked Fish (+28g each)", ItemId.CookedFish, 28, font, 0.575f, 0.062f);
+            CreateSellRow(win.transform, "SellOre", "Sell Iron Ore (+18g each)", ItemId.IronOre, 18, font, 0.50f, 0.062f);
+            CreateSellRow(win.transform, "SellIngot", "Sell Iron Ingot (+42g each)", ItemId.IronIngot, 42, font, 0.425f, 0.062f);
+            CreateSellRow(win.transform, "SellMeat", "Sell Raw/Cooked Meat (+20/38g)", ItemId.RawMeat, 20, font, 0.35f, 0.062f);
+            CreateSellRow(win.transform, "SellPelt", "Sell Leather Pelt (+34g each)", ItemId.LeatherPelt, 34, font, 0.275f, 0.062f);
+            CreateSellRow(win.transform, "SellMango", "Sell Tropical Mango (+12g each)", ItemId.Mango, 12, font, 0.20f, 0.062f);
 
-            CreateActionButton(win.transform, "SellAllBtn", "SELL ALL TRADE LOOT AT ONCE", font, new Vector2(0.03f, 0.06f), new Vector2(0.48f, 0.15f), new Color(0.18f, 0.56f, 0.34f), SellAllTradeLoot);
+            CreateActionButton(win.transform, "SellAllBtn", "SELL ALL TRADE LOOT AT ONCE", font, new Vector2(0.03f, 0.06f), new Vector2(0.48f, 0.16f), new Color(0.18f, 0.56f, 0.34f), SellAllTradeLoot);
 
             // Right Column: BUY UPGRADES & SUPPLIES
             CreateText(win.transform, "BuyHeader", "BUY PERMANENT UPGRADES & SUPPLIES", font, 18, FontStyle.Bold, new Color(0.42f, 0.92f, 1f), new Vector2(0.52f, 0.73f), new Vector2(0.97f, 0.80f));
@@ -191,9 +194,9 @@ namespace Gamora.LastSignal
             uiBuilt = true;
         }
 
-        private void CreateSellRow(Transform parent, string name, string label, ItemId item, int priceEach, Font font, float yMin)
+        private void CreateSellRow(Transform parent, string name, string label, ItemId item, int priceEach, Font font, float yMin, float height = 0.075f)
         {
-            CreateActionButton(parent, name, label, font, new Vector2(0.03f, yMin), new Vector2(0.48f, yMin + 0.075f), new Color(0.22f, 0.28f, 0.35f), () =>
+            CreateActionButton(parent, name, label, font, new Vector2(0.03f, yMin), new Vector2(0.48f, yMin + height), new Color(0.22f, 0.28f, 0.35f), () =>
             {
                 InventorySystem inv = activeInteractor != null ? activeInteractor.Inventory : FindAnyObjectByType<InventorySystem>();
                 if (inv == null) return;
@@ -249,6 +252,7 @@ namespace Gamora.LastSignal
             total += SellAllOf(inv, ItemId.RawMeat, 20);
             total += SellAllOf(inv, ItemId.CookedMeat, 38);
             total += SellAllOf(inv, ItemId.LeatherPelt, 34);
+            total += SellAllOf(inv, ItemId.Mango, 12);
 
             if (total <= 0)
             {

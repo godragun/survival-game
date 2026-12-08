@@ -5,55 +5,120 @@ namespace Gamora.LastSignal
 {
     public enum AnimalSpecies
     {
-        WildBoar = 0,
-        IslandDeer = 1
+        Hen = 0,
+        Horse = 1,
+        Tiger = 2
     }
 
     /// <summary>
-    /// Huntable island wildlife (Boar / Deer) for Wilds Hunting Island.
-    /// Supports Asset Store animal prefab overrides or clean offline URP 3D models.
-    /// Drops Raw Meat & Leather Pelts on defeat with blood VFX & collapse physics.
+    /// Island wildlife powered by Animals FREE Low Poly animated prefabs (Hens, Horses, Cave Tiger).
+    /// - All wild animals fight back when provoked (and the Cave Tiger guards its cave).
+    /// - Horses can be tamed ([E] or Mango), follow the player, and board/ride on the Boat!
     /// </summary>
-    public class WildAnimalAI : MonoBehaviour
+    public class WildAnimalAI : MonoBehaviour, IInteractable
     {
         [Header("Species & Stats")]
-        [SerializeField] private AnimalSpecies species = AnimalSpecies.WildBoar;
-        [SerializeField] private float maxHealth = 60f;
-        [SerializeField] private float patrolSpeed = 2.0f;
-        [SerializeField] private float fleeOrChargeSpeed = 5.4f;
+        [SerializeField] private AnimalSpecies species = AnimalSpecies.Hen;
+        [SerializeField] private float maxHealth = 45f;
+        [SerializeField] private float patrolSpeed = 1.6f;
+        [SerializeField] private float chargeSpeed = 5.2f;
         [SerializeField] private float leashRadius = 18f;
-        [SerializeField] private float boarAttackDamage = 10f;
+        [SerializeField] private float attackDamage = 8f;
+        [SerializeField] private bool stationaryInCave = false;
         [SerializeField] private GameObject customAnimalPrefab;
 
         private float currentHealth;
         private bool dead;
+        private bool isTamed;
+        private bool isFollowing;
+        private bool isOnBoat;
+        private int tameSteps;
         private Vector3 homeCenter;
         private Vector3 roamTarget;
         private float roamWait;
         private float alertTimer;
         private float attackCooldown;
         private Transform visualRoot;
-        private Transform[] legs;
-        private float walkCycle;
+        private Animator animalAnimator;
+        private Vector3 defaultVisualScale = Vector3.one;
+        private IslandBoatController boardedBoat;
+        private float animVert;
+        private float animState;
 
+        public AnimalSpecies Species => species;
         public bool IsDead => dead;
+        public bool IsTamed => isTamed;
+        public bool IsFollowing => isFollowing;
+        public bool IsOnBoat => isOnBoat;
 
-        public void Configure(AnimalSpecies kind, Vector3 zoneCenter, float zoneRad, GameObject optionalPrefab = null)
+        public string InteractionPrompt
+        {
+            get
+            {
+                if (dead || species != AnimalSpecies.Horse || isOnBoat) return string.Empty;
+                if (!isTamed)
+                {
+                    InventorySystem inv = FindAnyObjectByType<InventorySystem>();
+                    if (inv != null && inv.HasItem(ItemId.Mango))
+                    {
+                        return "Tame Wild Horse with Mango [E]";
+                    }
+                    return $"Calm & Tame Wild Horse [E] ({tameSteps}/2)";
+                }
+
+                IslandBoatController boat = FindNearbyBoat(transform.position, 10.5f);
+                if (boat != null && !boat.HasCarriedHorse)
+                {
+                    return "Load Tamed Horse onto Boat [E]";
+                }
+
+                return isFollowing
+                    ? "Tamed Horse (Following) — Command Stay [E]"
+                    : "Tamed Horse (Waiting) — Command Follow [E]";
+            }
+        }
+
+        public void Configure(AnimalSpecies kind, Vector3 zoneCenter, float zoneRad, GameObject optionalPrefab = null, bool stayInCave = false)
         {
             species = kind;
             homeCenter = zoneCenter;
-            leashRadius = Mathf.Max(8f, zoneRad);
+            leashRadius = Mathf.Max(4f, zoneRad);
             customAnimalPrefab = optionalPrefab;
-            maxHealth = species == AnimalSpecies.WildBoar ? 75f : 52f;
-            currentHealth = maxHealth;
+            stationaryInCave = stayInCave;
+            ApplySpeciesStats();
             BuildVisualIfNeeded();
+        }
+
+        private void ApplySpeciesStats()
+        {
+            switch (species)
+            {
+                case AnimalSpecies.Tiger:
+                    maxHealth = 140f;
+                    patrolSpeed = 2.2f;
+                    chargeSpeed = 5.8f;
+                    attackDamage = 18f;
+                    break;
+                case AnimalSpecies.Horse:
+                    maxHealth = 95f;
+                    patrolSpeed = 2.1f;
+                    chargeSpeed = 5.8f;
+                    attackDamage = 14f;
+                    break;
+                default: // Hen
+                    maxHealth = 38f;
+                    patrolSpeed = 1.45f;
+                    chargeSpeed = 3.6f;
+                    attackDamage = 4f;
+                    break;
+            }
+            currentHealth = maxHealth;
         }
 
         private void Awake()
         {
             if (homeCenter == Vector3.zero) homeCenter = transform.position;
-            maxHealth = species == AnimalSpecies.WildBoar ? 75f : 52f;
-            currentHealth = maxHealth;
+            ApplySpeciesStats();
             BuildVisualIfNeeded();
             PickRoamTarget();
         }
@@ -65,120 +130,316 @@ namespace Gamora.LastSignal
             if (attackCooldown > 0f) attackCooldown -= Time.deltaTime;
             if (alertTimer > 0f) alertTimer -= Time.deltaTime;
 
+            if (isOnBoat)
+            {
+                if (boardedBoat != null)
+                {
+                    Transform cargo = boardedBoat.HorseCargoPoint;
+                    if (cargo != null)
+                    {
+                        transform.position = cargo.position;
+                        transform.rotation = cargo.rotation;
+                    }
+                }
+                UpdateAnimator(0f, 0f);
+                return;
+            }
+
             FirstPersonPlayerController player = FindAnyObjectByType<FirstPersonPlayerController>();
             float distToPlayer = player != null
                 ? Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(player.transform.position.x, player.transform.position.z))
                 : 999f;
 
-            // Deer flee smoothly if approached; Boars get defensive when hurt
-            if (species == AnimalSpecies.IslandDeer && player != null && distToPlayer < 7.5f)
+            // Tamed Horse behavior: follow player cleanly on foot
+            if (species == AnimalSpecies.Horse && isTamed)
             {
-                alertTimer = Mathf.Max(alertTimer, 2.5f);
-            }
-
-            Vector3 moveDir = Vector3.zero;
-            float speed = patrolSpeed;
-
-            if (alertTimer > 0f && player != null)
-            {
-                if (species == AnimalSpecies.WildBoar)
+                if (isFollowing && player != null && !player.IsInBoat)
                 {
-                    // Boar charges within island leash
                     Vector3 toPlayer = player.transform.position - transform.position;
                     toPlayer.y = 0f;
-                    float distFromHome = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(homeCenter.x, homeCenter.z));
-                    if (distFromHome < leashRadius && toPlayer.magnitude > 1.45f)
+                    float d = toPlayer.magnitude;
+                    if (d > 3.2f)
                     {
-                        moveDir = toPlayer.normalized;
-                        speed = fleeOrChargeSpeed * 0.9f;
-                    }
-                    else if (toPlayer.magnitude <= 1.65f && attackCooldown <= 0f)
-                    {
-                        attackCooldown = 1.6f;
-                        PlayerHealth hp = player.GetComponent<PlayerHealth>();
-                        hp?.TakeDamage(boarAttackDamage, transform.position, "Defeated by a charging Wild Boar!");
-                        ProceduralSfx.PlayAtPoint("zombie_hit", transform.position, 0.55f);
+                        float followSpeed = d > 7.5f ? chargeSpeed : patrolSpeed * 1.35f;
+                        MoveOnTerrain(toPlayer.normalized, followSpeed, runAnim: d > 7.5f);
+                        return;
                     }
                 }
-                else
+                UpdateAnimator(0f, 0f);
+                return;
+            }
+
+            // Cave Tiger stays in its cave unless player approaches cave mouth or attacks it
+            if (species == AnimalSpecies.Tiger && stationaryInCave)
+            {
+                bool playerInCaveZone = player != null && !player.IsInBoat && distToPlayer <= 8.5f;
+                if (playerInCaveZone || alertTimer > 0f)
                 {
-                    // Deer bolts away inside leash radius
-                    Vector3 away = transform.position - player.transform.position;
-                    away.y = 0f;
-                    if (away.sqrMagnitude > 0.01f)
+                    if (player != null)
                     {
-                        Vector3 desired = transform.position + away.normalized * 4f;
-                        if (Vector2.Distance(new Vector2(desired.x, desired.z), new Vector2(homeCenter.x, homeCenter.z)) < leashRadius)
+                        Vector3 toPlayer = player.transform.position - transform.position;
+                        toPlayer.y = 0f;
+                        float d = toPlayer.magnitude;
+                        float distFromCave = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(homeCenter.x, homeCenter.z));
+                        if (d > 1.95f && distFromCave < leashRadius)
                         {
-                            moveDir = away.normalized;
-                            speed = fleeOrChargeSpeed;
+                            MoveOnTerrain(toPlayer.normalized, chargeSpeed * 0.85f, runAnim: true);
                         }
                         else
                         {
-                            PickRoamTarget();
-                            moveDir = (roamTarget - transform.position);
-                            moveDir.y = 0f;
-                            if (moveDir.sqrMagnitude > 0.1f) moveDir.Normalize();
-                            speed = fleeOrChargeSpeed * 0.85f;
+                            if (toPlayer.sqrMagnitude > 0.01f)
+                            {
+                                Quaternion look = Quaternion.LookRotation(toPlayer.normalized, Vector3.up);
+                                transform.rotation = Quaternion.Slerp(transform.rotation, look, Time.deltaTime * 7f);
+                            }
+                            UpdateAnimator(0f, 0f);
+                            if (d <= 2.35f && attackCooldown <= 0f)
+                            {
+                                AttackPlayer(player, "Mauled by the Cave Tiger!");
+                            }
+                        }
+                        return;
+                    }
+                }
+
+                // Return to cave center if drifted slightly, otherwise rest calmly inside cave
+                Vector3 toHome = homeCenter - transform.position;
+                toHome.y = 0f;
+                if (toHome.magnitude > 0.8f)
+                {
+                    MoveOnTerrain(toHome.normalized, patrolSpeed, runAnim: false);
+                }
+                else
+                {
+                    if (player != null && distToPlayer < 14f)
+                    {
+                        Vector3 face = player.transform.position - transform.position;
+                        face.y = 0f;
+                        if (face.sqrMagnitude > 0.01f)
+                        {
+                            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(face.normalized), Time.deltaTime * 3.5f);
                         }
                     }
+                    UpdateAnimator(0f, 0f);
+                }
+                return;
+            }
+
+            // Provoked wild Horse or Hen fights back!
+            if (alertTimer > 0f && player != null && !player.IsInBoat)
+            {
+                Vector3 toPlayer = player.transform.position - transform.position;
+                toPlayer.y = 0f;
+                float d = toPlayer.magnitude;
+                float distFromHome = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(homeCenter.x, homeCenter.z));
+
+                float strikeRange = species == AnimalSpecies.Horse ? 2.15f : 1.55f;
+                if (d > strikeRange && distFromHome < leashRadius)
+                {
+                    MoveOnTerrain(toPlayer.normalized, chargeSpeed, runAnim: true);
+                }
+                else
+                {
+                    if (toPlayer.sqrMagnitude > 0.01f)
+                    {
+                        transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(toPlayer.normalized), Time.deltaTime * 7.5f);
+                    }
+                    UpdateAnimator(0f, 0f);
+                    if (d <= strikeRange + 0.35f && attackCooldown <= 0f)
+                    {
+                        string msg = species == AnimalSpecies.Horse ? "Kicked by an angry Wild Horse!" : "Pecked by a fierce Island Hen!";
+                        AttackPlayer(player, msg);
+                    }
+                }
+                return;
+            }
+
+            // Calm roaming across the grassy meadow
+            Vector3 toTarget = roamTarget - transform.position;
+            toTarget.y = 0f;
+            if (toTarget.magnitude < 0.9f)
+            {
+                UpdateAnimator(0f, 0f);
+                roamWait -= Time.deltaTime;
+                if (roamWait <= 0f) PickRoamTarget();
+            }
+            else
+            {
+                MoveOnTerrain(toTarget.normalized, patrolSpeed, runAnim: false);
+            }
+        }
+
+        private void AttackPlayer(FirstPersonPlayerController player, string deathBanner)
+        {
+            attackCooldown = species == AnimalSpecies.Hen ? 1.25f : 1.55f;
+            PlayerHealth hp = player.GetComponent<PlayerHealth>();
+            hp?.TakeDamage(attackDamage, transform.position, deathBanner);
+            ProceduralSfx.PlayAtPoint("zombie_hit", transform.position, species == AnimalSpecies.Hen ? 0.38f : 0.68f);
+        }
+
+        private void MoveOnTerrain(Vector3 moveDir, float speed, bool runAnim)
+        {
+            if (moveDir.sqrMagnitude < 0.001f)
+            {
+                UpdateAnimator(0f, 0f);
+                return;
+            }
+
+            Vector3 next = transform.position + moveDir * (speed * Time.deltaTime);
+            Terrain t = Terrain.activeTerrain;
+            if (t != null)
+            {
+                float groundY = t.SampleHeight(next) + t.transform.position.y;
+                if (groundY >= 0.45f)
+                {
+                    next.y = groundY;
+                    transform.position = next;
+                }
+                else
+                {
+                    PickRoamTarget();
+                    UpdateAnimator(0f, 0f);
+                    return;
                 }
             }
             else
             {
-                Vector3 toTarget = roamTarget - transform.position;
-                toTarget.y = 0f;
-                if (toTarget.magnitude < 0.9f)
-                {
-                    roamWait -= Time.deltaTime;
-                    if (roamWait <= 0f) PickRoamTarget();
-                }
-                else
-                {
-                    moveDir = toTarget.normalized;
-                }
+                transform.position = next;
             }
 
-            if (moveDir.sqrMagnitude > 0.001f)
+            Quaternion look = Quaternion.LookRotation(moveDir, Vector3.up);
+            transform.rotation = Quaternion.Slerp(transform.rotation, look, Time.deltaTime * 6.5f);
+            UpdateAnimator(1f, runAnim ? 1f : 0f);
+        }
+
+        private void UpdateAnimator(float targetVert, float targetState)
+        {
+            if (animalAnimator == null) return;
+            animVert = Mathf.MoveTowards(animVert, targetVert, Time.deltaTime * 5f);
+            animState = Mathf.MoveTowards(animState, targetState, Time.deltaTime * 5f);
+            animalAnimator.SetFloat("Vert", animVert);
+            animalAnimator.SetFloat("State", animState);
+        }
+
+        public bool CanInteract(PlayerInteractor interactor)
+        {
+            return !dead && species == AnimalSpecies.Horse && !isOnBoat && interactor != null;
+        }
+
+        public void Interact(PlayerInteractor interactor)
+        {
+            if (!CanInteract(interactor)) return;
+
+            ObjectiveTracker tracker = FindAnyObjectByType<ObjectiveTracker>();
+
+            if (!isTamed)
             {
-                Vector3 next = transform.position + moveDir * (speed * Time.deltaTime);
-                Terrain t = Terrain.activeTerrain;
-                if (t != null)
+                bool usedMango = interactor.Inventory != null && interactor.Inventory.HasItem(ItemId.Mango);
+                if (usedMango)
                 {
-                    float groundY = t.SampleHeight(next) + t.transform.position.y;
-                    if (groundY >= 0.45f)
-                    {
-                        next.y = groundY;
-                        transform.position = next;
-                    }
-                    else
-                    {
-                        PickRoamTarget();
-                    }
+                    interactor.Inventory.RemoveItemAmount(ItemId.Mango, 1);
+                    CompleteTaming(tracker, fedMango: true);
+                    return;
+                }
+
+                tameSteps++;
+                ProceduralSfx.PlayAtPoint("heal", transform.position, 0.55f);
+                ProceduralVfxFactory.SpawnHealingPulse(transform.position + Vector3.up * 0.9f);
+                if (tameSteps >= 2)
+                {
+                    CompleteTaming(tracker, fedMango: false);
                 }
                 else
                 {
-                    transform.position = next;
+                    tracker?.ShowTransientMessage("Horse is calming down... Press [E] once more (or feed a Mango) to tame!", 2.6f);
                 }
-
-                Quaternion look = Quaternion.LookRotation(moveDir, Vector3.up);
-                transform.rotation = Quaternion.Slerp(transform.rotation, look, Time.deltaTime * 6.5f);
-                AnimateWalk(speed);
+                return;
             }
+
+            IslandBoatController boat = FindNearbyBoat(transform.position, 10.5f);
+            if (boat != null && !boat.HasCarriedHorse)
+            {
+                boat.TryLoadHorse(this);
+                return;
+            }
+
+            isFollowing = !isFollowing;
+            ProceduralSfx.PlayAtPoint("pickup", transform.position, 0.45f);
+            tracker?.ShowTransientMessage(
+                isFollowing
+                    ? "Tamed Horse is now following you! Walk near your Boat to carry it aboard."
+                    : "Tamed Horse will wait here.", 2.6f);
+        }
+
+        private void CompleteTaming(ObjectiveTracker tracker, bool fedMango)
+        {
+            isTamed = true;
+            isFollowing = true;
+            alertTimer = 0f;
+            currentHealth = maxHealth;
+
+            ProceduralSfx.PlayAtPoint("upgrade", transform.position, 0.8f);
+            ProceduralVfxFactory.SpawnPickupSparkle(transform.position + Vector3.up * 1.1f, new Color(0.35f, 1f, 0.65f, 0.95f));
+            string how = fedMango ? "Fed Mango — " : "";
+            tracker?.ShowTransientMessage(
+                $"{how}Horse Tamed! It will follow you — board your Boat nearby to carry it across islands!", 3.6f);
+        }
+
+        public void BoardBoat(IslandBoatController boat)
+        {
+            if (boat == null || dead || species != AnimalSpecies.Horse) return;
+            isOnBoat = true;
+            isFollowing = true;
+            boardedBoat = boat;
+
+            Collider[] cols = GetComponentsInChildren<Collider>(true);
+            for (int i = 0; i < cols.Length; i++) if (cols[i] != null) cols[i].enabled = false;
+
+            if (visualRoot != null)
+            {
+                visualRoot.localScale = defaultVisualScale * 0.68f;
+            }
+
+            Transform cargo = boat.HorseCargoPoint;
+            transform.SetParent(cargo != null ? cargo : boat.transform, false);
+            transform.localPosition = Vector3.zero;
+            transform.localRotation = Quaternion.identity;
+            UpdateAnimator(0f, 0f);
+        }
+
+        public void DisembarkBoat(Vector3 worldLandPos)
+        {
+            if (!isOnBoat) return;
+            isOnBoat = false;
+            boardedBoat = null;
+            transform.SetParent(null, true);
+            transform.position = worldLandPos;
+
+            Collider[] cols = GetComponentsInChildren<Collider>(true);
+            for (int i = 0; i < cols.Length; i++) if (cols[i] != null) cols[i].enabled = true;
+
+            if (visualRoot != null)
+            {
+                visualRoot.localScale = defaultVisualScale;
+            }
+
+            homeCenter = worldLandPos;
+            roamTarget = worldLandPos;
+            isFollowing = true;
         }
 
         public void TakeHit(float damage, Vector3 attackerWorldPos)
         {
-            if (dead) return;
+            if (dead || isTamed) return;
             currentHealth -= Mathf.Max(1f, damage);
-            alertTimer = 4.5f;
+            alertTimer = 5.5f;
 
             Vector3 away = transform.position - attackerWorldPos;
             away.y = 0f;
             if (away.sqrMagnitude > 0.001f)
             {
                 away.Normalize();
-                Vector3 knocked = transform.position + away * 0.65f;
+                Vector3 knocked = transform.position + away * 0.55f;
                 Terrain t = Terrain.activeTerrain;
                 if (t != null) knocked.y = Mathf.Max(0.45f, t.SampleHeight(knocked) + t.transform.position.y);
                 transform.position = knocked;
@@ -202,18 +463,19 @@ namespace Gamora.LastSignal
             ProceduralVfxFactory.SpawnPickupSparkle(transform.position + Vector3.up * 0.55f, new Color(0.95f, 0.72f, 0.35f, 0.95f));
 
             InventorySystem inv = FindAnyObjectByType<InventorySystem>();
-            int meat = species == AnimalSpecies.WildBoar ? 2 : 2;
-            int pelts = species == AnimalSpecies.IslandDeer ? 2 : 1;
+            int meat = species == AnimalSpecies.Tiger ? 4 : (species == AnimalSpecies.Horse ? 3 : 1);
+            int pelts = species == AnimalSpecies.Tiger ? 3 : (species == AnimalSpecies.Horse ? 2 : 0);
             if (inv != null)
             {
-                inv.AddItemAmount(ItemId.RawMeat, meat);
-                inv.AddItemAmount(ItemId.LeatherPelt, pelts);
+                if (meat > 0) inv.AddItemAmount(ItemId.RawMeat, meat);
+                if (pelts > 0) inv.AddItemAmount(ItemId.LeatherPelt, pelts);
             }
 
             ObjectiveTracker tracker = FindAnyObjectByType<ObjectiveTracker>();
             tracker?.NotifyAnimalHunted();
+            string peltTxt = pelts > 0 ? $" & +{pelts} Leather Pelt" : "";
             tracker?.ShowTransientMessage(
-                $"Hunted {species}! Collected +{meat} Raw Meat & +{pelts} Leather Pelt (Cook or Sell!).", 3.0f);
+                $"Defeated {species}! Collected +{meat} Raw Meat{peltTxt}.", 3.0f);
 
             Collider[] cols = GetComponentsInChildren<Collider>(true);
             for (int i = 0; i < cols.Length; i++) if (cols[i] != null) cols[i].enabled = false;
@@ -240,7 +502,13 @@ namespace Gamora.LastSignal
 
         private void PickRoamTarget()
         {
-            roamWait = Random.Range(1.0f, 2.8f);
+            roamWait = Random.Range(1.2f, 3.0f);
+            if (stationaryInCave)
+            {
+                roamTarget = homeCenter;
+                return;
+            }
+
             for (int i = 0; i < 8; i++)
             {
                 float ang = Random.Range(0f, Mathf.PI * 2f);
@@ -256,25 +524,24 @@ namespace Gamora.LastSignal
             roamTarget = homeCenter;
         }
 
-        private void AnimateWalk(float speed)
-        {
-            if (legs == null || legs.Length == 0) return;
-            walkCycle += Time.deltaTime * speed * 3.8f;
-            for (int i = 0; i < legs.Length; i++)
-            {
-                if (legs[i] == null) continue;
-                float swing = Mathf.Sin(walkCycle + (i % 2 == 0 ? 0f : Mathf.PI)) * 22f;
-                legs[i].localRotation = Quaternion.Euler(swing, 0f, 0f);
-            }
-        }
-
         private void BuildVisualIfNeeded()
         {
-            if (visualRoot != null) return;
+            if (visualRoot != null)
+            {
+                animalAnimator = visualRoot.GetComponentInChildren<Animator>(true);
+                if (animalAnimator != null) animalAnimator.applyRootMotion = false;
+                defaultVisualScale = visualRoot.localScale;
+                return;
+            }
+
             Transform existing = transform.Find("AnimalVisual");
             if (existing != null)
             {
                 visualRoot = existing;
+                StripThirdPartyControllers(existing.gameObject);
+                animalAnimator = existing.GetComponentInChildren<Animator>(true);
+                if (animalAnimator != null) animalAnimator.applyRootMotion = false;
+                defaultVisualScale = existing.localScale;
                 return;
             }
 
@@ -282,85 +549,91 @@ namespace Gamora.LastSignal
             if (col == null)
             {
                 col = gameObject.AddComponent<BoxCollider>();
-                col.center = new Vector3(0f, 0.55f, 0f);
-                col.size = species == AnimalSpecies.WildBoar
-                    ? new Vector3(0.85f, 0.85f, 1.25f)
-                    : new Vector3(0.75f, 1.20f, 1.35f);
+                if (species == AnimalSpecies.Tiger)
+                {
+                    col.center = new Vector3(0f, 0.70f, 0f);
+                    col.size = new Vector3(1.10f, 1.35f, 2.35f);
+                }
+                else if (species == AnimalSpecies.Horse)
+                {
+                    col.center = new Vector3(0f, 0.90f, 0f);
+                    col.size = new Vector3(1.00f, 1.75f, 2.25f);
+                }
+                else
+                {
+                    col.center = new Vector3(0f, 0.42f, 0f);
+                    col.size = new Vector3(0.68f, 0.80f, 0.78f);
+                }
             }
 
             if (customAnimalPrefab != null)
             {
                 GameObject spawned = Instantiate(customAnimalPrefab, transform, false);
                 spawned.name = "AnimalVisual";
+                StripThirdPartyControllers(spawned);
+
+                float scaleFactor = species switch
+                {
+                    AnimalSpecies.Hen => 1.35f,
+                    AnimalSpecies.Tiger => 1.15f,
+                    _ => 1.0f
+                };
+                spawned.transform.localScale = Vector3.one * scaleFactor;
+                defaultVisualScale = spawned.transform.localScale;
+
+                animalAnimator = spawned.GetComponentInChildren<Animator>(true);
+                if (animalAnimator != null) animalAnimator.applyRootMotion = false;
+
+                SkinnedMeshRenderer[] smrs = spawned.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                for (int i = 0; i < smrs.Length; i++) if (smrs[i] != null) smrs[i].updateWhenOffscreen = true;
+
                 visualRoot = spawned.transform;
                 return;
             }
 
-            GameObject root = new GameObject("AnimalVisual");
-            root.transform.SetParent(transform, false);
-            visualRoot = root.transform;
+            GameObject fallback = new GameObject("AnimalVisual");
+            fallback.transform.SetParent(transform, false);
+            visualRoot = fallback.transform;
+            defaultVisualScale = Vector3.one;
+        }
 
-            if (species == AnimalSpecies.WildBoar)
+        private static void StripThirdPartyControllers(GameObject root)
+        {
+            Component[] comps = root.GetComponentsInChildren<Component>(true);
+            for (int i = 0; i < comps.Length; i++)
             {
-                Material hide = MakeMat(new Color(0.36f, 0.24f, 0.16f));
-                Material snout = MakeMat(new Color(0.62f, 0.42f, 0.36f));
-                Material tusk = MakeMat(new Color(0.95f, 0.92f, 0.82f));
-                MakePart(PrimitiveType.Capsule, root.transform, "Body", new Vector3(0f, 0.52f, 0f), new Vector3(0.62f, 0.58f, 0.95f), Quaternion.Euler(90f, 0f, 0f), hide);
-                MakePart(PrimitiveType.Sphere, root.transform, "Head", new Vector3(0f, 0.54f, 0.52f), new Vector3(0.42f, 0.40f, 0.44f), Quaternion.identity, hide);
-                MakePart(PrimitiveType.Cylinder, root.transform, "Snout", new Vector3(0f, 0.48f, 0.76f), new Vector3(0.20f, 0.08f, 0.20f), Quaternion.Euler(90f, 0f, 0f), snout);
-                MakePart(PrimitiveType.Cube, root.transform, "TuskL", new Vector3(-0.12f, 0.50f, 0.76f), new Vector3(0.04f, 0.14f, 0.04f), Quaternion.Euler(35f, 0f, 12f), tusk);
-                MakePart(PrimitiveType.Cube, root.transform, "TuskR", new Vector3(0.12f, 0.50f, 0.76f), new Vector3(0.04f, 0.14f, 0.04f), Quaternion.Euler(35f, 0f, -12f), tusk);
-
-                legs = new[]
+                Component c = comps[i];
+                if (c == null) continue;
+                string typeName = c.GetType().Name;
+                if (typeName == "MovePlayerInput" ||
+                    typeName == "CreatureMover" ||
+                    typeName == "PlayerCamera" ||
+                    typeName == "ThirdPersonCamera" ||
+                    typeName == "CharacterController" ||
+                    c is Collider)
                 {
-                    MakePart(PrimitiveType.Cylinder, root.transform, "LegFL", new Vector3(-0.18f, 0.24f, 0.30f), new Vector3(0.12f, 0.24f, 0.12f), Quaternion.identity, hide).transform,
-                    MakePart(PrimitiveType.Cylinder, root.transform, "LegFR", new Vector3(0.18f, 0.24f, 0.30f), new Vector3(0.12f, 0.24f, 0.12f), Quaternion.identity, hide).transform,
-                    MakePart(PrimitiveType.Cylinder, root.transform, "LegBL", new Vector3(-0.18f, 0.24f, -0.30f), new Vector3(0.12f, 0.24f, 0.12f), Quaternion.identity, hide).transform,
-                    MakePart(PrimitiveType.Cylinder, root.transform, "LegBR", new Vector3(0.18f, 0.24f, -0.30f), new Vector3(0.12f, 0.24f, 0.12f), Quaternion.identity, hide).transform
-                };
-            }
-            else
-            {
-                Material coat = MakeMat(new Color(0.64f, 0.44f, 0.24f));
-                Material antler = MakeMat(new Color(0.84f, 0.78f, 0.66f));
-                MakePart(PrimitiveType.Capsule, root.transform, "Body", new Vector3(0f, 0.78f, 0f), new Vector3(0.46f, 0.62f, 0.46f), Quaternion.Euler(90f, 0f, 0f), coat);
-                MakePart(PrimitiveType.Cylinder, root.transform, "Neck", new Vector3(0f, 1.05f, 0.42f), new Vector3(0.18f, 0.28f, 0.18f), Quaternion.Euler(24f, 0f, 0f), coat);
-                MakePart(PrimitiveType.Sphere, root.transform, "Head", new Vector3(0f, 1.28f, 0.54f), new Vector3(0.28f, 0.26f, 0.38f), Quaternion.identity, coat);
-                MakePart(PrimitiveType.Cube, root.transform, "AntlerL", new Vector3(-0.12f, 1.48f, 0.50f), new Vector3(0.04f, 0.26f, 0.04f), Quaternion.Euler(-15f, 0f, 22f), antler);
-                MakePart(PrimitiveType.Cube, root.transform, "AntlerR", new Vector3(0.12f, 1.48f, 0.50f), new Vector3(0.04f, 0.26f, 0.04f), Quaternion.Euler(-15f, 0f, -22f), antler);
-
-                legs = new[]
-                {
-                    MakePart(PrimitiveType.Cylinder, root.transform, "LegFL", new Vector3(-0.14f, 0.36f, 0.36f), new Vector3(0.09f, 0.36f, 0.09f), Quaternion.identity, coat).transform,
-                    MakePart(PrimitiveType.Cylinder, root.transform, "LegFR", new Vector3(0.14f, 0.36f, 0.36f), new Vector3(0.09f, 0.36f, 0.09f), Quaternion.identity, coat).transform,
-                    MakePart(PrimitiveType.Cylinder, root.transform, "LegBL", new Vector3(-0.14f, 0.36f, -0.36f), new Vector3(0.09f, 0.36f, 0.09f), Quaternion.identity, coat).transform,
-                    MakePart(PrimitiveType.Cylinder, root.transform, "LegBR", new Vector3(0.14f, 0.36f, -0.36f), new Vector3(0.09f, 0.36f, 0.09f), Quaternion.identity, coat).transform
-                };
+                    if (Application.isPlaying) Destroy(c);
+                    else DestroyImmediate(c);
+                }
             }
         }
 
-        private static GameObject MakePart(PrimitiveType type, Transform parent, string name, Vector3 pos, Vector3 scale, Quaternion rot, Material mat)
+        private static IslandBoatController FindNearbyBoat(Vector3 origin, float radius)
         {
-            GameObject go = GameObject.CreatePrimitive(type);
-            go.name = name;
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = pos;
-            go.transform.localScale = scale;
-            go.transform.localRotation = rot;
-            Collider c = go.GetComponent<Collider>();
-            if (c != null) Object.Destroy(c);
-            Renderer r = go.GetComponent<Renderer>();
-            if (r != null) r.sharedMaterial = mat;
-            return go;
-        }
-
-        private static Material MakeMat(Color c)
-        {
-            Shader s = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            Material m = new Material(s);
-            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
-            if (m.HasProperty("_Color")) m.SetColor("_Color", c);
-            return m;
+            IslandBoatController[] boats = FindObjectsByType<IslandBoatController>(FindObjectsSortMode.None);
+            IslandBoatController best = null;
+            float bestSq = radius * radius;
+            for (int i = 0; i < boats.Length; i++)
+            {
+                if (boats[i] == null) continue;
+                float sq = (boats[i].transform.position - origin).sqrMagnitude;
+                if (sq <= bestSq)
+                {
+                    bestSq = sq;
+                    best = boats[i];
+                }
+            }
+            return best;
         }
     }
 }

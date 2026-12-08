@@ -168,6 +168,7 @@ namespace Gamora.LastSignal
                 case ItemId.RadioModule: return new Color(0.30f, 1f, 0.62f, 0.95f);
                 case ItemId.Medkit: return new Color(0.32f, 1f, 0.55f, 0.95f);
                 case ItemId.Wood: return new Color(0.92f, 0.68f, 0.35f, 0.95f);
+                case ItemId.Mango: return new Color(1f, 0.65f, 0.12f, 0.95f);
                 default: return new Color(1f, 0.92f, 0.45f, 0.95f);
             }
         }
@@ -191,6 +192,7 @@ namespace Gamora.LastSignal
                 case ItemId.CookedMeat: return "Cooked Meat";
                 case ItemId.LeatherPelt: return "Leather Pelt";
                 case ItemId.Coin: return "Gold Coins";
+                case ItemId.Mango: return "Mango";
                 default: return id.ToString();
             }
         }

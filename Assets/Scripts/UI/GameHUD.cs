@@ -168,7 +168,7 @@ namespace Gamora.LastSignal
                 if (healthLabel != null)
                 {
                     int medkits = inventory != null ? inventory.GetCount(ItemId.Medkit) : 0;
-                    bool hasFood = inventory != null && (inventory.HasItem(ItemId.CookedFish) || inventory.HasItem(ItemId.CookedMeat));
+                    bool hasFood = inventory != null && (inventory.HasItem(ItemId.CookedFish) || inventory.HasItem(ItemId.CookedMeat) || inventory.HasItem(ItemId.Mango));
                     bool warming = playerController != null && playerHealth.Health01 < 0.99f &&
                                    CampfireInteractable.IsPointNearLitFire(playerController.transform.position, 4.6f);
                     string healCue = warming

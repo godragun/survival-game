@@ -203,19 +203,25 @@ namespace Gamora.LastSignal.EditorTools
             float fishMask = SmoothFalloff(fishDist, 0.56f, 1.02f);
             h = Mathf.Max(h, Mathf.Lerp(-2.8f, 2.48f, fishMask));
 
-            // 8) Satellite Archipelago Island B — South-East Iron Ridge Quarry (+98, -88)
-            float ironDist = EllipticalDistance(x, z, 98f, -88f, 25f, 23f);
-            float ironMask = SmoothFalloff(ironDist, 0.56f, 1.02f);
-            float ironBase = Mathf.Lerp(-2.8f, 2.65f, ironMask);
-            float ironRidge = 2.35f * Mathf.Exp(-((x - 104f) * (x - 104f) + (z + 92f) * (z + 92f)) / 95f);
-            h = Mathf.Max(h, ironBase + ironRidge * ironMask);
+            // 8) Satellite Archipelago Island B — Large South-East Iron Ridge Quarry & Mine (+116, -112)
+            float ironDist = EllipticalDistance(x, z, 116f, -112f, 46f, 44f);
+            float ironMask = SmoothFalloff(ironDist, 0.70f, 1.02f);
+            float ironBase = Mathf.Lerp(-2.8f, 2.68f, ironMask);
+            float ironRidge = 3.20f * Mathf.Exp(-((x - 148f) * (x - 148f) + (z + 142f) * (z + 142f)) / 145f);
+            float mineFloorFlat = 1f - SmoothFalloff(Vector2.Distance(new Vector2(x, z), new Vector2(115f, -110f)), 24.0f, 30.0f);
+            h = Mathf.Max(h, ironBase + ironRidge * ironMask * (1f - mineFloorFlat));
 
-            // 9) Satellite Archipelago Island C — North-West Wilds Hunting Island (-98, +88)
-            float huntDist = EllipticalDistance(x, z, -98f, 88f, 27f, 25f);
-            float huntMask = SmoothFalloff(huntDist, 0.56f, 1.02f);
-            float huntBase = Mathf.Lerp(-2.8f, 2.55f, huntMask);
-            float huntKnoll = 1.65f * Mathf.Exp(-((x + 104f) * (x + 104f) + (z - 92f) * (z - 92f)) / 120f);
-            h = Mathf.Max(h, huntBase + huntKnoll * huntMask);
+            // 9) Satellite Archipelago Island C — Large North-West Wilds Mountain & Animal Island (-110, +112)
+            float huntDist = EllipticalDistance(x, z, -110f, 112f, 52f, 48f);
+            float huntMask = SmoothFalloff(huntDist, 0.72f, 1.02f);
+            float huntBase = Mathf.Lerp(-2.8f, 2.75f, huntMask);
+            float mtnPeakMain = 13.8f * Mathf.Exp(-((x + 135f) * (x + 135f) + (z - 135f) * (z - 135f)) / 210f);
+            float mtnPeakWest = 9.8f * Mathf.Exp(-((x + 144f) * (x + 144f) + (z - 104f) * (z - 104f)) / 160f);
+            float mtnPeakNorth = 10.8f * Mathf.Exp(-((x + 104f) * (x + 104f) + (z - 143f) * (z - 143f)) / 180f);
+            float caveMouthFlat = SmoothFalloff(Vector2.Distance(new Vector2(x, z), new Vector2(-118f, 118f)), 4.5f, 10.5f);
+            float meadowFlat = SmoothFalloff(Vector2.Distance(new Vector2(x, z), new Vector2(-94f, 96f)), 14f, 22f);
+            float mtnHeight = (mtnPeakMain + mtnPeakWest + mtnPeakNorth) * (1f - caveMouthFlat * 0.88f) * (1f - meadowFlat);
+            h = Mathf.Max(h, huntBase + mtnHeight * huntMask);
 
             return h;
         }
@@ -245,14 +251,15 @@ namespace Gamora.LastSignal.EditorTools
                     {
                         sand = 1f;
                     }
-                    else if (slope > 22f)
+                    else if (slope > 20f || h > 9.5f)
                     {
-                        cliff = 0.75f;
-                        moss = 0.25f;
+                        cliff = 0.78f;
+                        moss = 0.22f;
                     }
                     else
                     {
-                        float westBias = Mathf.InverseLerp(-2f, -20f, wx);
+                        float mainWestMask = SmoothFalloff(Vector2.Distance(new Vector2(wx, wz), new Vector2(-40f, 0f)), 32f, 55f);
+                        float westBias = Mathf.InverseLerp(-2f, -20f, wx) * mainWestMask;
                         sand = Mathf.Clamp01(westBias * 0.78f * (1f - Mathf.InverseLerp(2.1f, 3.1f, h)));
                         float lush = 1f - sand;
                         float patch = Mathf.PerlinNoise((wx + 50f) * 0.14f, (wz + 50f) * 0.14f);
@@ -297,6 +304,10 @@ namespace Gamora.LastSignal.EditorTools
             d = Mathf.Min(d, DistanceToSegment(x, z, 12.2f, -5.5f, 19.0f, 1.0f)); // Generator -> Ramp start
             d = Mathf.Min(d, DistanceToSegment(x, z, 19.0f, 1.0f, 29.5f, 5.5f));  // Ramp -> Radio Overlook
             d = Mathf.Min(d, DistanceToSegment(x, z, 29.5f, 5.5f, 34f, 21f));    // Overlook -> Lighthouse
+            d = Mathf.Min(d, DistanceToSegment(x, z, 86.5f, -86.5f, 100.5f, -92.5f)); // Iron Ridge Dock -> Mine Portal
+            d = Mathf.Min(d, DistanceToSegment(x, z, 93.0f, -89.5f, 97.2f, -94.0f));  // Smith -> Iron Furnace
+            d = Mathf.Min(d, DistanceToSegment(x, z, -72.0f, 82.0f, -94.0f, 96.0f));   // Animal Island Dock -> Meadow
+            d = Mathf.Min(d, DistanceToSegment(x, z, -94.0f, 96.0f, -118.0f, 118.0f)); // Meadow -> Tiger Cave
             return d;
         }
 

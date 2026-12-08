@@ -100,11 +100,13 @@ namespace Gamora.LastSignal
 
             ItemId food = inventory.HasItem(ItemId.CookedMeat)
                 ? ItemId.CookedMeat
-                : (inventory.HasItem(ItemId.CookedFish) ? ItemId.CookedFish : ItemId.None);
+                : (inventory.HasItem(ItemId.CookedFish)
+                    ? ItemId.CookedFish
+                    : (inventory.HasItem(ItemId.Mango) ? ItemId.Mango : ItemId.None));
             if (food == ItemId.None)
             {
                 FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage(
-                    "No cooked food! Cook Raw Fish or Raw Meat at any lit Campfire or Iron Furnace.", 2.5f);
+                    "No food! Pick Mangoes from Mango Trees or cook Raw Fish / Meat at a Campfire.", 2.5f);
                 return false;
             }
 
@@ -114,7 +116,7 @@ namespace Gamora.LastSignal
                 return false;
             }
 
-            float restore = food == ItemId.CookedMeat ? 40f : 32f;
+            float restore = food == ItemId.CookedMeat ? 40f : (food == ItemId.CookedFish ? 32f : 25f);
             inventory.RemoveItemAmount(food, 1);
             Heal(restore, silent: false);
             FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage(
