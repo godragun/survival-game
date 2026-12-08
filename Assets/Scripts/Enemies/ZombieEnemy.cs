@@ -94,6 +94,11 @@ namespace Gamora.LastSignal
         private bool isBruteVariant;
         private Light alertEyeLight;
         private Color baseBodyTint = Color.white;
+        private float specialAbilityCooldown;
+        private float rageSurgeTimer;
+        private int lastAttackMove;
+        private Vector3 lastHitFromDir = Vector3.back;
+        private bool lastHitHeavy;
 
         public bool IsDead => dead;
 
@@ -377,6 +382,16 @@ namespace Gamora.LastSignal
                 attackCooldownTimer -= Time.deltaTime;
             }
 
+            if (specialAbilityCooldown > 0f)
+            {
+                specialAbilityCooldown -= Time.deltaTime;
+            }
+
+            if (rageSurgeTimer > 0f)
+            {
+                rageSurgeTimer -= Time.deltaTime;
+            }
+
             if (flashTimer > 0f)
             {
                 flashTimer -= Time.deltaTime;
@@ -446,12 +461,22 @@ namespace Gamora.LastSignal
                     FaceTarget(targetPlayer.position);
                     ApplyPose(armPitchOffset: -28f, swingPhase: Time.time * 3f, strideAmount: 0.15f, attackSwing: -0.6f);
                 }
+                else if (isBruteVariant && playerDist > attackRange && playerDist <= 4.8f && specialAbilityCooldown <= 0f)
+                {
+                    FaceTarget(targetPlayer.position);
+                    StartCoroutine(BruteToxicRoarRoutine());
+                }
+                else if (!isBruteVariant && playerDist > attackRange + 0.35f && playerDist <= 4.3f && specialAbilityCooldown <= 0f && Random.value < 0.04f)
+                {
+                    FaceTarget(targetPlayer.position);
+                    StartCoroutine(ShamblerLungeDiveRoutine());
+                }
                 else if (playerDist <= attackRange)
                 {
                     FaceTarget(targetPlayer.position);
                     if (attackCooldownTimer <= 0f)
                     {
-                        StartCoroutine(AttackRoutine());
+                        StartNextAttackMove();
                     }
                     else
                     {
@@ -461,8 +486,9 @@ namespace Gamora.LastSignal
                 else
                 {
                     FaceTarget(targetPlayer.position);
-                    MoveToward(targetPlayer.position, chaseSpeed);
-                    AnimateWalk(chaseSpeed, agroArms: true);
+                    float curSpeed = chaseSpeed * (rageSurgeTimer > 0f ? 1.38f : 1f);
+                    MoveToward(targetPlayer.position, curSpeed);
+                    AnimateWalk(curSpeed, agroArms: true);
                 }
             }
             else if (searching && !windingUp)
@@ -620,38 +646,233 @@ namespace Gamora.LastSignal
             }
         }
 
-        private IEnumerator AttackRoutine()
+        private void StartNextAttackMove()
+        {
+            lastAttackMove = (lastAttackMove + 1) % 2;
+
+            if (isBruteVariant)
+            {
+                if (lastAttackMove == 0)
+                {
+                    StartCoroutine(BruteHeavySlamRoutine());
+                }
+                else
+                {
+                    StartCoroutine(QuickSlashComboRoutine(heavyDouble: true));
+                }
+            }
+            else
+            {
+                if (lastAttackMove == 0 || specialAbilityCooldown > 0f)
+                {
+                    StartCoroutine(QuickSlashComboRoutine(heavyDouble: false));
+                }
+                else
+                {
+                    StartCoroutine(ShamblerLungeDiveRoutine());
+                }
+            }
+        }
+
+        private IEnumerator QuickSlashComboRoutine(bool heavyDouble)
         {
             windingUp = true;
             attackCooldownTimer = attackCooldown;
+            float windup = heavyDouble ? 0.34f : 0.24f;
 
+            // Left arm swipe windup
             float elapsed = 0f;
-            while (elapsed < windupSeconds && !dead)
+            while (elapsed < windup && !dead)
             {
                 elapsed += Time.deltaTime;
-                float t = Mathf.Clamp01(elapsed / Mathf.Max(0.05f, windupSeconds));
-                ApplyPose(armPitchOffset: -42f * t, swingPhase: Time.time * 2f, strideAmount: 0.1f, attackSwing: -t);
+                float t = Mathf.Clamp01(elapsed / windup);
+                ApplyAttackAsymmetric(leftArmDeg: -52f * t, rightArmDeg: 18f * t, spinePitch: -12f * t, spineYaw: -22f * t);
                 yield return null;
             }
 
-            // Quick forward swipe down
             if (!dead)
             {
-                ApplyPose(armPitchOffset: 38f, swingPhase: Time.time * 2f, strideAmount: 0.15f, attackSwing: 1f);
+                ApplyAttackAsymmetric(leftArmDeg: 48f, rightArmDeg: -10f, spinePitch: 18f, spineYaw: 28f);
+                TryDealMeleeDamage(heavyDouble ? attackDamage * 0.9f : 14f, attackRange + 0.55f, "Slashed by an Infected!");
             }
 
-            if (!dead && targetPlayer != null)
+            yield return new WaitForSeconds(0.14f);
+
+            // Follow-up second arm riposte swipe
+            if (!dead && targetPlayer != null && HorizontalDistance(transform.position, targetPlayer.position) <= attackRange + 1.1f)
             {
-                float dist = HorizontalDistance(transform.position, targetPlayer.position);
-                if (dist <= attackRange + 0.55f)
+                float t2 = 0f;
+                while (t2 < 0.16f && !dead)
                 {
-                    PlayerHealth health = targetPlayer.GetComponent<PlayerHealth>() ?? targetPlayer.GetComponentInParent<PlayerHealth>();
-                    health?.TakeDamage(attackDamage, transform.position, "Overrun by the Infected in the Quarantine Zone!");
+                    t2 += Time.deltaTime;
+                    ApplyAttackAsymmetric(leftArmDeg: 14f, rightArmDeg: -54f * (t2 / 0.16f), spinePitch: -8f, spineYaw: 24f);
+                    yield return null;
+                }
+
+                if (!dead)
+                {
+                    ApplyAttackAsymmetric(leftArmDeg: -10f, rightArmDeg: 52f, spinePitch: 18f, spineYaw: -26f);
+                    TryDealMeleeDamage(heavyDouble ? attackDamage * 0.85f : 12f, attackRange + 0.65f, "Torn apart by an Infected combo!");
                 }
             }
 
             yield return new WaitForSeconds(0.14f);
             windingUp = false;
+        }
+
+        private IEnumerator ShamblerLungeDiveRoutine()
+        {
+            windingUp = true;
+            attackCooldownTimer = attackCooldown * 1.15f;
+            specialAbilityCooldown = 4.8f;
+
+            ProceduralSfx.PlayAtPoint("zombie_groan", transform.position + Vector3.up * 1.4f, 0.7f);
+            float wind = 0.36f;
+            float elapsed = 0f;
+            while (elapsed < wind && !dead)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / wind);
+                ApplyPose(armPitchOffset: -36f * t, swingPhase: Time.time * 4f, strideAmount: 0.2f, attackSwing: -t);
+                yield return null;
+            }
+
+            // Fast forward claw lunge
+            float lungeTime = 0.24f;
+            float lungeElapsed = 0f;
+            bool hitLanded = false;
+            while (lungeElapsed < lungeTime && !dead)
+            {
+                lungeElapsed += Time.deltaTime;
+                Vector3 fwd = transform.forward;
+                fwd.y = 0f;
+                if (fwd.sqrMagnitude > 0.001f && !IsObstacleBlocking(transform.position, fwd.normalized, 0.55f, out _))
+                {
+                    Vector3 stepPos = transform.position + fwd.normalized * (9.5f * Time.deltaTime);
+                    float gy = SampleGroundHeight(stepPos);
+                    if (gy >= 0.18f && HorizontalDistance(zoneCenter, stepPos) <= zoneRadius + 1.5f)
+                    {
+                        stepPos.y = gy;
+                        transform.position = stepPos;
+                    }
+                }
+
+                ApplyPose(armPitchOffset: 32f, swingPhase: Time.time * 5f, strideAmount: 0.8f, attackSwing: 1f);
+                if (!hitLanded && targetPlayer != null && HorizontalDistance(transform.position, targetPlayer.position) <= attackRange + 0.45f)
+                {
+                    hitLanded = true;
+                    TryDealMeleeDamage(20f, attackRange + 0.65f, "Ambushed by an Infected lunge!");
+                }
+
+                yield return null;
+            }
+
+            yield return new WaitForSeconds(0.18f);
+            windingUp = false;
+        }
+
+        private IEnumerator BruteHeavySlamRoutine()
+        {
+            windingUp = true;
+            attackCooldownTimer = attackCooldown * 1.25f;
+
+            ProceduralSfx.PlayAtPoint("zombie_groan", transform.position + Vector3.up * 1.5f, 0.85f);
+            float wind = 0.52f;
+            float elapsed = 0f;
+            while (elapsed < wind && !dead)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / wind);
+                ApplyAttackAsymmetric(leftArmDeg: -72f * t, rightArmDeg: -72f * t, spinePitch: -18f * t, spineYaw: 0f);
+                yield return null;
+            }
+
+            if (!dead)
+            {
+                ApplyAttackAsymmetric(leftArmDeg: 68f, rightArmDeg: 68f, spinePitch: 30f, spineYaw: 0f);
+                ProceduralVfxFactory.SpawnShockwaveRing(
+                    "VFX_BruteSlamDust",
+                    transform.position + transform.forward * 0.9f + Vector3.up * 0.25f,
+                    new Color(0.76f, 0.65f, 0.46f, 0.85f),
+                    new Color(0.45f, 0.35f, 0.24f, 0.5f),
+                    speed: 5.5f, size: 0.45f);
+                ProceduralSfx.PlayAtPoint("crate_break", transform.position, 0.8f);
+
+                if (targetPlayer != null && HorizontalDistance(transform.position, targetPlayer.position) <= attackRange + 1.25f)
+                {
+                    TryDealMeleeDamage(attackDamage * 1.45f, attackRange + 1.35f, "Crushed by a Brute Infected slam!");
+                    FindAnyObjectByType<FirstPersonPlayerController>()?.AddCameraImpulse(2.6f, Random.Range(-1.4f, 1.4f), 2.2f);
+                }
+            }
+
+            yield return new WaitForSeconds(0.28f);
+            windingUp = false;
+        }
+
+        private IEnumerator BruteToxicRoarRoutine()
+        {
+            windingUp = true;
+            specialAbilityCooldown = 6.8f;
+            attackCooldownTimer = 0.85f;
+
+            ProceduralSfx.PlayAtPoint("zombie_groan", transform.position + Vector3.up * 1.6f, 0.95f);
+            float elapsed = 0f;
+            while (elapsed < 0.44f && !dead)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / 0.44f);
+                ApplyAttackAsymmetric(leftArmDeg: -35f * t, rightArmDeg: -35f * t, spinePitch: -26f * t, spineYaw: Mathf.Sin(t * 14f) * 8f);
+                yield return null;
+            }
+
+            if (!dead)
+            {
+                rageSurgeTimer = 2.4f;
+                ProceduralVfxFactory.SpawnShockwaveRing(
+                    "VFX_ToxicSporeRoar",
+                    transform.position + Vector3.up * 1.15f,
+                    new Color(0.55f, 0.95f, 0.25f, 0.9f),
+                    new Color(0.24f, 0.58f, 0.14f, 0.65f),
+                    speed: 5.0f, size: 0.48f);
+
+                if (targetPlayer != null && HorizontalDistance(transform.position, targetPlayer.position) <= 3.6f)
+                {
+                    TryDealMeleeDamage(12f, 3.8f, "Overwhelmed by Brute Infected spores!");
+                }
+            }
+
+            yield return new WaitForSeconds(0.18f);
+            windingUp = false;
+        }
+
+        private void TryDealMeleeDamage(float dmg, float maxDist, string deathMsg)
+        {
+            if (targetPlayer == null) return;
+            if (HorizontalDistance(transform.position, targetPlayer.position) <= maxDist)
+            {
+                PlayerHealth health = targetPlayer.GetComponent<PlayerHealth>() ?? targetPlayer.GetComponentInParent<PlayerHealth>();
+                health?.TakeDamage(dmg, transform.position, deathMsg);
+            }
+        }
+
+        private void ApplyAttackAsymmetric(float leftArmDeg, float rightArmDeg, float spinePitch, float spineYaw)
+        {
+            if (!usingSkeletalRig)
+            {
+                if (fallbackArmL != null) fallbackArmL.localRotation = Quaternion.Euler(-70f + leftArmDeg, 4f, -6f);
+                if (fallbackArmR != null) fallbackArmR.localRotation = Quaternion.Euler(-70f + rightArmDeg, -4f, 6f);
+                return;
+            }
+
+            RotateBone(spineBone, 12f + spinePitch * 0.5f, spineYaw * 0.5f, 0f);
+            RotateBone(chestBone, 8f + spinePitch * 0.5f, spineYaw * 0.5f, 0f);
+            RotateBone(headBone, 8f + spinePitch * 0.3f, spineYaw * 0.4f, 0f);
+            RotateBone(clavicleLBone, 0f, 10f, -12f);
+            RotateBone(clavicleRBone, 0f, -10f, 12f);
+            RotateBone(upperArmLBone, -76f + leftArmDeg, 0f, -26f);
+            RotateBone(upperArmRBone, -76f + rightArmDeg, 0f, 26f);
+            RotateBone(lowerArmLBone, -24f, 0f, 0f);
+            RotateBone(lowerArmRBone, -24f, 0f, 0f);
         }
 
         public void AlertFromPack()
@@ -676,7 +897,7 @@ namespace Gamora.LastSignal
             }
         }
 
-        public void TakeHit(float damage, Vector3 attackerWorldPos)
+        public void TakeHit(float damage, Vector3 attackerWorldPos, bool isHeavyFinisher = false)
         {
             if (dead) return;
 
@@ -685,18 +906,23 @@ namespace Gamora.LastSignal
             AlertNearbyPack(9.0f);
             flashTimer = 0.22f;
             ApplyHitFlash(1f);
-            ProceduralVfxFactory.SpawnBloodSpray(transform.position + Vector3.up * 1.15f);
-            ProceduralSfx.PlayAtPoint("zombie_hit", transform.position + Vector3.up * 1.2f, 0.85f);
 
-            // Knockback away from sword strike (respecting walls & props)
             Vector3 away = transform.position - attackerWorldPos;
             away.y = 0f;
+            if (away.sqrMagnitude > 0.001f) lastHitFromDir = away.normalized;
+            lastHitHeavy = isHeavyFinisher;
+
+            ProceduralVfxFactory.SpawnBloodSpray(transform.position + Vector3.up * 1.15f);
+            ProceduralSfx.PlayAtPoint("zombie_hit", transform.position + Vector3.up * 1.2f, isHeavyFinisher ? 0.95f : 0.8f);
+
+            // Knockback away from sword strike (respecting walls & props)
             if (away.sqrMagnitude > 0.001f)
             {
                 Vector3 pushDir = away.normalized;
-                if (!IsObstacleBlocking(transform.position, pushDir, 0.72f, out _))
+                float pushDist = isHeavyFinisher ? 1.15f : 0.65f;
+                if (!IsObstacleBlocking(transform.position, pushDir, pushDist + 0.12f, out _))
                 {
-                    Vector3 pushed = transform.position + pushDir * 0.65f;
+                    Vector3 pushed = transform.position + pushDir * pushDist;
                     float groundY = SampleGroundHeight(pushed);
                     if (groundY >= 0.1f)
                     {
@@ -722,13 +948,59 @@ namespace Gamora.LastSignal
             dead = true;
             StopAllCoroutines();
 
+            ZombieFootIK ik = GetComponentInChildren<ZombieFootIK>();
+            if (ik != null) ik.enabled = false;
+
             Collider col = GetComponent<Collider>();
             if (col != null) col.enabled = false;
 
+            ProceduralVfxFactory.SpawnArterialDeathSpray(transform.position + Vector3.up * 1.15f, lastHitFromDir);
+            SpawnGroundBloodPool();
             FindAnyObjectByType<ObjectiveTracker>()?.NotifyZombieDefeated();
             FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage("Infected Defeated! Loot dropped nearby.", 2.2f);
             SpawnLootDrop();
             StartCoroutine(DeathFallRoutine());
+        }
+
+        private void SpawnGroundBloodPool()
+        {
+            GameObject pool = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            pool.name = "BloodPool";
+            Collider pc = pool.GetComponent<Collider>();
+            if (pc != null) Destroy(pc);
+
+            float groundY = SampleGroundHeight(transform.position) + 0.025f;
+            pool.transform.position = new Vector3(transform.position.x, groundY, transform.position.z);
+            pool.transform.rotation = Quaternion.Euler(90f, Random.Range(0f, 360f), 0f);
+            pool.transform.localScale = Vector3.one * 0.35f;
+
+            Renderer pr = pool.GetComponent<Renderer>();
+            if (pr != null)
+            {
+                Material m = new Material(ProceduralVfxFactory.GetSoftParticleMaterial());
+                Color bloodCol = new Color(0.42f, 0.03f, 0.03f, 0.85f);
+                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", bloodCol);
+                if (m.HasProperty("_Color")) m.SetColor("_Color", bloodCol);
+                pr.sharedMaterial = m;
+                pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+
+            StartCoroutine(AnimateBloodPool(pool));
+        }
+
+        private IEnumerator AnimateBloodPool(GameObject pool)
+        {
+            float t = 0f;
+            float targetScale = isBruteVariant ? 2.15f : 1.75f;
+            while (t < 0.7f && pool != null)
+            {
+                t += Time.deltaTime;
+                float s = Mathf.Lerp(0.35f, targetScale, Mathf.SmoothStep(0f, 1f, t / 0.7f));
+                pool.transform.localScale = Vector3.one * s;
+                yield return null;
+            }
+
+            Destroy(pool, 3.2f);
         }
 
         private void SpawnLootDrop()
@@ -765,17 +1037,93 @@ namespace Gamora.LastSignal
 
         private IEnumerator DeathFallRoutine()
         {
+            // 4 varied dramatic death styles (weighted toward backward/spin when felled by heavy finisher)
+            int style = lastHitHeavy
+                ? (Random.value < 0.55f ? 0 : 2)
+                : Random.Range(0, 4);
+
             Quaternion start = transform.rotation;
-            Quaternion end = start * Quaternion.Euler(-84f, 0f, Random.Range(-14f, 14f));
-            float t = 0f;
-            while (t < 0.52f)
+            Vector3 startPos = transform.position;
+
+            if (style == 3)
             {
-                t += Time.deltaTime;
-                transform.rotation = Quaternion.Slerp(start, end, Mathf.Clamp01(t / 0.52f));
-                yield return null;
+                // Style 4: Dramatic Knee-Drop clutch -> topple
+                float dropT = 0f;
+                while (dropT < 0.30f)
+                {
+                    dropT += Time.deltaTime;
+                    float k = Mathf.Clamp01(dropT / 0.30f);
+                    transform.position = startPos + Vector3.down * (0.42f * k);
+                    if (usingSkeletalRig)
+                    {
+                        RotateBone(calfLBone, 85f * k, 0f, 0f);
+                        RotateBone(calfRBone, 85f * k, 0f, 0f);
+                        RotateBone(spineBone, 28f * k, 0f, 0f);
+                        RotateBone(upperArmLBone, -40f * k, 0f, -55f);
+                        RotateBone(upperArmRBone, -40f * k, 0f, 55f);
+                    }
+                    yield return null;
+                }
+
+                yield return new WaitForSeconds(0.14f);
+                Quaternion kStart = transform.rotation;
+                Quaternion kEnd = kStart * Quaternion.Euler(82f, Random.Range(-18f, 18f), Random.Range(-15f, 15f));
+                float fT = 0f;
+                while (fT < 0.38f)
+                {
+                    fT += Time.deltaTime;
+                    transform.rotation = Quaternion.Slerp(kStart, kEnd, Mathf.SmoothStep(0f, 1f, fT / 0.38f));
+                    yield return null;
+                }
+            }
+            else
+            {
+                Quaternion end;
+                float fallDuration;
+                if (style == 0)
+                {
+                    // Style 1: Backward launch collapse (flung arms wide, crashes onto back)
+                    end = start * Quaternion.Euler(-86f, Random.Range(-16f, 16f), Random.Range(-12f, 12f));
+                    fallDuration = 0.44f;
+                }
+                else if (style == 1)
+                {
+                    // Style 2: Double-fold faceplant crumple
+                    end = start * Quaternion.Euler(86f, Random.Range(-12f, 12f), Random.Range(-10f, 10f));
+                    fallDuration = 0.50f;
+                }
+                else
+                {
+                    // Style 3: Spinning side sweep from heavy blade momentum
+                    float dirSign = Random.value < 0.5f ? 1f : -1f;
+                    end = start * Quaternion.Euler(Random.Range(-18f, 18f), dirSign * Random.Range(115f, 155f), dirSign * 84f);
+                    fallDuration = 0.48f;
+                }
+
+                float t = 0f;
+                while (t < fallDuration)
+                {
+                    t += Time.deltaTime;
+                    float k = Mathf.Clamp01(t / fallDuration);
+                    float eased = k * k;
+                    transform.rotation = Quaternion.Slerp(start, end, eased);
+
+                    if (usingSkeletalRig && style == 0)
+                    {
+                        RotateBone(upperArmLBone, -110f * k, 0f, -15f);
+                        RotateBone(upperArmRBone, -110f * k, 0f, 15f);
+                    }
+                    else if (usingSkeletalRig && style == 1)
+                    {
+                        RotateBone(spineBone, 42f * k, 0f, 0f);
+                        RotateBone(headBone, 32f * k, 0f, 0f);
+                    }
+
+                    yield return null;
+                }
             }
 
-            yield return new WaitForSeconds(3.0f);
+            yield return new WaitForSeconds(2.6f);
             Destroy(gameObject);
         }
 

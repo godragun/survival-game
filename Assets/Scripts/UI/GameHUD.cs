@@ -141,10 +141,18 @@ namespace Gamora.LastSignal
 
             if (controlsHintText != null)
             {
+                bool inBoat = playerController != null && playerController.IsInBoat;
                 bool unlocked = playerController != null && !playerController.IsCursorLocked;
-                controlsHintText.text = unlocked
-                    ? "Mouse Unlocked — Click to look  |  WASD Move  |  Click Sword  |  G Throw/Recall  |  H Heal  |  T Light  |  E Boat/Interact  |  P/Esc Pause"
-                    : "WASD Move  |  Shift Sprint  |  Space Jump/Swim  |  Click Sword  |  G Throw/Recall  |  H Heal  |  T Light  |  E Boat/Interact  |  P/Esc Pause";
+                if (inBoat)
+                {
+                    controlsHintText.text = "BOAT CONTROLS — W/S Throttle/Reverse  |  A/D Steer  |  Space/Shift Coast  |  E Disembark  |  P/Esc Pause";
+                }
+                else
+                {
+                    controlsHintText.text = unlocked
+                        ? "Mouse Unlocked — Click to look  |  WASD Move  |  LMB Combo  |  RMB Power Strike  |  G Throw  |  E Boat/Interact  |  P/Esc Pause"
+                        : "WASD Move  |  Shift Sprint  |  Space Jump/Swim  |  LMB Combo  |  RMB Power Strike  |  G Throw  |  H Heal  |  T Light  |  E Boat/Interact  |  P/Esc Pause";
+                }
             }
 
             if (healthSlider != null && playerHealth != null)

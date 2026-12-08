@@ -17,7 +17,7 @@ namespace Gamora.LastSignal
         [SerializeField] private GameObject swordVisualRoot;
 
         [Header("Swing & Drop")]
-        [SerializeField] private float swingCooldown = 0.34f;
+        [SerializeField] private float swingCooldown = 0.30f;
         [SerializeField] private float swingDuration = 0.24f;
         [SerializeField] private float swordDamage = 35f;
         [SerializeField] private float meleeHitRange = 3.0f;
@@ -29,6 +29,10 @@ namespace Gamora.LastSignal
         private float cooldownTimer;
         private float swingTimer;
         private bool swingActive;
+        private int swingMoveType; // 0 = forehand, 1 = backhand, 2 = overhead finisher, 3 = RMB power thrust
+        private float comboResetTimer;
+        private int nextComboStep;
+        private float powerStrikeCooldown;
         private bool meleeHitResolved;
         private TrailRenderer bladeTrail;
         private WorldSwordPickup thrownSword;
@@ -210,6 +214,12 @@ namespace Gamora.LastSignal
             if (!allowGameplay) return;
 
             if (cooldownTimer > 0f) cooldownTimer -= Time.deltaTime;
+            if (powerStrikeCooldown > 0f) powerStrikeCooldown -= Time.deltaTime;
+            if (comboResetTimer > 0f)
+            {
+                comboResetTimer -= Time.deltaTime;
+                if (comboResetTimer <= 0f) nextComboStep = 0;
+            }
 
             if (throwPending)
             {
@@ -242,7 +252,11 @@ namespace Gamora.LastSignal
                     }
                 }
 
-                if (hasSword && ReadSwingPressed() && cooldownTimer <= 0f)
+                if (hasSword && ReadPowerStrikePressed() && cooldownTimer <= 0f && powerStrikeCooldown <= 0f)
+                {
+                    TriggerPowerStrike();
+                }
+                else if (hasSword && ReadSwingPressed() && cooldownTimer <= 0f)
                 {
                     TriggerSwing();
                 }
@@ -257,12 +271,42 @@ namespace Gamora.LastSignal
         public void TriggerSwing()
         {
             if (!hasSword) return;
-            cooldownTimer = swingCooldown;
+            swingMoveType = nextComboStep;
+            nextComboStep = (nextComboStep + 1) % 3;
+            comboResetTimer = 0.95f;
+
+            bool isFinisher = swingMoveType == 2;
+            swingDuration = isFinisher ? 0.30f : 0.23f;
+            cooldownTimer = isFinisher ? 0.38f : 0.28f;
             swingTimer = swingDuration;
             swingActive = true;
             meleeHitResolved = false;
             if (bladeTrail != null) bladeTrail.emitting = true;
-            ProceduralSfx.PlayAtPoint("sword_swing", transform.position, 0.45f);
+            ProceduralSfx.PlayAtPoint("sword_swing", transform.position, isFinisher ? 0.65f : 0.45f);
+        }
+
+        public void TriggerPowerStrike()
+        {
+            if (!hasSword) return;
+            FirstPersonPlayerController pc = FindAnyObjectByType<FirstPersonPlayerController>();
+            if (pc != null && !pc.TryConsumeStamina(0.20f))
+            {
+                FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage("Low Stamina for Power Thrust!", 1.4f);
+                return;
+            }
+
+            swingMoveType = 3;
+            nextComboStep = 0;
+            powerStrikeCooldown = 1.25f;
+            swingDuration = 0.32f;
+            cooldownTimer = 0.36f;
+            swingTimer = swingDuration;
+            swingActive = true;
+            meleeHitResolved = false;
+            if (bladeTrail != null) bladeTrail.emitting = true;
+
+            pc?.AddForwardImpulse(0.75f);
+            ProceduralSfx.PlayAtPoint("sword_swing", transform.position, 0.72f);
         }
 
         private void PerformMeleeHitCheck()
@@ -272,49 +316,87 @@ namespace Gamora.LastSignal
 
             Vector3 origin = cam.transform.position;
             Vector3 forward = cam.transform.forward;
+            bool isPower = swingMoveType == 3;
+            bool isFinisher = swingMoveType == 2 || isPower;
+            float dmg = swingMoveType switch
+            {
+                1 => swordDamage * 1.2f,  // Backhand 42
+                2 => swordDamage * 1.75f, // Overhead Finisher 61
+                3 => swordDamage * 1.50f, // Power Thrust 52.5 (AoE cone)
+                _ => swordDamage          // Forehand 35
+            };
+            float reach = isPower ? meleeHitRange + 0.75f : (swingMoveType == 2 ? meleeHitRange + 0.25f : meleeHitRange);
 
-            ZombieEnemy bestTarget = null;
-            float bestDistSq = float.MaxValue;
-
-            Collider[] nearCols = Physics.OverlapSphere(origin + forward * 1.1f, 1.05f, ~0, QueryTriggerInteraction.Ignore);
+            var hitZombies = new System.Collections.Generic.List<ZombieEnemy>();
+            Collider[] nearCols = Physics.OverlapSphere(origin + forward * 1.15f, isPower ? 1.45f : 1.05f, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < nearCols.Length; i++)
             {
                 ZombieEnemy z = nearCols[i].GetComponentInParent<ZombieEnemy>();
-                if (z == null || z.IsDead) continue;
-                float dSq = (z.transform.position - origin).sqrMagnitude;
-                if (dSq < bestDistSq)
+                if (z != null && !z.IsDead && !hitZombies.Contains(z))
                 {
-                    bestDistSq = dSq;
-                    bestTarget = z;
+                    hitZombies.Add(z);
                 }
             }
 
-            if (bestTarget == null)
+            RaycastHit[] hits = Physics.SphereCastAll(origin, isPower ? 0.82f : 0.58f, forward, reach, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits.Length; i++)
             {
-                RaycastHit[] hits = Physics.SphereCastAll(origin, 0.58f, forward, meleeHitRange, ~0, QueryTriggerInteraction.Ignore);
-                for (int i = 0; i < hits.Length; i++)
+                ZombieEnemy z = hits[i].collider.GetComponentInParent<ZombieEnemy>();
+                if (z != null && !z.IsDead && !hitZombies.Contains(z))
                 {
-                    ZombieEnemy z = hits[i].collider.GetComponentInParent<ZombieEnemy>();
-                    if (z == null || z.IsDead) continue;
-                    float dSq = (z.transform.position - origin).sqrMagnitude;
-                    if (dSq < bestDistSq)
+                    hitZombies.Add(z);
+                }
+            }
+
+            if (hitZombies.Count > 0)
+            {
+                hitZombies.Sort((a, b) =>
+                    (a.transform.position - origin).sqrMagnitude.CompareTo((b.transform.position - origin).sqrMagnitude));
+
+                int maxTargets = isPower ? Mathf.Min(3, hitZombies.Count) : 1;
+                bool anyKilled = false;
+                for (int i = 0; i < maxTargets; i++)
+                {
+                    hitZombies[i].TakeHit(dmg, origin, isHeavyFinisher: isFinisher);
+                    if (hitZombies[i].IsDead) anyKilled = true;
+                }
+
+                if (isPower)
+                {
+                    ProceduralVfxFactory.SpawnShockwaveRing(
+                        "VFX_PowerStrike",
+                        origin + forward * 1.8f,
+                        new Color(1f, 0.90f, 0.55f, 0.95f),
+                        new Color(0.55f, 0.85f, 1f, 0.8f),
+                        speed: 3.6f, size: 0.22f);
+                }
+
+                FindAnyObjectByType<GameHUD>()?.TriggerHitmarker(isKill: anyKilled || isFinisher);
+                FindAnyObjectByType<FirstPersonPlayerController>()?.AddCameraImpulse(
+                    anyKilled || isFinisher ? -2.3f : -1.35f,
+                    Random.Range(-1.0f, 1.0f),
+                    anyKilled ? 1.6f : 0.8f);
+                GameStateManager.Instance?.TriggerHitstop(anyKilled || isFinisher ? 0.044f : 0.028f);
+            }
+            else if (isPower)
+            {
+                // Power Thrust can also smash crates / chop trees straight ahead
+                if (Physics.Raycast(origin, forward, out RaycastHit envHit, reach, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    WoodenCrateInteractable crate = envHit.collider.GetComponentInParent<WoodenCrateInteractable>();
+                    if (crate != null && interactor != null && crate.CanInteract(interactor))
                     {
-                        bestDistSq = dSq;
-                        bestTarget = z;
+                        crate.Interact(interactor);
+                        return;
+                    }
+
+                    ChoppableTree tree = envHit.collider.GetComponentInParent<ChoppableTree>();
+                    if (tree != null && interactor != null && tree.CanInteract(interactor))
+                    {
+                        tree.Interact(interactor);
+                        if (!tree.IsChopped && tree.CanInteract(interactor)) tree.Interact(interactor);
                     }
                 }
-            }
-
-            if (bestTarget != null)
-            {
-                bestTarget.TakeHit(swordDamage, origin);
-                bool killed = bestTarget.IsDead;
-                FindAnyObjectByType<GameHUD>()?.TriggerHitmarker(isKill: killed);
-                FindAnyObjectByType<FirstPersonPlayerController>()?.AddCameraImpulse(
-                    killed ? -2.1f : -1.35f,
-                    Random.Range(-0.9f, 0.9f),
-                    killed ? 1.5f : 0.8f);
-                GameStateManager.Instance?.TriggerHitstop(killed ? 0.042f : 0.030f);
             }
         }
 
@@ -365,8 +447,32 @@ namespace Gamora.LastSignal
                     PerformMeleeHitCheck();
                 }
 
-                swordPivot.localPosition = baseLocalPos + new Vector3(-0.20f * arc, -0.08f * arc, 0.22f * arc);
-                swordPivot.localRotation = baseLocalRot * Quaternion.Euler(64f * arc, -48f * arc, 38f * arc);
+                // 4 distinct combat swing arcs so slashes & power thrusts look awesome
+                if (swingMoveType == 1)
+                {
+                    // Reverse backhand cross-slash (left -> right)
+                    swordPivot.localPosition = baseLocalPos + new Vector3(0.24f * arc, -0.06f * arc, 0.20f * arc);
+                    swordPivot.localRotation = baseLocalRot * Quaternion.Euler(52f * arc, 48f * arc, -46f * arc);
+                }
+                else if (swingMoveType == 2)
+                {
+                    // Overhead heavy finisher cleave
+                    float chop = Mathf.Sin(t * Mathf.PI);
+                    swordPivot.localPosition = baseLocalPos + new Vector3(-0.08f * chop, 0.14f * (1f - t) - 0.18f * t, 0.28f * chop);
+                    swordPivot.localRotation = baseLocalRot * Quaternion.Euler(96f * t - 26f, -12f * chop, 18f * chop);
+                }
+                else if (swingMoveType == 3)
+                {
+                    // Forward piercing Power Thrust lunge
+                    swordPivot.localPosition = baseLocalPos + new Vector3(-0.10f * arc, 0.02f * arc, 0.44f * arc);
+                    swordPivot.localRotation = baseLocalRot * Quaternion.Euler(74f * arc, -14f * arc, 78f * arc);
+                }
+                else
+                {
+                    // Forehand slash (right -> left)
+                    swordPivot.localPosition = baseLocalPos + new Vector3(-0.20f * arc, -0.08f * arc, 0.22f * arc);
+                    swordPivot.localRotation = baseLocalRot * Quaternion.Euler(64f * arc, -48f * arc, 38f * arc);
+                }
 
                 if (swingTimer <= 0f)
                 {
@@ -394,6 +500,14 @@ namespace Gamora.LastSignal
             if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) return true;
 #endif
             return Input.GetMouseButtonDown(0);
+        }
+
+        private static bool ReadPowerStrikePressed()
+        {
+#if ENABLE_INPUT_SYSTEM
+            if (Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame) return true;
+#endif
+            return Input.GetMouseButtonDown(1);
         }
 
         private static bool ReadThrowPressed()

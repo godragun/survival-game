@@ -76,6 +76,69 @@ namespace Gamora.LastSignal
                 radius: 0.22f);
         }
 
+        public static void SpawnArterialDeathSpray(Vector3 worldPos, Vector3 awayDir)
+        {
+            // Wide directional crimson mist + droplet burst on fatal strikes
+            SpawnBurst(
+                "VFX_BloodFinisherMist",
+                worldPos + awayDir.normalized * 0.12f,
+                new Color(0.66f, 0.05f, 0.05f, 0.92f),
+                new Color(0.22f, 0.02f, 0.02f, 0.78f),
+                count: 34,
+                minSpeed: 2.2f,
+                maxSpeed: 5.6f,
+                minSize: 0.11f,
+                maxSize: 0.34f,
+                lifetime: 0.56f,
+                gravity: 0.85f,
+                radius: 0.28f);
+        }
+
+        public static void SpawnShockwaveRing(string name, Vector3 worldPos, Color colorA, Color colorB, float speed = 4.6f, float size = 0.36f)
+        {
+            SpawnBurst(
+                name,
+                worldPos,
+                colorA,
+                colorB,
+                count: 28,
+                minSpeed: speed * 0.7f,
+                maxSpeed: speed * 1.15f,
+                minSize: size * 0.65f,
+                maxSize: size,
+                lifetime: 0.55f,
+                gravity: 0.15f,
+                radius: 0.45f);
+        }
+
+        public static TrailRenderer AttachBoatWakeTrail(Transform boatRoot, Vector3 sternLocalPos)
+        {
+            if (boatRoot == null) return null;
+            Transform existing = boatRoot.Find("BoatWakeTrail");
+            if (existing != null) return existing.GetComponent<TrailRenderer>();
+
+            GameObject go = new GameObject("BoatWakeTrail");
+            go.transform.SetParent(boatRoot, false);
+            go.transform.localPosition = sternLocalPos;
+
+            TrailRenderer tr = go.AddComponent<TrailRenderer>();
+            tr.time = 1.65f;
+            tr.minVertexDistance = 0.25f;
+            tr.startWidth = 1.05f;
+            tr.endWidth = 2.15f;
+            tr.emitting = false;
+            tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            tr.receiveShadows = false;
+            tr.sharedMaterial = GetSoftParticleMaterial();
+
+            Gradient grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(new Color(0.86f, 0.96f, 1f), 0f), new GradientColorKey(new Color(0.64f, 0.86f, 0.96f), 1f) },
+                new[] { new GradientAlphaKey(0.45f, 0f), new GradientAlphaKey(0.22f, 0.45f), new GradientAlphaKey(0f, 1f) });
+            tr.colorGradient = grad;
+            return tr;
+        }
+
         public static void SpawnWoodDustBurst(Vector3 worldPos)
         {
             SpawnBurst(

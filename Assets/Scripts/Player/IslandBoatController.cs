@@ -6,47 +6,55 @@ using UnityEngine.InputSystem;
 namespace Gamora.LastSignal
 {
     /// <summary>
-    /// Fully rideable lagoon skiff. Walk near the boat and press [E] to board (proximity + raycast).
-    /// Aboard: WASD drive, Space boost, mouse look, [E] disembark onto dock/shore.
+    /// Rideable lagoon boat with realistic forward bow orientation (+Z), water acceleration/drag,
+    /// rudder steering, turn roll/pitch response, bubbly wake trail, and smooth shoreline sliding.
+    /// Walk near the boat and press [E] to board; aboard: W/S throttle, A/D steer, Space boost, [E] disembark.
     /// </summary>
     public class IslandBoatController : MonoBehaviour, IInteractable
     {
-        [Header("Movement")]
-        [SerializeField] private float moveSpeed = 8.5f;
-        [SerializeField] private float turnSpeed = 78f;
+        [Header("Movement & Physics")]
+        [SerializeField] private float moveSpeed = 9.2f;
+        [SerializeField] private float reverseSpeed = 4.2f;
+        [SerializeField] private float turnSpeed = 68f;
+        [SerializeField] private float acceleration = 13.5f;
+        [SerializeField] private float waterDrag = 4.4f;
         [SerializeField] private float boostMultiplier = 1.55f;
         [SerializeField] private float waterSurfaceY = -0.04f;
-        [SerializeField] private float bobAmp = 0.05f;
-        [SerializeField] private float bobSpeed = 1.6f;
+        [SerializeField] private float bobAmp = 0.055f;
+        [SerializeField] private float bobSpeed = 1.65f;
 
         [Header("Board / Exit")]
         [SerializeField] private Transform seatPoint;
         [SerializeField] private Transform exitPoint;
         [SerializeField] private float boardRadius = 5.5f;
-        [SerializeField] private float maxGroundDriveHeight = 0.45f;
+        [SerializeField] private float maxGroundDriveHeight = 0.42f;
 
         private FirstPersonPlayerController boardedPlayer;
         private CharacterController boardedCc;
-        private PlayerInteractor boardedInteractor;
         private bool occupied;
         private float bobPhase;
         private Vector3 visualBaseLocalPos;
+        private Quaternion visualBaseLocalRot = Quaternion.identity;
         private Transform visualRoot;
         private Collider hullCollider;
+        private TrailRenderer wakeTrail;
         private bool promptNear;
         private float boardCooldown;
+        private float currentSpeed;
+        private float currentTurnRate;
+        private float wakeSplashTimer;
 
         public bool IsOccupied => occupied;
         public string InteractionPrompt => occupied
             ? "Disembark Boat [E]"
-            : "Board Boat [E]  —  WASD drive / Space boost";
+            : "Board Boat [E]  —  W/S Throttle • A/D Steer • Space Boost";
 
         public void Configure(Transform seat, Transform exit, float waterY)
         {
             seatPoint = seat;
             exitPoint = exit;
             waterSurfaceY = waterY;
-            EnsureColliders();
+            EnsureCollidersAndVisualAlignment();
         }
 
         private void Awake()
@@ -55,6 +63,7 @@ namespace Gamora.LastSignal
             if (visualRoot != null)
             {
                 visualBaseLocalPos = visualRoot.localPosition;
+                visualBaseLocalRot = visualRoot.localRotation;
             }
 
             if (seatPoint == null)
@@ -69,21 +78,54 @@ namespace Gamora.LastSignal
                 if (found != null) exitPoint = found;
             }
 
-            EnsureColliders();
+            EnsureCollidersAndVisualAlignment();
+            wakeTrail = ProceduralVfxFactory.AttachBoatWakeTrail(transform, new Vector3(0f, 0.08f, -1.65f));
         }
 
-        private void EnsureColliders()
+        private void EnsureCollidersAndVisualAlignment()
         {
+            // Safety alignment: ensure BoatVisual hull length ALWAYS runs along Boat +Z (bow forward)
+            if (visualRoot != null)
+            {
+                Quaternion savedWorld = transform.rotation;
+                transform.rotation = Quaternion.identity;
+
+                Renderer[] rs = visualRoot.GetComponentsInChildren<Renderer>(true);
+                if (rs.Length > 0)
+                {
+                    Bounds b = rs[0].bounds;
+                    for (int i = 1; i < rs.Length; i++)
+                    {
+                        if (rs[i] != null && rs[i].enabled) b.Encapsulate(rs[i].bounds);
+                    }
+
+                    // If boat mesh is still oriented sideways (width X > length Z), rotate +90 Y so bow faces +Z
+                    if (b.size.x > b.size.z * 1.35f)
+                    {
+                        visualRoot.Rotate(0f, 90f, 0f, Space.World);
+                        visualBaseLocalRot = visualRoot.localRotation;
+                        b = rs[0].bounds;
+                        for (int i = 1; i < rs.Length; i++)
+                        {
+                            if (rs[i] != null && rs[i].enabled) b.Encapsulate(rs[i].bounds);
+                        }
+                        visualRoot.position += new Vector3(transform.position.x - b.center.x, 0f, transform.position.z - b.center.z);
+                        visualBaseLocalPos = visualRoot.localPosition;
+                    }
+                }
+
+                transform.rotation = savedWorld;
+            }
+
             hullCollider = GetComponent<BoxCollider>();
             if (hullCollider == null)
             {
                 BoxCollider box = gameObject.AddComponent<BoxCollider>();
                 box.center = new Vector3(0f, 0.45f, 0f);
-                box.size = new Vector3(1.9f, 1.1f, 3.8f);
+                box.size = new Vector3(1.85f, 1.15f, 4.1f);
                 hullCollider = box;
             }
 
-            // Wide trigger so PlayerInteractor ray / proximity can always find the boat
             Transform zone = transform.Find("BoardTrigger");
             if (zone == null)
             {
@@ -93,7 +135,6 @@ namespace Gamora.LastSignal
                 SphereCollider trigger = go.AddComponent<SphereCollider>();
                 trigger.isTrigger = true;
                 trigger.radius = boardRadius * 0.55f;
-                // Forward hits to this controller
                 var bridge = go.AddComponent<BoatBoardTrigger>();
                 bridge.Bind(this);
             }
@@ -135,7 +176,6 @@ namespace Gamora.LastSignal
 
             boardedPlayer = player;
             boardedCc = player.GetComponent<CharacterController>();
-            boardedInteractor = player.GetComponentInChildren<PlayerInteractor>(true);
             occupied = true;
             boardCooldown = 0.35f;
 
@@ -147,12 +187,11 @@ namespace Gamora.LastSignal
             player.transform.localPosition = Vector3.zero;
             player.transform.localRotation = Quaternion.identity;
 
-            // Avoid solid hull pushing the seated player
             if (hullCollider != null) hullCollider.enabled = false;
 
             ProceduralSfx.PlayAtPoint("pickup", transform.position, 0.55f);
             FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage(
-                "Boat boarded! WASD drive  |  Space boost  |  [E] get off", 3.0f);
+                "Boat boarded! W/S Drive Forward/Back  |  A/D Steer  |  Space Boost  |  [E] Exit", 3.2f);
         }
 
         private void Disembark()
@@ -166,11 +205,7 @@ namespace Gamora.LastSignal
             boardedPlayer.transform.rotation = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
             boardedPlayer.SetBoatRiding(false);
 
-            if (boardedCc != null)
-            {
-                boardedCc.enabled = true;
-            }
-
+            if (boardedCc != null) boardedCc.enabled = true;
             if (hullCollider != null) hullCollider.enabled = true;
 
             ProceduralSfx.PlayAtPoint("build", transform.position, 0.4f);
@@ -178,7 +213,6 @@ namespace Gamora.LastSignal
 
             boardedPlayer = null;
             boardedCc = null;
-            boardedInteractor = null;
             occupied = false;
             boardCooldown = 0.35f;
         }
@@ -188,8 +222,7 @@ namespace Gamora.LastSignal
             Transform exit = exitPoint != null ? exitPoint : transform;
             Vector3 exitPos = exit.position;
 
-            // Prefer nearby dock plank / shore above water
-            Collider[] hits = Physics.OverlapSphere(transform.position, 6.5f, ~0, QueryTriggerInteraction.Ignore);
+            Collider[] hits = Physics.OverlapSphere(transform.position, 6.8f, ~0, QueryTriggerInteraction.Ignore);
             float bestScore = float.MinValue;
             Vector3 best = exitPos;
             for (int i = 0; i < hits.Length; i++)
@@ -200,13 +233,13 @@ namespace Gamora.LastSignal
                 if (c.GetComponentInParent<IslandBoatController>() != null) continue;
 
                 Vector3 p = c.ClosestPoint(transform.position + Vector3.up * 0.5f);
-                if (p.y < 0.2f) continue;
+                if (p.y < 0.18f) continue;
                 float dist = HorizontalDistance(p, transform.position);
                 float score = p.y * 2f - dist;
                 if (score > bestScore)
                 {
                     bestScore = score;
-                    best = p + Vector3.up * 0.2f;
+                    best = p + Vector3.up * 0.25f;
                 }
             }
 
@@ -220,7 +253,7 @@ namespace Gamora.LastSignal
                 if (t != null)
                 {
                     float ground = t.SampleHeight(exitPos) + t.transform.position.y;
-                    exitPos.y = Mathf.Max(ground + 0.2f, 0.55f);
+                    exitPos.y = Mathf.Max(ground + 0.25f, 0.55f);
                 }
                 else if (exitPos.y < 0.4f)
                 {
@@ -235,15 +268,30 @@ namespace Gamora.LastSignal
         {
             if (boardCooldown > 0f) boardCooldown -= Time.deltaTime;
 
-            BobVisual();
-            HandleProximityBoardPrompt();
+            if (!occupied)
+            {
+                // Natural water drag coasts unoccupied boat to gentle halt
+                currentSpeed = Mathf.MoveTowards(currentSpeed, 0f, waterDrag * Time.deltaTime);
+                currentTurnRate = Mathf.MoveTowards(currentTurnRate, 0f, 6f * Time.deltaTime);
+                if (Mathf.Abs(currentSpeed) > 0.08f)
+                {
+                    AdvanceAlongHeading(currentSpeed * Time.deltaTime);
+                }
 
-            if (!occupied || boardedPlayer == null) return;
+                UpdateVisualFeedback(0f, 0f, false);
+                HandleProximityBoardPrompt();
+                return;
+            }
+
+            if (boardedPlayer == null) return;
 
             bool allow = GameStateManager.Instance == null || GameStateManager.Instance.IsGameplayInputAllowed;
-            if (!allow) return;
+            if (!allow)
+            {
+                UpdateVisualFeedback(0f, 0f, false);
+                return;
+            }
 
-            // Disembark while seated (dedicated path — avoids raycast miss inside hull)
             if (boardCooldown <= 0f && ReadInteractPressed())
             {
                 Disembark();
@@ -253,39 +301,46 @@ namespace Gamora.LastSignal
             Vector2 move = ReadMove();
             bool boost = ReadBoost();
 
-            float yaw = move.x * turnSpeed * Time.deltaTime;
-            transform.Rotate(0f, yaw, 0f, Space.World);
-
-            float throttle = move.y * moveSpeed * (boost ? boostMultiplier : 1f);
-            Vector3 delta = transform.forward * throttle * Time.deltaTime;
-            Vector3 next = transform.position + delta;
-            next.y = waterSurfaceY;
-
-            // Soft shore clamp — stay in water / shallow edge only
-            Terrain t = Terrain.activeTerrain;
-            if (t != null)
+            float targetSpeed = 0f;
+            if (move.y > 0.05f)
             {
-                float ground = t.SampleHeight(next) + t.transform.position.y;
-                if (ground > maxGroundDriveHeight)
+                targetSpeed = move.y * moveSpeed * (boost ? boostMultiplier : 1f);
+            }
+            else if (move.y < -0.05f)
+            {
+                targetSpeed = move.y * reverseSpeed;
+            }
+
+            float accel = Mathf.Abs(targetSpeed) > 0.05f ? acceleration : waterDrag;
+            currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, accel * Time.deltaTime);
+
+            // Rudder turns smoothly; reverses steering direction naturally when backing up
+            float steerSign = currentSpeed < -0.5f ? -1f : 1f;
+            float speedScale = Mathf.Lerp(0.55f, 1.0f, Mathf.Clamp01(Mathf.Abs(currentSpeed) / moveSpeed));
+            float targetTurn = move.x * turnSpeed * speedScale * steerSign;
+            currentTurnRate = Mathf.Lerp(currentTurnRate, targetTurn, Time.deltaTime * 6.5f);
+            transform.Rotate(0f, currentTurnRate * Time.deltaTime, 0f, Space.World);
+
+            if (Mathf.Abs(currentSpeed) > 0.02f)
+            {
+                AdvanceAlongHeading(currentSpeed * Time.deltaTime);
+            }
+
+            float speedNorm = Mathf.Clamp(currentSpeed / (moveSpeed * boostMultiplier), -0.5f, 1f);
+            float turnNorm = Mathf.Clamp(currentTurnRate / Mathf.Max(1f, turnSpeed), -1f, 1f);
+            UpdateVisualFeedback(speedNorm, turnNorm, boost && currentSpeed > 1f);
+
+            // Soft wake splash tick when moving fast
+            if (Mathf.Abs(currentSpeed) > 3.2f)
+            {
+                wakeSplashTimer -= Time.deltaTime;
+                if (wakeSplashTimer <= 0f)
                 {
-                    // Try sliding sideways along shore instead of stopping dead
-                    Vector3 right = transform.right;
-                    Vector3 a = transform.position + right * (throttle * Time.deltaTime);
-                    Vector3 b = transform.position - right * (throttle * Time.deltaTime);
-                    a.y = waterSurfaceY;
-                    b.y = waterSurfaceY;
-                    float ga = t.SampleHeight(a) + t.transform.position.y;
-                    float gb = t.SampleHeight(b) + t.transform.position.y;
-                    if (ga <= maxGroundDriveHeight) next = a;
-                    else if (gb <= maxGroundDriveHeight) next = b;
-                    else next = transform.position;
-                    next.y = waterSurfaceY;
+                    wakeSplashTimer = boost ? 0.35f : 0.65f;
+                    ProceduralSfx.PlayAtPoint("sword_swing", transform.position, boost ? 0.22f : 0.12f);
                 }
             }
 
-            transform.position = next;
-
-            // Keep rider locked to seat; mouse look still rotates player / CameraPivot
             if (seatPoint != null && boardedPlayer.transform.parent == seatPoint)
             {
                 boardedPlayer.transform.localPosition = Vector3.zero;
@@ -294,6 +349,71 @@ namespace Gamora.LastSignal
             {
                 boardedPlayer.transform.position = seatPoint.position;
             }
+        }
+
+        private void AdvanceAlongHeading(float stepDist)
+        {
+            Vector3 forwardDir = transform.forward;
+            forwardDir.y = 0f;
+            if (forwardDir.sqrMagnitude < 0.0001f) forwardDir = Vector3.forward;
+            forwardDir.Normalize();
+
+            Vector3 next = transform.position + forwardDir * stepDist;
+            next.y = waterSurfaceY;
+
+            Terrain t = Terrain.activeTerrain;
+            if (t != null)
+            {
+                float ground = t.SampleHeight(next) + t.transform.position.y;
+                if (ground > maxGroundDriveHeight)
+                {
+                    // Try angled forward deflections along shore curve cleanly (zero sudden sideways snaps)
+                    float[] angles = { 28f, -28f, 54f, -54f, 76f, -76f };
+                    bool slid = false;
+                    for (int i = 0; i < angles.Length; i++)
+                    {
+                        Vector3 altDir = Quaternion.Euler(0f, angles[i], 0f) * forwardDir;
+                        Vector3 candidate = transform.position + altDir * (stepDist * 0.72f);
+                        candidate.y = waterSurfaceY;
+                        if (t.SampleHeight(candidate) + t.transform.position.y <= maxGroundDriveHeight)
+                        {
+                            next = candidate;
+                            slid = true;
+                            break;
+                        }
+                    }
+
+                    if (!slid)
+                    {
+                        next = transform.position;
+                        currentSpeed *= 0.25f;
+                    }
+                }
+            }
+
+            next.y = waterSurfaceY;
+            transform.position = next;
+        }
+
+        private void UpdateVisualFeedback(float speedNorm, float turnNorm, bool boosting)
+        {
+            bobPhase += Time.deltaTime * (bobSpeed + Mathf.Abs(speedNorm) * 1.4f);
+
+            if (wakeTrail != null)
+            {
+                wakeTrail.emitting = Mathf.Abs(currentSpeed) > 1.2f;
+                wakeTrail.startWidth = boosting ? 1.45f : 1.0f;
+            }
+
+            if (visualRoot == null) return;
+
+            float waveBob = Mathf.Sin(bobPhase) * bobAmp;
+            float waveRoll = Mathf.Sin(bobPhase * 0.7f) * 1.5f;
+            float turnRoll = -turnNorm * 7.5f;
+            float bowPitch = -speedNorm * (boosting ? 6.5f : 3.8f) + waveBob * 12f;
+
+            visualRoot.localPosition = visualBaseLocalPos + new Vector3(0f, waveBob, 0f);
+            visualRoot.localRotation = visualBaseLocalRot * Quaternion.Euler(bowPitch, 0f, waveRoll + turnRoll);
         }
 
         private void HandleProximityBoardPrompt()
@@ -317,7 +437,6 @@ namespace Gamora.LastSignal
                 if (near)
                 {
                     PlayerInteractor interactor = pc.GetComponentInChildren<PlayerInteractor>(true);
-                    // Soft HUD nudge when standing next to the boat without aiming perfectly
                     if (interactor != null && !interactor.HasTarget)
                     {
                         FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage(
@@ -325,16 +444,6 @@ namespace Gamora.LastSignal
                     }
                 }
             }
-        }
-
-        private void BobVisual()
-        {
-            bobPhase += Time.deltaTime * bobSpeed;
-            if (visualRoot == null) return;
-            float bob = Mathf.Sin(bobPhase) * bobAmp;
-            float roll = Mathf.Sin(bobPhase * 0.7f) * 1.8f;
-            visualRoot.localPosition = visualBaseLocalPos + new Vector3(0f, bob, 0f);
-            visualRoot.localRotation = Quaternion.Euler(bob * 10f, 0f, roll);
         }
 
         private static float HorizontalDistance(Vector3 a, Vector3 b)
@@ -389,9 +498,6 @@ namespace Gamora.LastSignal
         }
     }
 
-    /// <summary>
-    /// Trigger child that routes collider hits to the parent IslandBoatController for raycast interact.
-    /// </summary>
     public class BoatBoardTrigger : MonoBehaviour, IInteractable
     {
         private IslandBoatController boat;

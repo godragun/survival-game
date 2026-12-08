@@ -130,3 +130,6 @@ InitTestScene*.unity*
 /[Aa]ssets/[Aa]rt/[Ee]nvironment/[Ii]sland[Aa]ssets/
 /[Aa]ssets/[Aa]rt/[Ee]nvironment/[Ii]sland[Aa]ssets[Uu][Rr][Pp]/
 /[Aa]ssets/[Aa]rt/[Cc]haracters/
+/[Aa]ssets/[Aa]rt/[Ee]nvironment/[Kk]enney[Bb]oat/
+/_disabled_nvjob_boids_*/
+*.meta.bak

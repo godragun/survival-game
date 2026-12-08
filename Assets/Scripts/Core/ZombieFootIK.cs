@@ -35,6 +35,9 @@ namespace Gamora.LastSignal
         {
             if (!ready || !enabled) return;
 
+            ZombieEnemy owner = GetComponentInParent<ZombieEnemy>();
+            if (owner != null && owner.IsDead) return;
+
             bendL = Mathf.Lerp(bendL, SampleBend(thighL), Time.deltaTime * blendSpeed);
             bendR = Mathf.Lerp(bendR, SampleBend(thighR), Time.deltaTime * blendSpeed);
 

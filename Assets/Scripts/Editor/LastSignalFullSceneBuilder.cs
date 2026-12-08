@@ -2091,8 +2091,8 @@ namespace Gamora.LastSignal.EditorTools
                 safety++;
             }
 
-            // Bow faces the dock so boarding feels natural
-            float boatYaw = yawTowardWater + 180f;
+            // Face forward out into the open lagoon toward the East Island so W drives straight across water
+            float boatYaw = yawTowardWater;
             CreateRideableBoat(
                 env, clearance, palette, "Survivor_Skiff", PolyWoodBoatFbx,
                 boatPos.x, boatPos.z, boatYaw, waterY, 1.35f,
@@ -2260,6 +2260,11 @@ namespace Gamora.LastSignal.EditorTools
                 float h = Mathf.Max(0.05f, b.size.y);
                 float scale = targetHeight / h;
                 visual.transform.localScale = Vector3.one * scale;
+
+                // Rotate BoatVisual so its actual pointed bow aligns with Boat transform.forward (+Z)
+                Vector3 localBow = DetectBoatLocalBowDirection(visual, boatFbx);
+                visual.transform.localRotation = Quaternion.FromToRotation(localBow, Vector3.forward);
+
                 b = SpatialPlacementUtility.MeasureRendererBounds(visual);
                 visual.transform.position += new Vector3(
                     boat.transform.position.x - b.center.x,
@@ -2280,15 +2285,109 @@ namespace Gamora.LastSignal.EditorTools
 
             GameObject exit = new GameObject("ExitPoint");
             exit.transform.SetParent(boat.transform, false);
-            exit.transform.localPosition = new Vector3(1.7f, 0.25f, 0f);
+            exit.transform.localPosition = new Vector3(-1.7f, 0.35f, -0.6f);
 
             BoxCollider col = boat.AddComponent<BoxCollider>();
             col.center = new Vector3(0f, 0.5f, 0f);
-            col.size = new Vector3(1.9f, 1.2f, 3.8f);
+            col.size = new Vector3(1.85f, 1.2f, 4.1f);
 
             IslandBoatController controller = boat.AddComponent<IslandBoatController>();
             controller.Configure(seat.transform, exit.transform, waterY);
             clearance.Reserve(boat.transform.position, 2.8f, name);
+        }
+
+        private static Vector3 DetectBoatLocalBowDirection(GameObject visual, string boatFbx)
+        {
+            if (visual == null) return Vector3.forward;
+
+            var pts = new List<Vector3>();
+            MeshFilter[] filters = visual.GetComponentsInChildren<MeshFilter>(true);
+            for (int f = 0; f < filters.Length; f++)
+            {
+                MeshFilter mf = filters[f];
+                if (mf == null || mf.sharedMesh == null) continue;
+                try
+                {
+                    Vector3[] verts = mf.sharedMesh.vertices;
+                    if (verts == null || verts.Length == 0) continue;
+                    for (int v = 0; v < verts.Length; v++)
+                    {
+                        pts.Add(visual.transform.InverseTransformPoint(mf.transform.TransformPoint(verts[v])));
+                    }
+                }
+                catch
+                {
+                    // Fall back to asset extents if mesh data isn't accessible
+                }
+            }
+
+            if (pts.Count > 12)
+            {
+                float minX = float.MaxValue, maxX = float.MinValue;
+                float minZ = float.MaxValue, maxZ = float.MinValue;
+                for (int i = 0; i < pts.Count; i++)
+                {
+                    if (pts[i].x < minX) minX = pts[i].x;
+                    if (pts[i].x > maxX) maxX = pts[i].x;
+                    if (pts[i].z < minZ) minZ = pts[i].z;
+                    if (pts[i].z > maxZ) maxZ = pts[i].z;
+                }
+
+                float spanX = maxX - minX;
+                float spanZ = maxZ - minZ;
+                if (spanX >= spanZ)
+                {
+                    float margin = spanX * 0.14f;
+                    float posSpread = MeasureSpanAlong(pts, loX: maxX - margin, hiX: maxX + 0.01f, checkZ: true);
+                    float negSpread = MeasureSpanAlong(pts, loX: minX - 0.01f, hiX: minX + margin, checkZ: true);
+                    return posSpread <= negSpread ? Vector3.right : Vector3.left;
+                }
+                else
+                {
+                    float margin = spanZ * 0.14f;
+                    float posSpread = MeasureSpanAlongZ(pts, loZ: maxZ - margin, hiZ: maxZ + 0.01f);
+                    float negSpread = MeasureSpanAlongZ(pts, loZ: minZ - 0.01f, hiZ: minZ + margin);
+                    return posSpread <= negSpread ? Vector3.forward : Vector3.back;
+                }
+            }
+
+            // Fallback verified for Alstra PolyWoodBoat / BoatsPolyPack (long axis X, bow at Unity -X)
+            return boatFbx != null && boatFbx.Contains("BoatsPolyPack") ? Vector3.left : Vector3.forward;
+        }
+
+        private static float MeasureSpanAlong(List<Vector3> pts, float loX, float hiX, bool checkZ)
+        {
+            float mn = float.MaxValue, mx = float.MinValue;
+            int cnt = 0;
+            for (int i = 0; i < pts.Count; i++)
+            {
+                if (pts[i].x >= loX && pts[i].x <= hiX)
+                {
+                    float val = checkZ ? pts[i].z : pts[i].x;
+                    if (val < mn) mn = val;
+                    if (val > mx) mx = val;
+                    cnt++;
+                }
+            }
+
+            return cnt > 0 ? (mx - mn) : float.MaxValue;
+        }
+
+        private static float MeasureSpanAlongZ(List<Vector3> pts, float loZ, float hiZ)
+        {
+            float mn = float.MaxValue, mx = float.MinValue;
+            int cnt = 0;
+            for (int i = 0; i < pts.Count; i++)
+            {
+                if (pts[i].z >= loZ && pts[i].z <= hiZ)
+                {
+                    if (pts[i].x < mn) mn = pts[i].x;
+                    if (pts[i].x > mx) mx = pts[i].x;
+                    cnt++;
+                }
+            }
+
+            return cnt > 0 ? (mx - mn) : float.MaxValue;
         }
 
         private static void PlaceIslandPackDecor(

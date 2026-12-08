@@ -78,6 +78,34 @@ namespace Gamora.LastSignal
         public float Stamina01 => stamina01;
         public bool IsInBoat => inBoat;
 
+        public bool TryConsumeStamina(float amount01)
+        {
+            if (amount01 <= 0f) return true;
+            if (stamina01 < amount01 * 0.8f)
+            {
+                return false;
+            }
+
+            stamina01 = Mathf.Max(0f, stamina01 - amount01);
+            if (stamina01 <= 0.01f)
+            {
+                sprintExhausted = true;
+            }
+
+            return true;
+        }
+
+        public void AddForwardImpulse(float distance)
+        {
+            if (inBoat || characterController == null || !characterController.enabled) return;
+            Vector3 fwd = transform.forward;
+            fwd.y = 0f;
+            if (fwd.sqrMagnitude > 0.001f)
+            {
+                characterController.Move(fwd.normalized * Mathf.Clamp(distance, 0f, 1.5f));
+            }
+        }
+
         public void SetBoatRiding(bool riding)
         {
             inBoat = riding;
