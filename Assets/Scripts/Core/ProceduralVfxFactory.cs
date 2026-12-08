@@ -10,6 +10,7 @@ namespace Gamora.LastSignal
     public static class ProceduralVfxFactory
     {
         private static Material cachedSoftMat;
+        private static Material cachedAdditiveMat;
         private static Texture2D cachedSoftTex;
 
         public static Material GetSoftParticleMaterial()
@@ -29,6 +30,27 @@ namespace Gamora.LastSignal
             if (cachedSoftMat.HasProperty("_BaseMap")) cachedSoftMat.SetTexture("_BaseMap", tex);
             if (cachedSoftMat.HasProperty("_MainTex")) cachedSoftMat.SetTexture("_MainTex", tex);
             return cachedSoftMat;
+        }
+
+        public static Material GetAdditiveGlowMaterial()
+        {
+            if (cachedAdditiveMat != null)
+            {
+                return cachedAdditiveMat;
+            }
+
+            Shader pShader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Particles/Standard Unlit");
+            cachedAdditiveMat = new Material(pShader) { name = "LS_SharedAdditiveGlow" };
+            if (cachedAdditiveMat.HasProperty("_Surface")) cachedAdditiveMat.SetFloat("_Surface", 1f);
+            if (cachedAdditiveMat.HasProperty("_Blend")) cachedAdditiveMat.SetFloat("_Blend", 2f); // Additive
+            if (cachedAdditiveMat.HasProperty("_SrcBlend")) cachedAdditiveMat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            if (cachedAdditiveMat.HasProperty("_DstBlend")) cachedAdditiveMat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
+            if (cachedAdditiveMat.HasProperty("_ZWrite")) cachedAdditiveMat.SetFloat("_ZWrite", 0f);
+
+            Texture2D tex = GetSoftCircleTexture();
+            if (cachedAdditiveMat.HasProperty("_BaseMap")) cachedAdditiveMat.SetTexture("_BaseMap", tex);
+            if (cachedAdditiveMat.HasProperty("_MainTex")) cachedAdditiveMat.SetTexture("_MainTex", tex);
+            return cachedAdditiveMat;
         }
 
         public static Texture2D GetSoftCircleTexture()
@@ -161,16 +183,17 @@ namespace Gamora.LastSignal
             SpawnBurst(
                 "VFX_ElectricSparks",
                 worldPos,
-                new Color(0.35f, 1f, 0.92f, 0.95f),
-                new Color(0.18f, 0.96f, 0.45f, 0.9f),
-                count: 22,
+                new Color(0.35f, 1f, 0.92f, 0.98f),
+                new Color(0.18f, 0.96f, 0.45f, 0.92f),
+                count: 26,
                 minSpeed: 2.2f,
-                maxSpeed: 5.2f,
-                minSize: 0.04f,
-                maxSize: 0.11f,
-                lifetime: 0.42f,
+                maxSpeed: 5.8f,
+                minSize: 0.045f,
+                maxSize: 0.13f,
+                lifetime: 0.46f,
                 gravity: 0.28f,
-                radius: 0.18f);
+                radius: 0.20f,
+                additive: true);
         }
 
         public static void SpawnSwordImpactBurst(Vector3 worldPos)
@@ -180,14 +203,104 @@ namespace Gamora.LastSignal
                 worldPos,
                 new Color(1f, 0.92f, 0.65f, 0.95f),
                 new Color(0.85f, 0.88f, 0.95f, 0.85f),
-                count: 12,
+                count: 14,
                 minSpeed: 1.8f,
-                maxSpeed: 4.2f,
-                minSize: 0.04f,
-                maxSize: 0.10f,
-                lifetime: 0.30f,
+                maxSpeed: 4.6f,
+                minSize: 0.045f,
+                maxSize: 0.11f,
+                lifetime: 0.32f,
                 gravity: 0.45f,
-                radius: 0.14f);
+                radius: 0.14f,
+                additive: true);
+        }
+
+        public static void SpawnWaterSplash(Vector3 worldPos, float scale = 1f)
+        {
+            float s = Mathf.Clamp(scale, 0.4f, 2.2f);
+            SpawnBurst(
+                "VFX_WaterSplash",
+                worldPos + Vector3.up * 0.06f,
+                new Color(0.86f, 0.97f, 1f, 0.85f),
+                new Color(0.55f, 0.84f, 0.96f, 0.55f),
+                count: Mathf.RoundToInt(14 * s),
+                minSpeed: 1.4f * s,
+                maxSpeed: 3.8f * s,
+                minSize: 0.08f * s,
+                maxSize: 0.22f * s,
+                lifetime: 0.48f,
+                gravity: 1.1f,
+                radius: 0.28f * s);
+        }
+
+        public static void SpawnFootstepDust(Vector3 worldPos, bool heavy = false)
+        {
+            SpawnBurst(
+                "VFX_FootstepDust",
+                worldPos + Vector3.up * 0.05f,
+                new Color(0.82f, 0.75f, 0.60f, heavy ? 0.52f : 0.34f),
+                new Color(0.66f, 0.60f, 0.48f, 0.15f),
+                count: heavy ? 10 : 5,
+                minSpeed: 0.45f,
+                maxSpeed: heavy ? 1.8f : 1.0f,
+                minSize: heavy ? 0.12f : 0.08f,
+                maxSize: heavy ? 0.28f : 0.17f,
+                lifetime: heavy ? 0.46f : 0.32f,
+                gravity: 0.15f,
+                radius: heavy ? 0.26f : 0.14f);
+        }
+
+        public static void SpawnHealingPulse(Vector3 worldPos)
+        {
+            SpawnBurst(
+                "VFX_HealPulse",
+                worldPos + Vector3.up * 0.9f,
+                new Color(0.32f, 1f, 0.62f, 0.92f),
+                new Color(0.95f, 1f, 0.52f, 0.75f),
+                count: 20,
+                minSpeed: 0.9f,
+                maxSpeed: 2.5f,
+                minSize: 0.06f,
+                maxSize: 0.16f,
+                lifetime: 0.72f,
+                gravity: -0.38f,
+                radius: 0.42f,
+                additive: true);
+        }
+
+        public static void SpawnPickupSparkle(Vector3 worldPos, Color accent)
+        {
+            SpawnBurst(
+                "VFX_PickupSparkle",
+                worldPos + Vector3.up * 0.15f,
+                Color.Lerp(accent, Color.white, 0.35f),
+                accent,
+                count: 16,
+                minSpeed: 1.1f,
+                maxSpeed: 2.9f,
+                minSize: 0.05f,
+                maxSize: 0.14f,
+                lifetime: 0.55f,
+                gravity: -0.25f,
+                radius: 0.22f,
+                additive: true);
+        }
+
+        public static void SpawnFireIgnitionFlash(Vector3 worldPos, float scale = 1f)
+        {
+            SpawnBurst(
+                "VFX_FireIgnite",
+                worldPos + Vector3.up * 0.25f,
+                new Color(1f, 0.90f, 0.40f, 0.95f),
+                new Color(1f, 0.38f, 0.08f, 0.85f),
+                count: 24,
+                minSpeed: 1.5f * scale,
+                maxSpeed: 4.2f * scale,
+                minSize: 0.12f * scale,
+                maxSize: 0.32f * scale,
+                lifetime: 0.65f,
+                gravity: -0.45f,
+                radius: 0.3f * scale,
+                additive: true);
         }
 
         public static TrailRenderer AttachBladeTrail(Transform parent, Vector3 tipLocalPos)
@@ -205,14 +318,14 @@ namespace Gamora.LastSignal
             go.transform.localPosition = tipLocalPos;
 
             TrailRenderer tr = go.AddComponent<TrailRenderer>();
-            tr.time = 0.15f;
-            tr.minVertexDistance = 0.02f;
-            tr.startWidth = 0.095f;
+            tr.time = 0.17f;
+            tr.minVertexDistance = 0.015f;
+            tr.startWidth = 0.115f;
             tr.endWidth = 0.0f;
             tr.emitting = false;
             tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             tr.receiveShadows = false;
-            tr.sharedMaterial = GetSoftParticleMaterial();
+            tr.sharedMaterial = GetAdditiveGlowMaterial();
 
             Gradient grad = new Gradient();
             grad.SetKeys(
@@ -242,7 +355,8 @@ namespace Gamora.LastSignal
             float maxSize,
             float lifetime,
             float gravity,
-            float radius)
+            float radius,
+            bool additive = false)
         {
             GameObject fx = new GameObject(name);
             fx.transform.position = worldPos;
@@ -284,7 +398,7 @@ namespace Gamora.LastSignal
 
             ParticleSystemRenderer pr = fx.GetComponent<ParticleSystemRenderer>();
             pr.renderMode = ParticleSystemRenderMode.Billboard;
-            pr.sharedMaterial = GetSoftParticleMaterial();
+            pr.sharedMaterial = additive ? GetAdditiveGlowMaterial() : GetSoftParticleMaterial();
 
             ps.Play();
             Object.Destroy(fx, lifetime + 0.6f);

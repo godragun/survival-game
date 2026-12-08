@@ -15,7 +15,15 @@ namespace Gamora.LastSignal
         [SerializeField] private GameObject fireEffectsRoot;
         [SerializeField] private Light fireLight;
 
+        [Header("Light Flicker")]
+        [SerializeField] private float flickerSpeed = 7.5f;
+        [SerializeField] private float flickerAmount = 0.24f;
+
         private bool lit;
+        private float baseLightIntensity = 3.2f;
+        private float flickerSeed;
+        private Vector3 baseLightLocalPos;
+        private bool lightCached;
 
         public bool IsLit => lit;
 
@@ -57,12 +65,70 @@ namespace Gamora.LastSignal
             ? "Campfire Burning"
             : (requiresWood ? "Light Campfire (Needs 1 Wood) [E]" : "Light Campfire [E]");
 
+        private void Awake()
+        {
+            flickerSeed = Random.Range(0f, 100f);
+            CacheLightAndUpgradeParticles();
+        }
+
+        private void Update()
+        {
+            if (!lit || fireLight == null || !fireLight.enabled)
+            {
+                return;
+            }
+
+            float t = Time.time * flickerSpeed + flickerSeed;
+            float n1 = Mathf.PerlinNoise(t, 0.37f);
+            float n2 = Mathf.PerlinNoise(0.81f, t * 1.9f);
+            float factor = Mathf.Lerp(1f - flickerAmount, 1f + flickerAmount, n1 * 0.65f + n2 * 0.35f);
+            fireLight.intensity = baseLightIntensity * factor;
+
+            if (lightCached)
+            {
+                float jitterX = (Mathf.PerlinNoise(t * 0.9f, 1.2f) - 0.5f) * 0.08f;
+                float jitterZ = (Mathf.PerlinNoise(2.3f, t * 0.9f) - 0.5f) * 0.08f;
+                float jitterY = (n2 - 0.5f) * 0.06f;
+                fireLight.transform.localPosition = baseLightLocalPos + new Vector3(jitterX, jitterY, jitterZ);
+            }
+        }
+
+        private void CacheLightAndUpgradeParticles()
+        {
+            if (fireLight != null && !lightCached)
+            {
+                baseLightIntensity = Mathf.Max(1.6f, fireLight.intensity);
+                baseLightLocalPos = fireLight.transform.localPosition;
+                lightCached = true;
+            }
+
+            if (fireEffectsRoot != null)
+            {
+                ParticleSystemRenderer[] renderers = fireEffectsRoot.GetComponentsInChildren<ParticleSystemRenderer>(true);
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    ParticleSystemRenderer pr = renderers[i];
+                    if (pr == null) continue;
+                    string n = pr.gameObject.name;
+                    if (n.Contains("Smoke"))
+                    {
+                        pr.sharedMaterial = ProceduralVfxFactory.GetSoftParticleMaterial();
+                    }
+                    else
+                    {
+                        pr.sharedMaterial = ProceduralVfxFactory.GetAdditiveGlowMaterial();
+                    }
+                }
+            }
+        }
+
         public void Configure(bool startLit, bool needsWood, GameObject vfxRoot, Light lightRef)
         {
             lit = startLit;
             requiresWood = needsWood;
             fireEffectsRoot = vfxRoot;
             fireLight = lightRef;
+            CacheLightAndUpgradeParticles();
             ApplyState();
         }
 
@@ -89,6 +155,8 @@ namespace Gamora.LastSignal
 
             lit = true;
             ProceduralSfx.PlayAtPoint("build", transform.position, 0.7f);
+            ProceduralVfxFactory.SpawnFireIgnitionFlash(transform.position, 1.15f);
+            FindAnyObjectByType<FirstPersonPlayerController>()?.AddCameraImpulse(-0.45f, 0f, 0.25f);
             ApplyState();
             ObjectiveTracker tracker = FindAnyObjectByType<ObjectiveTracker>();
             tracker?.NotifyCampfireLit();

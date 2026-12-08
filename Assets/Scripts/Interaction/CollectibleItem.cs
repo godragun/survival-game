@@ -30,6 +30,7 @@ namespace Gamora.LastSignal
 
         private bool collected;
         private Vector3 startLocalPos;
+        private Vector3 startLocalScale;
         private bool hasStartPos;
 
         public ItemId ItemId => itemId;
@@ -52,6 +53,7 @@ namespace Gamora.LastSignal
             if (!hasStartPos)
             {
                 startLocalPos = transform.localPosition;
+                startLocalScale = transform.localScale;
                 hasStartPos = true;
             }
         }
@@ -66,6 +68,8 @@ namespace Gamora.LastSignal
             transform.Rotate(0f, spinSpeed * Time.deltaTime, 0f, Space.World);
             float yOffset = Mathf.Sin(Time.time * bobSpeed) * bobAmplitude;
             transform.localPosition = startLocalPos + Vector3.up * yOffset;
+            float pulse = 1f + 0.055f * Mathf.Sin(Time.time * (bobSpeed * 1.4f));
+            transform.localScale = startLocalScale * pulse;
         }
 
         public void Configure(ItemId id)
@@ -148,6 +152,23 @@ namespace Gamora.LastSignal
             if (collectVfxPrefab != null)
             {
                 Instantiate(collectVfxPrefab, transform.position, Quaternion.identity);
+            }
+            else
+            {
+                ProceduralVfxFactory.SpawnPickupSparkle(transform.position, GetAccentColor(itemId));
+            }
+        }
+
+        private static Color GetAccentColor(ItemId id)
+        {
+            switch (id)
+            {
+                case ItemId.Fuse: return new Color(1f, 0.72f, 0.22f, 0.95f);
+                case ItemId.PowerCell: return new Color(0.25f, 0.92f, 1f, 0.95f);
+                case ItemId.RadioModule: return new Color(0.30f, 1f, 0.62f, 0.95f);
+                case ItemId.Medkit: return new Color(0.32f, 1f, 0.55f, 0.95f);
+                case ItemId.Wood: return new Color(0.92f, 0.68f, 0.35f, 0.95f);
+                default: return new Color(1f, 0.92f, 0.45f, 0.95f);
             }
         }
 

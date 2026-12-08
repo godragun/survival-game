@@ -190,6 +190,7 @@ namespace Gamora.LastSignal
             if (hullCollider != null) hullCollider.enabled = false;
 
             ProceduralSfx.PlayAtPoint("pickup", transform.position, 0.55f);
+            ProceduralVfxFactory.SpawnWaterSplash(transform.position + transform.forward * 1.1f, 0.75f);
             FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage(
                 "Boat boarded! W/S Drive Forward/Back  |  A/D Steer  |  Space Boost  |  [E] Exit", 3.2f);
         }
@@ -330,14 +331,16 @@ namespace Gamora.LastSignal
             float turnNorm = Mathf.Clamp(currentTurnRate / Mathf.Max(1f, turnSpeed), -1f, 1f);
             UpdateVisualFeedback(speedNorm, turnNorm, boost && currentSpeed > 1f);
 
-            // Soft wake splash tick when moving fast
-            if (Mathf.Abs(currentSpeed) > 3.2f)
+            // Bow water spray + soft wake splash tick when moving fast
+            if (Mathf.Abs(currentSpeed) > 2.6f)
             {
                 wakeSplashTimer -= Time.deltaTime;
                 if (wakeSplashTimer <= 0f)
                 {
-                    wakeSplashTimer = boost ? 0.35f : 0.65f;
-                    ProceduralSfx.PlayAtPoint("sword_swing", transform.position, boost ? 0.22f : 0.12f);
+                    wakeSplashTimer = boost ? 0.24f : 0.44f;
+                    ProceduralSfx.PlayAtPoint("sword_swing", transform.position, boost ? 0.22f : 0.11f);
+                    Vector3 bowPos = transform.position + transform.forward * 1.85f + Vector3.up * 0.08f;
+                    ProceduralVfxFactory.SpawnWaterSplash(bowPos, boost ? 0.88f : 0.55f);
                 }
             }
 
@@ -409,11 +412,12 @@ namespace Gamora.LastSignal
 
             float waveBob = Mathf.Sin(bobPhase) * bobAmp;
             float waveRoll = Mathf.Sin(bobPhase * 0.7f) * 1.5f;
-            float turnRoll = -turnNorm * 7.5f;
+            float turnRoll = -turnNorm * 8.0f;
             float bowPitch = -speedNorm * (boosting ? 6.5f : 3.8f) + waveBob * 12f;
 
-            visualRoot.localPosition = visualBaseLocalPos + new Vector3(0f, waveBob, 0f);
-            visualRoot.localRotation = visualBaseLocalRot * Quaternion.Euler(bowPitch, 0f, waveRoll + turnRoll);
+            visualRoot.localPosition = Vector3.Lerp(visualRoot.localPosition, visualBaseLocalPos + new Vector3(0f, waveBob, 0f), Time.deltaTime * 10f);
+            Quaternion targetLocalRot = visualBaseLocalRot * Quaternion.Euler(bowPitch, 0f, waveRoll + turnRoll);
+            visualRoot.localRotation = Quaternion.Slerp(visualRoot.localRotation, targetLocalRot, Time.deltaTime * 8.5f);
         }
 
         private void HandleProximityBoardPrompt()

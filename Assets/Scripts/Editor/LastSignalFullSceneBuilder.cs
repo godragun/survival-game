@@ -1466,15 +1466,10 @@ namespace Gamora.LastSignal.EditorTools
 
         private static void AttachFireParticleVFX(Transform parent, Vector3 localPos, float scale)
         {
-            Material pMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/SourceFiles/VFX/GlowMaterial.mat");
-            if (pMat == null)
-            {
-                Shader pShader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Particles/Standard Unlit");
-                pMat = new Material(pShader);
-                if (pMat.HasProperty("_Surface")) pMat.SetFloat("_Surface", 1f);
-            }
+            Material additiveMat = ProceduralVfxFactory.GetAdditiveGlowMaterial();
+            Material softMat = ProceduralVfxFactory.GetSoftParticleMaterial();
 
-            // 1. Main Dancing Flame Core (with smooth Noise turbulence)
+            // 1. Main Dancing Flame Core (Additive URP Glow with smooth Noise turbulence)
             GameObject fireGo = new GameObject("FireVFX");
             fireGo.transform.SetParent(parent, false);
             fireGo.transform.localPosition = localPos;
@@ -1482,92 +1477,112 @@ namespace Gamora.LastSignal.EditorTools
 
             ParticleSystem ps = fireGo.AddComponent<ParticleSystem>();
             var main = ps.main;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.42f, 0.78f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.95f * scale, 1.85f * scale);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.26f * scale, 0.52f * scale);
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.82f, 0.26f, 0.9f), new Color(1f, 0.36f, 0.06f, 0.8f));
-            main.maxParticles = 60;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.45f, 0.85f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(1.05f * scale, 2.05f * scale);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.32f * scale, 0.62f * scale);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.86f, 0.30f, 0.95f), new Color(1f, 0.38f, 0.06f, 0.85f));
+            main.maxParticles = 75;
             main.simulationSpace = ParticleSystemSimulationSpace.Local;
 
             var emission = ps.emission;
-            emission.rateOverTime = 30f;
+            emission.rateOverTime = 38f;
 
             var shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Cone;
-            shape.angle = 11f;
-            shape.radius = 0.20f * scale;
+            shape.angle = 13f;
+            shape.radius = 0.22f * scale;
 
             var noise = ps.noise;
             noise.enabled = true;
-            noise.strength = 0.32f * scale;
-            noise.frequency = 1.6f;
+            noise.strength = 0.36f * scale;
+            noise.frequency = 1.8f;
 
             var colOverLife = ps.colorOverLifetime;
             colOverLife.enabled = true;
             Gradient grad = new Gradient();
             grad.SetKeys(
-                new[] { new GradientColorKey(new Color(1f, 0.92f, 0.45f), 0f), new GradientColorKey(new Color(1f, 0.40f, 0.06f), 0.58f), new GradientColorKey(new Color(0.32f, 0.12f, 0.05f), 1f) },
-                new[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0.65f, 0.52f), new GradientAlphaKey(0f, 1f) });
+                new[] { new GradientColorKey(new Color(1f, 0.96f, 0.56f), 0f), new GradientColorKey(new Color(1f, 0.44f, 0.08f), 0.55f), new GradientColorKey(new Color(0.45f, 0.14f, 0.04f), 1f) },
+                new[] { new GradientAlphaKey(0.95f, 0f), new GradientAlphaKey(0.70f, 0.50f), new GradientAlphaKey(0f, 1f) });
             colOverLife.color = grad;
 
             var sizeOverLife = ps.sizeOverLifetime;
             sizeOverLife.enabled = true;
-            sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.08f));
+            sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.95f, 1f, 0.08f));
 
             ParticleSystemRenderer pr = fireGo.GetComponent<ParticleSystemRenderer>();
             pr.renderMode = ParticleSystemRenderMode.Billboard;
-            pr.sharedMaterial = pMat;
+            pr.sharedMaterial = additiveMat;
+
+            // 1b. Soft Heat Glow Base
+            GameObject coreGo = new GameObject("FireHeatCore");
+            coreGo.transform.SetParent(fireGo.transform, false);
+            coreGo.transform.localPosition = new Vector3(0f, 0f, 0.12f * scale);
+            ParticleSystem cps = coreGo.AddComponent<ParticleSystem>();
+            var cMain = cps.main;
+            cMain.startLifetime = new ParticleSystem.MinMaxCurve(0.28f, 0.48f);
+            cMain.startSpeed = new ParticleSystem.MinMaxCurve(0.25f * scale, 0.55f * scale);
+            cMain.startSize = new ParticleSystem.MinMaxCurve(0.55f * scale, 0.85f * scale);
+            cMain.startColor = new Color(1f, 0.62f, 0.16f, 0.45f);
+            cMain.maxParticles = 16;
+            var cEm = cps.emission;
+            cEm.rateOverTime = 14f;
+            var cSh = cps.shape;
+            cSh.shapeType = ParticleSystemShapeType.Sphere;
+            cSh.radius = 0.14f * scale;
+            ParticleSystemRenderer cpr = coreGo.GetComponent<ParticleSystemRenderer>();
+            cpr.renderMode = ParticleSystemRenderMode.Billboard;
+            cpr.sharedMaterial = additiveMat;
 
             // 2. Rising Glowing Sparks / Embers
             GameObject emberGo = new GameObject("FireEmbers");
             emberGo.transform.SetParent(fireGo.transform, false);
             ParticleSystem eps = emberGo.AddComponent<ParticleSystem>();
             var emMain = eps.main;
-            emMain.startLifetime = new ParticleSystem.MinMaxCurve(0.9f, 1.7f);
-            emMain.startSpeed = new ParticleSystem.MinMaxCurve(1.4f * scale, 2.8f * scale);
-            emMain.startSize = new ParticleSystem.MinMaxCurve(0.035f * scale, 0.075f * scale);
-            emMain.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.85f, 0.35f, 1f), new Color(1f, 0.42f, 0.08f, 0.9f));
-            emMain.maxParticles = 32;
+            emMain.startLifetime = new ParticleSystem.MinMaxCurve(1.0f, 1.9f);
+            emMain.startSpeed = new ParticleSystem.MinMaxCurve(1.5f * scale, 3.1f * scale);
+            emMain.startSize = new ParticleSystem.MinMaxCurve(0.04f * scale, 0.09f * scale);
+            emMain.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.90f, 0.42f, 1f), new Color(1f, 0.44f, 0.08f, 0.92f));
+            emMain.maxParticles = 40;
             var emEmission = eps.emission;
-            emEmission.rateOverTime = 12f;
+            emEmission.rateOverTime = 16f;
             var emShape = eps.shape;
             emShape.shapeType = ParticleSystemShapeType.Cone;
-            emShape.angle = 18f;
-            emShape.radius = 0.18f * scale;
+            emShape.angle = 22f;
+            emShape.radius = 0.20f * scale;
             var emNoise = eps.noise;
             emNoise.enabled = true;
-            emNoise.strength = 0.65f * scale;
-            emNoise.frequency = 1.1f;
+            emNoise.strength = 0.72f * scale;
+            emNoise.frequency = 1.25f;
             ParticleSystemRenderer epr = emberGo.GetComponent<ParticleSystemRenderer>();
             epr.renderMode = ParticleSystemRenderMode.Billboard;
-            epr.sharedMaterial = pMat;
+            epr.sharedMaterial = additiveMat;
 
             // 3. Soft Smoke Plume Above Flame
             GameObject smokeGo = new GameObject("FireSmoke");
             smokeGo.transform.SetParent(fireGo.transform, false);
-            smokeGo.transform.localPosition = new Vector3(0f, 0f, 0.45f * scale);
+            smokeGo.transform.localPosition = new Vector3(0f, 0f, 0.48f * scale);
             ParticleSystem sps = smokeGo.AddComponent<ParticleSystem>();
             var smMain = sps.main;
-            smMain.startLifetime = new ParticleSystem.MinMaxCurve(1.4f, 2.3f);
-            smMain.startSpeed = new ParticleSystem.MinMaxCurve(0.65f * scale, 1.15f * scale);
-            smMain.startSize = new ParticleSystem.MinMaxCurve(0.32f * scale, 0.65f * scale);
+            smMain.startLifetime = new ParticleSystem.MinMaxCurve(1.6f, 2.5f);
+            smMain.startSpeed = new ParticleSystem.MinMaxCurve(0.68f * scale, 1.22f * scale);
+            smMain.startSize = new ParticleSystem.MinMaxCurve(0.36f * scale, 0.72f * scale);
             smMain.startColor = new Color(0.28f, 0.26f, 0.25f, 0.22f);
-            smMain.maxParticles = 24;
+            smMain.maxParticles = 28;
             var smEmission = sps.emission;
-            smEmission.rateOverTime = 7f;
+            smEmission.rateOverTime = 8f;
             var smCol = sps.colorOverLifetime;
             smCol.enabled = true;
             Gradient sGrad = new Gradient();
             sGrad.SetKeys(
-                new[] { new GradientColorKey(new Color(0.34f, 0.30f, 0.28f), 0f), new GradientColorKey(new Color(0.20f, 0.20f, 0.22f), 1f) },
-                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.24f, 0.25f), new GradientAlphaKey(0f, 1f) });
+                new[] { new GradientColorKey(new Color(0.36f, 0.32f, 0.30f), 0f), new GradientColorKey(new Color(0.22f, 0.22f, 0.24f), 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.26f, 0.25f), new GradientAlphaKey(0f, 1f) });
             smCol.color = sGrad;
             var smSize = sps.sizeOverLifetime;
             smSize.enabled = true;
-            smSize.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.65f, 1f, 1.85f));
+            smSize.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.65f, 1f, 1.95f));
             ParticleSystemRenderer spr = smokeGo.GetComponent<ParticleSystemRenderer>();
             spr.renderMode = ParticleSystemRenderMode.Billboard;
-            spr.sharedMaterial = pMat;
+            spr.sharedMaterial = softMat;
         }
 
         private static void CreateSurvivorHouse(

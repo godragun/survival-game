@@ -71,6 +71,10 @@ namespace Gamora.LastSignal
         private float cameraBaseLocalY;
         private Vector3 bobOffset;
         private bool inBoat;
+        private float strafeTilt;
+        private bool wasInWater;
+        private float waterRippleTimer;
+        private float sprintDustTimer;
 
         public bool IsCursorLocked => cursorLocked;
         public bool HasSafeGround => hasSafeGround;
@@ -256,8 +260,16 @@ namespace Gamora.LastSignal
             if (playerCamera == null) return;
 
             bool sprinting = ReadSprint() && currentHorizontalVel.magnitude > 0.6f && stamina01 > 0.01f && !sprintExhausted;
-            float targetFov = sprinting ? sprintFov : baseFov;
+            float targetFov = inBoat ? baseFov + 5f : (sprinting ? sprintFov : baseFov);
             playerCamera.fieldOfView = Mathf.Lerp(playerCamera.fieldOfView, targetFov, Time.deltaTime * fovLerpSpeed);
+
+            float targetTilt = 0f;
+            if (!inBoat)
+            {
+                Vector2 moveIn = ReadMoveInput();
+                targetTilt = -moveIn.x * (sprinting ? 1.85f : 1.15f);
+            }
+            strafeTilt = Mathf.Lerp(strafeTilt, targetTilt, Time.deltaTime * 9.5f);
 
             landDip = Mathf.MoveTowards(landDip, 0f, landDipRecover * Time.deltaTime);
             Vector3 local = bobOffset;
@@ -376,7 +388,7 @@ namespace Gamora.LastSignal
             cameraPivot.localRotation = Quaternion.Euler(
                 Mathf.Clamp(pitch + cameraRecoil.x, minPitch, maxPitch),
                 cameraRecoil.y,
-                cameraRecoil.z);
+                cameraRecoil.z + strafeTilt);
         }
 
         public void AddCameraImpulse(float pitchKick, float yawKick, float rollKick = 0f)
@@ -415,14 +427,29 @@ namespace Gamora.LastSignal
                 jumpBufferTimer -= Time.deltaTime;
             }
 
-            // Landing settle + soft SFX cue
+            // Landing settle + dust / water splash VFX
             if (grounded && !wasGrounded && velocity.y < -2.5f)
             {
                 float impact = Mathf.InverseLerp(-2.5f, -14f, velocity.y);
                 landDip = Mathf.Lerp(0.035f, landDipAmount, impact);
                 AddCameraImpulse(-0.55f * impact, 0f, Random.Range(-0.25f, 0.25f) * impact);
                 ProceduralSfx.PlayAtPoint("minigame_tick", transform.position, 0.22f + impact * 0.25f);
+                if (transform.position.y < 0.05f)
+                {
+                    ProceduralVfxFactory.SpawnWaterSplash(new Vector3(transform.position.x, 0f, transform.position.z), 0.75f + impact * 0.6f);
+                }
+                else
+                {
+                    ProceduralVfxFactory.SpawnFootstepDust(transform.position, heavy: impact > 0.35f);
+                }
             }
+
+            if (inWater && !wasInWater)
+            {
+                ProceduralVfxFactory.SpawnWaterSplash(new Vector3(transform.position.x, 0f, transform.position.z), 1.15f);
+                ProceduralSfx.PlayAtPoint("minigame_tick", transform.position, 0.4f);
+            }
+            wasInWater = inWater;
 
             wasGrounded = grounded;
 
@@ -543,6 +570,26 @@ namespace Gamora.LastSignal
             else
             {
                 stepTimer = 0.1f;
+            }
+
+            // Subtle sprint footstep dust & wading splash VFX
+            if (inWater && horzMag > 0.6f)
+            {
+                waterRippleTimer -= Time.deltaTime;
+                if (waterRippleTimer <= 0f)
+                {
+                    waterRippleTimer = 0.36f;
+                    ProceduralVfxFactory.SpawnWaterSplash(new Vector3(transform.position.x, 0f, transform.position.z), 0.55f);
+                }
+            }
+            else if (grounded && sprint && horzMag > walkSpeed * 1.1f)
+            {
+                sprintDustTimer -= Time.deltaTime;
+                if (sprintDustTimer <= 0f)
+                {
+                    sprintDustTimer = 0.24f;
+                    ProceduralVfxFactory.SpawnFootstepDust(transform.position, heavy: false);
+                }
             }
         }
 

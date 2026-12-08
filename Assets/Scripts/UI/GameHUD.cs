@@ -157,26 +157,33 @@ namespace Gamora.LastSignal
 
             if (healthSlider != null && playerHealth != null)
             {
-                healthSlider.value = playerHealth.Health01;
+                healthSlider.value = Mathf.Lerp(healthSlider.value, playerHealth.Health01, Time.unscaledDeltaTime * 12f);
                 if (healthLabel != null)
                 {
                     int medkits = inventory != null ? inventory.GetCount(ItemId.Medkit) : 0;
-                    string healCue = medkits > 0 && playerHealth.Health01 < 0.99f ? "  [H] Heal" : string.Empty;
+                    bool warming = playerController != null && playerHealth.Health01 < 0.99f &&
+                                   CampfireInteractable.IsPointNearLitFire(playerController.transform.position, 4.6f);
+                    string healCue = warming
+                        ? "  (+Warmth Healing)"
+                        : (medkits > 0 && playerHealth.Health01 < 0.99f ? "  [H] Heal" : string.Empty);
                     healthLabel.text = $"HP {Mathf.CeilToInt(playerHealth.CurrentHealth)}/{Mathf.RoundToInt(playerHealth.MaxHealth)}{healCue}";
                 }
             }
 
             if (staminaSlider != null && playerController != null)
             {
-                staminaSlider.value = playerController.Stamina01;
+                staminaSlider.value = Mathf.Lerp(staminaSlider.value, playerController.Stamina01, Time.unscaledDeltaTime * 14f);
             }
 
             if (damageFlashImage != null && playerHealth != null)
             {
-                float alpha = playerHealth.DamageFlashAlpha;
+                float lowHpPulse = playerHealth.Health01 < 0.35f && !playerHealth.IsDead
+                    ? (0.14f + 0.10f * Mathf.Sin(Time.unscaledTime * 6.5f))
+                    : 0f;
+                float alpha = Mathf.Max(playerHealth.DamageFlashAlpha * 0.48f, lowHpPulse);
                 damageFlashImage.enabled = alpha > 0.01f;
                 Color c = damageFlashImage.color;
-                c.a = alpha * 0.48f;
+                c.a = alpha;
                 damageFlashImage.color = c;
             }
 
@@ -199,7 +206,7 @@ namespace Gamora.LastSignal
                 float ox = HazardZone.CurrentOxygen01;
                 bool showOx = HazardZone.IsSubmerged || ox < 0.99f;
                 oxygenSlider.gameObject.SetActive(showOx);
-                oxygenSlider.value = ox;
+                oxygenSlider.value = Mathf.Lerp(oxygenSlider.value, ox, Time.unscaledDeltaTime * 12f);
                 if (oxygenLabel != null)
                 {
                     oxygenLabel.gameObject.SetActive(showOx);
@@ -216,7 +223,7 @@ namespace Gamora.LastSignal
 
             if (signalSlider != null && radioStation != null)
             {
-                signalSlider.value = radioStation.SignalProgress;
+                signalSlider.value = Mathf.Lerp(signalSlider.value, radioStation.SignalProgress, Time.unscaledDeltaTime * 10f);
                 bool show = radioStation.SignalProgress > 0.001f || (GameStateManager.Instance != null
                     && GameStateManager.Instance.CurrentState == GameState.SignalTransmitting);
                 signalSlider.gameObject.SetActive(show);

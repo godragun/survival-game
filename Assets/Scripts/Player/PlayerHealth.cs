@@ -19,6 +19,7 @@ namespace Gamora.LastSignal
 
         private float invulnTimer;
         private float damageFlashAlpha;
+        private float warmthVfxTimer;
         private InventorySystem inventory;
 
         public float MaxHealth => maxHealth;
@@ -64,6 +65,12 @@ namespace Gamora.LastSignal
             if (currentHealth < maxHealth && CampfireInteractable.IsPointNearLitFire(transform.position, 4.6f))
             {
                 Heal(6f * Time.deltaTime, silent: true);
+                warmthVfxTimer -= Time.deltaTime;
+                if (warmthVfxTimer <= 0f)
+                {
+                    warmthVfxTimer = 0.85f;
+                    ProceduralVfxFactory.SpawnHealingPulse(transform.position);
+                }
             }
 
             // [H] Quick-use Medkit
@@ -113,6 +120,7 @@ namespace Gamora.LastSignal
             if (!silent)
             {
                 ProceduralSfx.PlayAtPoint("heal", transform.position, 0.7f);
+                ProceduralVfxFactory.SpawnHealingPulse(transform.position);
             }
         }
 
@@ -140,6 +148,10 @@ namespace Gamora.LastSignal
             OnHealthChanged?.Invoke(currentHealth, maxHealth);
 
             ProceduralSfx.PlayAtPoint("player_hurt", transform.position, 0.75f);
+            GetComponent<FirstPersonPlayerController>()?.AddCameraImpulse(
+                UnityEngine.Random.Range(-1.8f, 1.4f),
+                UnityEngine.Random.Range(-1.5f, 1.5f),
+                UnityEngine.Random.Range(-2.6f, 2.6f));
 
             // Light directional knockback away from threat
             CharacterController cc = GetComponent<CharacterController>();

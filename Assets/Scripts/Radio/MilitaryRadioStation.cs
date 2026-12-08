@@ -320,8 +320,8 @@ namespace Gamora.LastSignal
                         transform.position + Vector3.up * 2.5f,
                         new Color(0.25f, 1f, 0.65f, 0.95f),
                         new Color(0.15f, 0.82f, 1f, 0.75f),
-                        count: 14, minSpeed: 1.5f, maxSpeed: 4.5f,
-                        minSize: 0.06f, maxSize: 0.14f, lifetime: 0.55f, gravity: -0.3f, radius: 0.25f);
+                        count: 16, minSpeed: 1.5f, maxSpeed: 4.8f,
+                        minSize: 0.06f, maxSize: 0.16f, lifetime: 0.62f, gravity: -0.35f, radius: 0.25f, additive: true);
                 }
 
                 signalProgress = Mathf.Clamp01(elapsed / duration);
@@ -341,9 +341,16 @@ namespace Gamora.LastSignal
                 "VFX_VictoryFlare",
                 transform.position + Vector3.up * 2.9f,
                 new Color(0.32f, 1f, 0.58f, 1f),
-                new Color(1f, 0.88f, 0.35f, 0.9f),
-                count: 42, minSpeed: 4.5f, maxSpeed: 12.5f,
-                minSize: 0.12f, maxSize: 0.34f, lifetime: 1.8f, gravity: -0.6f, radius: 0.4f);
+                new Color(1f, 0.88f, 0.35f, 0.95f),
+                count: 46, minSpeed: 4.5f, maxSpeed: 13.5f,
+                minSize: 0.14f, maxSize: 0.38f, lifetime: 2.0f, gravity: -0.65f, radius: 0.45f, additive: true);
+            ProceduralVfxFactory.SpawnShockwaveRing(
+                "VFX_VictoryShockwave",
+                transform.position + Vector3.up * 2.2f,
+                new Color(0.35f, 1f, 0.75f, 0.95f),
+                new Color(0.95f, 0.92f, 0.35f, 0.85f),
+                speed: 7.5f,
+                size: 0.45f);
             OnTransmissionCompleted?.Invoke();
 
             FindAnyObjectByType<ObjectiveTracker>()?.NotifyVictory();

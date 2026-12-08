@@ -24,6 +24,7 @@ namespace Gamora.LastSignal
         private MaterialPropertyBlock propertyBlock;
         private float energyPhase;
         private float wrongFlash;
+        private float idleSparkTimer;
 
         public int NodeIndex => nodeIndex;
         public bool IsConnected => connected;
@@ -65,6 +66,22 @@ namespace Gamora.LastSignal
             }
 
             energyPhase += Time.deltaTime * (connected ? 4.5f : 1.8f);
+            if (connected)
+            {
+                idleSparkTimer -= Time.deltaTime;
+                if (idleSparkTimer <= 0f)
+                {
+                    idleSparkTimer = Random.Range(2.4f, 4.2f);
+                    ProceduralVfxFactory.SpawnBurst(
+                        "VFX_NodeSpark",
+                        transform.position + Vector3.up * 0.65f,
+                        new Color(0.25f, 1f, 0.72f, 0.92f),
+                        new Color(0.18f, 0.88f, 1f, 0.8f),
+                        count: 7, minSpeed: 0.9f, maxSpeed: 2.3f,
+                        minSize: 0.03f, maxSize: 0.075f, lifetime: 0.34f, gravity: 0.4f, radius: 0.14f, additive: true);
+                }
+            }
+
             if (connected || (network != null && network.IsSourcePowered && network.CanConnect(this)))
             {
                 ApplyVisual();
