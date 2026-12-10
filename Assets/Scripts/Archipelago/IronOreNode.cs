@@ -62,14 +62,14 @@ namespace Gamora.LastSignal
                 sword.TriggerSwing();
             }
 
-            bool hasPickaxe = sword != null && sword.HasPickaxe;
-            int hitPower = hasPickaxe ? 2 : 1;
+            bool hasPickaxeEquipped = sword != null && sword.IsPickaxeEquipped;
+            bool ownsPickaxe = sword != null && sword.HasPickaxe;
+            int hitPower = hasPickaxeEquipped ? 2 : 1;
             remainingHits = Mathf.Max(0, remainingHits - hitPower);
 
             Vector3 vfxPos = transform.position + Vector3.up * 0.65f;
-            ProceduralSfx.PlayAtPoint("anvil", vfxPos, 0.78f);
-            ProceduralVfxFactory.SpawnSwordImpactBurst(vfxPos);
-            ProceduralVfxFactory.SpawnWoodDustBurst(vfxPos - Vector3.up * 0.2f);
+            ProceduralSfx.PlayAtPoint("anvil", vfxPos, hasPickaxeEquipped ? 0.88f : 0.72f);
+            ProceduralVfxFactory.SpawnMiningSparks(vfxPos, sparkleColor);
             FindAnyObjectByType<GameHUD>()?.TriggerHitmarker(isKill: remainingHits <= 0);
             FindAnyObjectByType<FirstPersonPlayerController>()?.AddCameraImpulse(-1.15f, Random.Range(-0.7f, 0.7f), 0.7f);
             GameStateManager.Instance?.TriggerHitstop(remainingHits <= 0 ? 0.036f : 0.022f);
@@ -82,23 +82,44 @@ namespace Gamora.LastSignal
             }
 
             depleted = true;
-            int totalOre = oreYield + (hasPickaxe ? 1 : 0);
-            int totalCoins = bonusCoins > 0 ? bonusCoins + (hasPickaxe ? Mathf.Max(5, bonusCoins / 2) : 0) : 0;
+            int totalOre = oreYield + ((hasPickaxeEquipped || ownsPickaxe) ? 1 : 0);
+            bool isCoreDeposit = veinDisplayName.IndexOf("Core", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                 veinDisplayName.IndexOf("Motherlode", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                 veinDisplayName.IndexOf("Rich", System.StringComparison.OrdinalIgnoreCase) >= 0;
+            int coreCount = isCoreDeposit ? ((hasPickaxeEquipped || ownsPickaxe) ? 2 : 1) : 1;
+            int totalCoins = bonusCoins > 0 ? bonusCoins + ((hasPickaxeEquipped || ownsPickaxe) ? Mathf.Max(5, bonusCoins / 2) : 0) : 0;
 
             if (interactor.Inventory != null)
             {
                 interactor.Inventory.AddItemAmount(ItemId.IronOre, totalOre);
+                interactor.Inventory.AddItemAmount(ItemId.IronCoreOre, coreCount);
+                bool isCobalt = veinDisplayName.IndexOf("Cobalt", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                bool isEmerald = veinDisplayName.IndexOf("Emerald", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                 veinDisplayName.IndexOf("Motherlode", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                if (isCobalt)
+                {
+                    interactor.Inventory.AddItemAmount(ItemId.CobaltOre, hasPickaxeEquipped ? 2 : 1);
+                }
+                if (isEmerald)
+                {
+                    interactor.Inventory.AddItemAmount(ItemId.Emerald, 1);
+                }
                 if (totalCoins > 0)
                 {
                     interactor.Inventory.AddItemAmount(ItemId.Coin, totalCoins);
                 }
             }
 
-            ProceduralSfx.PlayAtPoint("pickup", vfxPos, 0.75f);
+            ProceduralSfx.PlayAtPoint("pickup", vfxPos, 0.78f);
+            ProceduralVfxFactory.SpawnWoodDustBurst(vfxPos);
             ProceduralVfxFactory.SpawnPickupSparkle(vfxPos, sparkleColor);
-            string coinPart = totalCoins > 0 ? $" & +{totalCoins} Gold Coins" : string.Empty;
+            ProceduralVfxFactory.SpawnMiningSparks(vfxPos, sparkleColor);
+            string coinPart = totalCoins > 0 ? $" & +{totalCoins} Coins" : string.Empty;
+            string extraGem = veinDisplayName.IndexOf("Cobalt", System.StringComparison.OrdinalIgnoreCase) >= 0
+                ? " + Cobalt"
+                : (veinDisplayName.IndexOf("Emerald", System.StringComparison.OrdinalIgnoreCase) >= 0 || veinDisplayName.IndexOf("Motherlode", System.StringComparison.OrdinalIgnoreCase) >= 0 ? " + Emerald" : string.Empty);
             FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage(
-                $"Mined +{totalOre} Iron Ore{coinPart} from {veinDisplayName}! Smelt Ore at the Iron Furnace.", 3.0f);
+                $"Mined +{coreCount} Iron Ore Core & +{totalOre} Ore{extraGem}{coinPart} from {veinDisplayName}! Smelt with Wood at the Iron Furnace.", 3.2f);
 
             StopAllCoroutines();
             StartCoroutine(DepleteAndRegenerateRoutine());

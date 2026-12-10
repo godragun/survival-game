@@ -10,6 +10,7 @@ namespace Gamora.LastSignal
         SignalTransmitting = 2,
         Victory = 3,
         GameOver = 4,
-        MiniGame = 5
+        MiniGame = 5,
+        Cinematic = 6
     }
 }

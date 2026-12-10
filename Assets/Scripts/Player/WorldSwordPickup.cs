@@ -155,6 +155,14 @@ namespace Gamora.LastSignal
                 return;
             }
 
+            DragonController hitDragon = collision.collider.GetComponentInParent<DragonController>();
+            if (hitDragon != null && !hitDragon.IsDefeated)
+            {
+                hitDragon.TakeMeleeDamage(25f, transform.position, isPickaxe: false);
+                FindAnyObjectByType<GameHUD>()?.TriggerHitmarker(isKill: hitDragon.IsDefeated);
+                return;
+            }
+
             WildAnimalAI animal = collision.collider.GetComponentInParent<WildAnimalAI>();
             if (animal != null && !animal.IsDead && !animal.IsTamed)
             {

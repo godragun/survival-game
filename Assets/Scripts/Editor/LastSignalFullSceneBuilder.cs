@@ -114,6 +114,10 @@ namespace Gamora.LastSignal.EditorTools
             Vector3 spawnPos = new Vector3(-30f, SpatialPlacementUtility.SampleSurfaceY(terrain, -30f, -2f) + 0.08f, -2f);
             clearance.Reserve(spawnPos, 3.6f, "PlayerSpawn");
 
+            // Reserve open West Beach Crash Runway & Wreckage Landing Area (guarantees zero trees under the Zero Fighter)
+            clearance.ReserveLine(new Vector3(-48f, 0f, 8f), new Vector3(-34f, 0f, 15f), 8.8f, "WestBeach_PlaneCrashRunway");
+            clearance.Reserve(new Vector3(-35f, 0f, 14f), 9.2f, "WestBeach_ZeroFighterWreckage");
+
             // Reserve main walking corridors so palms/rocks never block sightlines or paths
             clearance.ReserveLine(new Vector3(-30f, 0f, -2f), new Vector3(-20f, 0f, 4.5f), 2.0f, "Path_SpawnToCrate1");
             clearance.ReserveLine(new Vector3(-20f, 0f, 4.5f), new Vector3(-9.2f, 0f, 0f), 2.1f, "Path_Crate1ToBridge");
@@ -218,9 +222,18 @@ namespace Gamora.LastSignal.EditorTools
             SpawnSkyClouds(env.transform, palette);
             SpawnBirdFlocks(env.transform, palette);
 
-            // 10. Atmosphere director + HUD & Validation
+            // 10. Atmosphere director, Story Expansion (Cinematics, Save, Weapon Bench, Dragon's Rest) + HUD & Validation
             AtmosphereDirector.EnsureInScene();
+            LastSignalStoryExpansionMenu.ConvertFolderMaterialsToUrp("Assets/FourEvilDragonsHP/Materials");
+            LastSignalStoryExpansionMenu.ConvertFolderMaterialsToUrp("Assets/Low Poly Guns");
+            LastSignalStoryExpansionMenu.BuildAirplaneCrashCinematicMenu();
+            LastSignalStoryExpansionMenu.EnsureManagersAndSaveSystem();
+            LastSignalStoryExpansionMenu.BuildIronRidgeExpansionMenu();
+            LastSignalStoryExpansionMenu.BindPlayerWeaponAndFishingPrefabs();
+            LastSignalStoryExpansionMenu.ValidateStoryProgressionMenu();
             LastSignalIslandBuilder.BuildHUD(root.transform, objectives, interactor, inventory, radio, gsm, generator, powerNetwork);
+            DisableShadowsOnAdditionalLights();
+            LastSignalStoryExpansionMenu.FixNullParticleMaterialsInScene();
             SpatialPlacementUtility.ValidateSceneSpatialIntegrity(terrain, clearance);
 
             // 11. Save scene & update build settings
@@ -236,6 +249,17 @@ namespace Gamora.LastSignal.EditorTools
             else
             {
                 Debug.LogError($"[LAST SIGNAL] Failed to save scene to {ScenePath}.");
+            }
+        }
+
+        private static void DisableShadowsOnAdditionalLights()
+        {
+            Light[] lights = Object.FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            for (int i = 0; i < lights.Length; i++)
+            {
+                Light l = lights[i];
+                if (l == null || l.type == LightType.Directional) continue;
+                l.shadows = LightShadows.None;
             }
         }
 
@@ -835,13 +859,13 @@ namespace Gamora.LastSignal.EditorTools
             // 2. Yughues Palm Trees across both expanded islands (16 designated trees are choppable for Wood!)
             Vector2[] palmCandidates =
             {
-                // West Beach & Hills
-                new Vector2(-34f,  11f), new Vector2(-32f, -12f), new Vector2(-28f,  16f),
+                // West Beach & Hills (leaving West Beach Crash Strip at -35, 14 completely clear of trees)
+                new Vector2(-24f,  22f), new Vector2(-32f, -12f), new Vector2(-24f,  19f),
                 new Vector2(-23f, -18f), new Vector2(-17f,  15f), new Vector2(-14f, -19f),
-                new Vector2(-46f,  -4f), new Vector2(-25f,  23f), new Vector2(-20f, -24f),
-                new Vector2(-13f,  11f), new Vector2(-44f,  18f), new Vector2(-42f, -24f),
-                new Vector2(-54f,  12f), new Vector2(-52f, -14f), new Vector2(-36f,  28f),
-                new Vector2(-34f, -29f), new Vector2(-58f,   0f), new Vector2(-48f,  28f),
+                new Vector2(-46f,  -4f), new Vector2(-25f,  25f), new Vector2(-20f, -24f),
+                new Vector2(-13f,  11f), new Vector2(-45f,  23f), new Vector2(-42f, -24f),
+                new Vector2(-56f,  18f), new Vector2(-52f, -14f), new Vector2(-36f,  29f),
+                new Vector2(-34f, -29f), new Vector2(-58f,   0f), new Vector2(-48f,  29f),
                 // East Camp, Settlement & Ridge
                 new Vector2( 13f,  15f), new Vector2( 14f, -14f), new Vector2( 22f,  24f),
                 new Vector2( 22f, -24f), new Vector2( 31f, -15f), new Vector2( 38f, -11f),
@@ -1864,11 +1888,16 @@ namespace Gamora.LastSignal.EditorTools
         {
             (string title, float x, float z, string text)[] notes =
             {
-                ("Survivor Log #1 (Ch.1: Beach Crash)", -27.2f, 7.6f, "CH 1: Shipwrecked! Salvaged my steel sword from the reef. Chop palms [Click] for Wood, search crates, and cross the Bridge east."),
-                ("Survivor Log #2 (Ch.2: Quarantine Warning)", -35.8f, -11.4f, "CH 2: Strange Infected roam the eastern ruins! Use Left-Click to slash or [G] to throw your sword, and press [H] to heal with Medkits."),
-                ("Survivor Log #3 (Ch.3: Generator Grid)", 13.8f, -6.5f, "CH 3: Insert the Fuse into the Generator, then connect all 4 Power Cable nodes uphill and match the final relay voltage!"),
-                ("Survivor Log #4 (Ch.4: Crafting & Parts)", 18.2f, -13.0f, "CH 4: Guarded crates hold a Medkit cache & parts. Chop trees for Wood to build a Barricade, Watchtower, or Signal Bonfire!"),
-                ("Survivor Log #5 (Ch.5: Overlook Signal)", 31.5f, 18.5f, "CH 5: Bring Power Cell & Radio Module to SM_Radio on the overlook, tune the rescue frequency, and send the LAST SIGNAL!")
+                ("Discovery 1: Abandoned Research Station", -27.2f, 7.6f,
+                    "LORE LOG #1: Classified outpost PROJECT LAST SIGNAL built this remote island chain away from shipping lanes to test ultra-long-range signal beams powered by subterranean energy veins."),
+                ("Discovery 2: Iron Core Mining Operation", -35.8f, -11.4f,
+                    "LORE LOG #2: Miners at Iron Ridge struck luminous 'Iron Core Deposits' beneath the quarry. Smelted Iron Core ingots amplified military transmitters — and forged the only rounds capable of piercing subterranean hide."),
+                ("Discovery 3: Failed Underground Experiment", 13.8f, -6.5f,
+                    "LORE LOG #3: Resonance test 09 overloaded the mountain conduit! Research staff fled or succumbed to the anomaly's radiation — turning trapped garrison crews into the Quarantine Infected."),
+                ("Discovery 4: The Sealed Ancient Dragon", 18.2f, -13.0f,
+                    "LORE LOG #4: When tunnel crews breached the lower cavern, AN ANCIENT DRAGON bound to the island's mineral heart awakened! Steel swords shatter harmlessly against its scales — forge the Iron Ridge Dragon Slayer Gun first!"),
+                ("Discovery 5: Final Lighthouse Signal Core", 31.5f, 18.5f,
+                    "LORE LOG #5: Before sealing the Decrepit Dungeon beneath Dragon's Rest Island, the commander locked our final ANCIENT SIGNAL CORE inside the vault. Pair it with the Fuse, Power Cell, Cable Connector & Radio Module at the Lighthouse Overlook!")
             };
 
             Material noteMat = UrpMaterialConverter.GetOrCreateEmissiveIndicator("LS_JournalGlow", new Color(0.95f, 0.88f, 0.55f));
@@ -2310,6 +2339,32 @@ namespace Gamora.LastSignal.EditorTools
 
             IslandBoatController controller = boat.AddComponent<IslandBoatController>();
             controller.Configure(seat.transform, exit.transform, waterY);
+
+            // Mount Boats-PolyPack Fishing_Rod on the skiff so gear is visible & usable with [F]
+            const string rodFbx = "Assets/Art/Environment/BoatsPolyPack/Alstra Infinite/Boats LowPoly/Models/1.2 Version/Fishing_Rod.fbx";
+            GameObject rodSrc = AssetDatabase.LoadAssetAtPath<GameObject>(rodFbx);
+            if (rodSrc != null)
+            {
+                GameObject rod = Object.Instantiate(rodSrc);
+                rod.name = "BoatMounted_FishingRod";
+                rod.transform.SetParent(boat.transform, false);
+                rod.transform.localPosition = new Vector3(0.55f, 0.55f, 0.85f);
+                rod.transform.localRotation = Quaternion.Euler(12f, 0f, 18f);
+                Collider[] rodCols = rod.GetComponentsInChildren<Collider>(true);
+                for (int i = 0; i < rodCols.Length; i++)
+                {
+                    if (rodCols[i] != null) Object.DestroyImmediate(rodCols[i]);
+                }
+
+                UrpMaterialConverter.EnsureUrpMaterials(rod, palette.BoatWood);
+                Bounds rb = SpatialPlacementUtility.MeasureRendererBounds(rod);
+                float longest = Mathf.Max(rb.size.x, Mathf.Max(rb.size.y, rb.size.z));
+                if (longest > 0.01f)
+                {
+                    rod.transform.localScale = Vector3.one * (1.35f / longest);
+                }
+            }
+
             clearance.Reserve(boat.transform.position, 2.8f, name);
         }
 
@@ -2322,7 +2377,7 @@ namespace Gamora.LastSignal.EditorTools
             for (int f = 0; f < filters.Length; f++)
             {
                 MeshFilter mf = filters[f];
-                if (mf == null || mf.sharedMesh == null) continue;
+                if (mf == null || mf.sharedMesh == null || !mf.sharedMesh.isReadable) continue;
                 try
                 {
                     Vector3[] verts = mf.sharedMesh.vertices;
@@ -2607,8 +2662,11 @@ namespace Gamora.LastSignal.EditorTools
             kit.transform.position = new Vector3(x, y + 0.35f, z);
 
             GameObject box = CreateVisualBox(kit.transform, "MedkitCase", Vector3.zero, new Vector3(0.55f, 0.28f, 0.4f), palette.MedkitBright);
-            CreateVisualBox(kit.transform, "MedkitCross", new Vector3(0f, 0.16f, 0.21f), new Vector3(0.22f, 0.06f, 0.04f), palette.MedkitBright);
-            CreateVisualBox(kit.transform, "MedkitCrossV", new Vector3(0f, 0.16f, 0.21f), new Vector3(0.06f, 0.22f, 0.04f), palette.MedkitBright);
+            Material whiteCrossMat = (palette.LighthouseSlots != null && palette.LighthouseSlots.Length > 1 && palette.LighthouseSlots[1] != null)
+                ? palette.LighthouseSlots[1]
+                : palette.DeskWood;
+            CreateVisualBox(kit.transform, "MedkitCross", new Vector3(0f, 0.16f, 0.0f), new Vector3(0.24f, 0.04f, 0.07f), whiteCrossMat);
+            CreateVisualBox(kit.transform, "MedkitCrossV", new Vector3(0f, 0.16f, 0.0f), new Vector3(0.07f, 0.04f, 0.24f), whiteCrossMat);
             _ = box;
 
             Light glow = kit.AddComponent<Light>();
@@ -2989,6 +3047,8 @@ namespace Gamora.LastSignal.EditorTools
             SpawnFishingSpot(archRoot.transform, palette, "FishingSpot_A", new Vector3(-13.8f, 0.05f, 86.0f));
             SpawnFishingSpot(archRoot.transform, palette, "FishingSpot_B", new Vector3(-8.0f, 0.05f, 84.0f));
             SpawnFishingSpot(archRoot.transform, palette, "FishingSpot_C", new Vector3(-2.2f, 0.05f, 86.0f));
+            CreateRideableBoat(archRoot.transform, clearance, palette, "Fisher_Nolant_Boat", PolyFisherBoatFbx,
+                -3.2f, 82.8f, 155f, -0.04f, 1.35f, new Vector3(0f, 0.48f, -0.25f));
             ScatterArchipelagoFoliage(archRoot.transform, terrain, clearance, palette, -8f, 104f, 16f, 6, includeChoppable: true);
 
             // 3. Island B — Expanded South-East Iron Ridge Quarry & Zigzag Mine (+116, -112)
@@ -3042,11 +3102,21 @@ namespace Gamora.LastSignal.EditorTools
                     new Vector3(-100f, 2.75f, 94f), 24f, horsePrefab, i + 1, stayInCave: false);
             }
 
-            // 1 Cave Tiger inside the Mountain Cave
+            // 1 Cave Tiger inside the Mountain Cave (free to prowl inside/around cavern mouth)
             SpawnWildAnimal(archRoot.transform, terrain, AnimalSpecies.Tiger, caveTigerPos.x, caveTigerPos.z,
-                caveTigerPos, 8.5f, tigerPrefab, 1, stayInCave: true);
+                caveTigerPos, 11.5f, tigerPrefab, 1, stayInCave: true);
 
             ScatterArchipelagoFoliage(archRoot.transform, terrain, clearance, palette, -104f, 102f, 36f, 10, includeChoppable: true);
+
+            // Wilds Hunter Nolant (Chapter 4 guide)
+            SpawnQuestNpc(archRoot.transform, terrain, clearance, palette, "NPC_HunterNolant", "Hunter Nolant",
+                -87.2f, 91.5f, 125f, NpcRoleStyle.FisherOldSalt, nolantGreen,
+                ArchipelagoQuestId.HuntWildlifeContract);
+
+            // 5. Island D — Dragon's Rest Island (+112, +112) & 5-Floor Subterranean Decrepit Dungeon (+420, 12, +120)
+            DungeonIslandBuilder.BuildDragonsRestIslandOnly(archRoot.transform, terrain, clearance, palette);
+            DungeonIslandBuilder.BuildDecrepitDungeonOnly(archRoot.transform);
+            ScatterArchipelagoFoliage(archRoot.transform, terrain, clearance, palette, 108f, 106f, 34f, 10, includeChoppable: true);
         }
 
         private static void WireVoiceAndEffortAudioBank()
@@ -3257,6 +3327,7 @@ namespace Gamora.LastSignal.EditorTools
             pickLight.color = new Color(1f, 0.82f, 0.28f);
             pickLight.range = 4.5f;
             pickLight.intensity = 1.8f;
+            pickLight.shadows = LightShadows.None;
             SphereCollider pickCol = pickPickup.AddComponent<SphereCollider>();
             pickCol.radius = 0.95f;
             pickPickup.AddComponent<MinerPickaxePickup>();
@@ -3303,6 +3374,7 @@ namespace Gamora.LastSignal.EditorTools
                 lt.color = new Color(1f, 0.65f, 0.25f);
                 lt.range = 10.5f;
                 lt.intensity = 2.6f;
+                lt.shadows = LightShadows.None;
             }
 
             // Back-end Mountain Cap at Motherlode Vault (z = 10U) + Outer Cliff Boulders (strictly outside tunnel corridors!)
@@ -3331,31 +3403,31 @@ namespace Gamora.LastSignal.EditorTools
             PlaceMinePiece(MineRocks + "Rock1.prefab", mineRoot.transform, "Mine_EntryBluff_R",
                 new Vector3(3.8f, 1.4f, 0.8f * U), Quaternion.Euler(0f, -20f, 0f), Vector3.one * 1.2f, addMeshCollider: true);
 
-            // 8 Rich Mineable Ore Veins INSIDE the Zigzag Mine (Red Iron, Blue Cobalt, Green Emerald, Motherlode!)
+            // 8 Rich Mineable Iron Ore Core Veins INSIDE the Zigzag Mine (Core Iron, Blue Cobalt, Green Emerald, Motherlode!)
             SpawnMineOreLocal(mineRoot.transform, MineRocks + "OreRed.prefab", "MineOre_Entry_Red",
                 new Vector3(1.18f, 0.05f, 1.15f * U), Quaternion.Euler(0f, -90f, 0f),
-                "Rich Iron Ore", 3, 2, 0, new Color(1f, 0.35f, 0.22f));
+                "Rich Iron Core Deposit", 3, 2, 0, new Color(1f, 0.42f, 0.20f));
             SpawnMineOreLocal(mineRoot.transform, MineRocks + "OreBlue.prefab", "MineOre_Left_CobaltA",
                 new Vector3(-2.1f * U, 0.05f, 3.0f * U + 1.15f), Quaternion.Euler(0f, 180f, 0f),
-                "Cobalt Iron Vein", 3, 2, 15, new Color(0.28f, 0.72f, 1f));
+                "Cobalt Iron Core Vein", 3, 2, 15, new Color(0.28f, 0.72f, 1f));
             SpawnMineOreLocal(mineRoot.transform, MineRocks + "OreGreen.prefab", "MineOre_Left_EmeraldA",
                 new Vector3(-4.0f * U - 1.55f, 0.05f, 4.8f * U), Quaternion.Euler(0f, 90f, 0f),
-                "Emerald Iron Vein", 3, 2, 20, new Color(0.28f, 1f, 0.55f));
+                "Emerald Iron Core Vein", 3, 2, 20, new Color(0.28f, 1f, 0.55f));
             SpawnMineOreLocal(mineRoot.transform, MineRocks + "OreBlue.prefab", "MineOre_Left_CobaltB",
                 new Vector3(-2.0f * U, 0.05f, 7.0f * U - 1.15f), Quaternion.identity,
-                "Cobalt Iron Vein", 3, 2, 15, new Color(0.28f, 0.72f, 1f));
+                "Cobalt Iron Core Vein", 3, 2, 15, new Color(0.28f, 0.72f, 1f));
             SpawnMineOreLocal(mineRoot.transform, MineRocks + "OreRed.prefab", "MineOre_Right_IronA",
                 new Vector3(2.1f * U, 0.05f, 3.0f * U + 1.15f), Quaternion.Euler(0f, 180f, 0f),
-                "Rich Iron Ore", 3, 2, 0, new Color(1f, 0.38f, 0.22f));
+                "Rich Iron Core Deposit", 3, 2, 0, new Color(1f, 0.42f, 0.22f));
             SpawnMineOreLocal(mineRoot.transform, MineRocks + "OreBlue.prefab", "MineOre_Right_CobaltA",
                 new Vector3(4.0f * U + 1.55f, 0.05f, 5.1f * U), Quaternion.Euler(0f, -90f, 0f),
-                "Cobalt Iron Vein", 3, 2, 15, new Color(0.28f, 0.72f, 1f));
+                "Cobalt Iron Core Vein", 3, 2, 15, new Color(0.28f, 0.72f, 1f));
             SpawnMineOreLocal(mineRoot.transform, MineRocks + "OreGreen.prefab", "MineOre_Vault_Emerald",
                 new Vector3(-1.55f, 0.05f, 9.1f * U), Quaternion.Euler(0f, 90f, 0f),
-                "Emerald Motherlode", 3, 3, 25, new Color(0.28f, 1f, 0.55f));
+                "Emerald Motherlode Core", 3, 3, 25, new Color(0.28f, 1f, 0.55f));
             SpawnMineOreLocal(mineRoot.transform, MineRocks + "OreRed.prefab", "MineOre_Vault_Motherlode",
                 new Vector3(0.0f, 0.05f, 9.75f * U), Quaternion.Euler(0f, 180f, 0f),
-                "Motherlode Iron Vein", 4, 4, 20, new Color(1f, 0.52f, 0.22f));
+                "Motherlode Iron Core Deposit", 4, 4, 20, new Color(1f, 0.52f, 0.22f));
 
             // 5 Exterior Quarry Ore Veins across the expanded Iron Ridge plateau
             (float x, float z, float yaw, string prefab, string label, int coins, Color glow)[] outdoorVeins =
@@ -3415,10 +3487,12 @@ namespace Gamora.LastSignal.EditorTools
 
             if (addMeshCollider)
             {
+                go.isStatic = true;
                 MeshFilter[] filters = go.GetComponentsInChildren<MeshFilter>(true);
                 for (int i = 0; i < filters.Length; i++)
                 {
                     if (filters[i] == null || filters[i].sharedMesh == null) continue;
+                    filters[i].gameObject.isStatic = true;
                     if (filters[i].GetComponent<Collider>() == null)
                     {
                         MeshCollider mc = filters[i].gameObject.AddComponent<MeshCollider>();
@@ -3484,6 +3558,7 @@ namespace Gamora.LastSignal.EditorTools
             lt.color = glow;
             lt.range = 4.2f;
             lt.intensity = 1.2f;
+            lt.shadows = LightShadows.None;
 
             SphereCollider col = vein.AddComponent<SphereCollider>();
             col.center = new Vector3(0f, 0.65f, 0f);
@@ -3840,20 +3915,20 @@ namespace Gamora.LastSignal.EditorTools
             PlaceMinePiece(MineBase + "Tunnel3.prefab", cave.transform, "TigerCave_CavernShell",
                 new Vector3(0f, 0.05f, 5.1f), Quaternion.identity, Vector3.one * 0.85f, addMeshCollider: true);
 
-            // Natural rock boulders encasing the cave mouth, flanks, roof, and rear wall
+            // Natural rock boulders pushed strictly outside the 5.3m cavern walls so the Tiger never clips or gets pinned
             Vector3[] caveRocks =
             {
-                new Vector3(-3.8f, 1.2f,  1.2f),
-                new Vector3( 3.8f, 1.2f,  1.2f),
-                new Vector3(-4.2f, 1.4f,  5.5f),
-                new Vector3( 4.2f, 1.4f,  5.5f),
-                new Vector3( 0.0f, 4.4f,  1.6f),
-                new Vector3(-1.4f, 4.5f,  5.2f),
-                new Vector3( 1.4f, 4.5f,  5.2f),
-                new Vector3(-1.8f, 1.5f, 10.6f),
-                new Vector3( 0.0f, 1.8f, 10.8f),
-                new Vector3( 1.8f, 1.5f, 10.6f),
-                new Vector3( 0.0f, 3.6f, 10.4f)
+                new Vector3(-5.5f, 1.3f,  1.4f),
+                new Vector3( 5.5f, 1.3f,  1.4f),
+                new Vector3(-5.8f, 1.5f,  5.6f),
+                new Vector3( 5.8f, 1.5f,  5.6f),
+                new Vector3( 0.0f, 5.4f,  2.0f),
+                new Vector3(-1.8f, 5.4f,  5.6f),
+                new Vector3( 1.8f, 5.4f,  5.6f),
+                new Vector3(-2.4f, 1.6f, 11.8f),
+                new Vector3( 0.0f, 1.9f, 12.1f),
+                new Vector3( 2.4f, 1.6f, 11.8f),
+                new Vector3( 0.0f, 4.3f, 11.5f)
             };
             for (int i = 0; i < caveRocks.Length; i++)
             {
@@ -3862,17 +3937,18 @@ namespace Gamora.LastSignal.EditorTools
                     caveRocks[i], Quaternion.Euler(i * 12f, i * 52f, 0f), Vector3.one * 1.15f, addMeshCollider: true);
             }
 
-            // Atmospheric flickering torch light at cave mouth so player spots the Tiger Cave from the meadow
+            // Atmospheric torch light at cave mouth (shadows disabled for smooth URP frame rate)
             GameObject caveTorch = new GameObject("TigerCave_MouthLight");
             caveTorch.transform.SetParent(cave.transform, false);
-            caveTorch.transform.localPosition = new Vector3(1.9f, 1.6f, 0.6f);
+            caveTorch.transform.localPosition = new Vector3(2.2f, 1.8f, 0.4f);
             Light lt = caveTorch.AddComponent<Light>();
             lt.type = LightType.Point;
             lt.color = new Color(1f, 0.54f, 0.22f);
             lt.range = 11f;
             lt.intensity = 2.6f;
+            lt.shadows = LightShadows.None;
 
-            Vector3 tigerWorld = cave.transform.TransformPoint(new Vector3(0f, 0.05f, 4.4f));
+            Vector3 tigerWorld = cave.transform.TransformPoint(new Vector3(0f, 0.05f, 2.8f));
             tigerWorld.y = SpatialPlacementUtility.SampleSurfaceY(terrain, tigerWorld.x, tigerWorld.z);
             clearance.Reserve(new Vector3(-121f, caveY, 121f), 9.5f, "Tiger_MountainCave");
             return tigerWorld;

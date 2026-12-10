@@ -19,7 +19,38 @@ namespace Gamora.LastSignal.EditorTools
         static LastSignalAutoRebuild()
         {
             EditorApplication.delayCall += TryProcessRequest;
+            EditorApplication.delayCall += DisableGameViewGizmos;
+            EditorApplication.playModeStateChanged += OnPlayModeChanged;
             CompilationPipelineHook();
+        }
+
+        private static void OnPlayModeChanged(PlayModeStateChange state)
+        {
+            if (state == PlayModeStateChange.EnteredPlayMode || state == PlayModeStateChange.ExitingEditMode)
+            {
+                DisableGameViewGizmos();
+            }
+        }
+
+        [MenuItem("LAST SIGNAL/Hide Game View Gizmos")]
+        public static void DisableGameViewGizmos()
+        {
+            try
+            {
+                System.Type gvType = typeof(EditorWindow).Assembly.GetType("UnityEditor.GameView");
+                if (gvType == null) return;
+                Object[] windows = Resources.FindObjectsOfTypeAll(gvType);
+                var prop = gvType.GetProperty("gizmos", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+                var field = gvType.GetField("m_Gizmos", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+                for (int i = 0; i < windows.Length; i++)
+                {
+                    if (windows[i] == null) continue;
+                    if (prop != null && prop.CanWrite) prop.SetValue(windows[i], false, null);
+                    else if (field != null) field.SetValue(windows[i], false);
+                    if (windows[i] is EditorWindow ew) ew.Repaint();
+                }
+            }
+            catch { /* ignore reflection differences */ }
         }
 
         private static void CompilationPipelineHook()
@@ -66,7 +97,14 @@ namespace Gamora.LastSignal.EditorTools
                 return;
             }
 
-            if (mode.Contains("rebuild") || mode.Contains("scene") || string.IsNullOrEmpty(mode))
+            if (mode.Contains("export_pc"))
+            {
+                Debug.Log("[LAST SIGNAL] Auto-export request detected — building standalone Windows PC (.exe)...");
+                string exeOut = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Builds", "Last Signal PC", "Last Signal.exe"));
+                bool built = LastSignalPcExporter.RunWindowsBuild(exeOut, openFolderWhenDone: true);
+                File.WriteAllText(ResultPath, built ? $"EXPORT_OK|{exeOut}" : "EXPORT_FAILED");
+            }
+            else if (mode.Contains("rebuild") || mode.Contains("scene") || string.IsNullOrEmpty(mode))
             {
                 Debug.Log("[LAST SIGNAL] Auto-rebuild request detected — building full game scene...");
                 LastSignalFullSceneBuilder.BuildAndSaveFullScene();

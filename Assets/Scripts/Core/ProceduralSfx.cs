@@ -4,21 +4,64 @@ using UnityEngine;
 namespace Gamora.LastSignal
 {
     /// <summary>
-    /// Generates simple offline procedural SFX clips at runtime (zero network or external file dependencies).
+    /// Offline procedural SFX synthesizer with pooled 3D spatial AudioSource voices & concurrency throttling
+    /// so overlapping combat/world effects never spawn per-hit GameObjects or overload speakers.
     /// </summary>
     public static class ProceduralSfx
     {
+        private const int PoolSize = 16;
         private static readonly Dictionary<string, AudioClip> Cache = new Dictionary<string, AudioClip>();
+        private static readonly Dictionary<string, float> LastPlayTimes = new Dictionary<string, float>();
+        private static AudioSource[] sfxPool;
+        private static int poolCursor;
+
+        private static void EnsurePool()
+        {
+            if (sfxPool != null && sfxPool.Length == PoolSize && sfxPool[0] != null) return;
+
+            GameObject poolRoot = new GameObject("ProceduralSfxPool");
+            Object.DontDestroyOnLoad(poolRoot);
+            sfxPool = new AudioSource[PoolSize];
+            for (int i = 0; i < PoolSize; i++)
+            {
+                GameObject voice = new GameObject($"SFX_Voice_{i}");
+                voice.transform.SetParent(poolRoot.transform, false);
+                AudioSource src = voice.AddComponent<AudioSource>();
+                src.playOnAwake = false;
+                src.spatialBlend = 0.85f;
+                src.rolloffMode = AudioRolloffMode.Logarithmic;
+                src.minDistance = 2.4f;
+                src.maxDistance = 52f;
+                src.dopplerLevel = 0.1f;
+                sfxPool[i] = src;
+            }
+            poolCursor = 0;
+        }
 
         public static void PlayAtPoint(string id, Vector3 position, float volume = 0.7f)
         {
             AudioClip clip = GetClip(id);
-            if (clip == null)
+            if (clip == null) return;
+
+            // Cooldown throttle prevents loud double-trigger spikes when multi-hitting enemies/crates
+            float now = Time.unscaledTime;
+            if (LastPlayTimes.TryGetValue(id, out float prev) && now >= prev && (now - prev) < 0.045f)
             {
                 return;
             }
+            LastPlayTimes[id] = now;
 
-            AudioSource.PlayClipAtPoint(clip, position, Mathf.Clamp01(volume));
+            EnsurePool();
+            AudioSource voice = sfxPool[poolCursor];
+            poolCursor = (poolCursor + 1) % PoolSize;
+            if (voice == null) return;
+
+            voice.transform.position = position;
+            voice.spatialBlend = position == Vector3.zero ? 0.0f : 0.82f;
+            voice.pitch = Random.Range(0.95f, 1.05f);
+            voice.volume = Mathf.Clamp01(volume * 0.85f);
+            voice.clip = clip;
+            voice.Play();
         }
 
         public static AudioClip GetClip(string id)
@@ -57,6 +100,11 @@ namespace Gamora.LastSignal
                 "upgrade" => BuildChord("SFX_Upgrade", 0.45f, new[] { 523.25f, 659.25f, 783.99f, 1046.5f }),
                 "anvil" => BuildTone("SFX_Anvil", 0.24f, 1180f, 760f),
                 "splash" => BuildNoiseBurst("SFX_Splash", 0.30f, 340f, 0.72f),
+                "gunshot" => BuildNoiseBurst("SFX_Gunshot", 0.22f, 95f, 1.0f),
+                "reload" => BuildTone("SFX_Reload", 0.20f, 320f, 640f),
+                "dragon_roar" => BuildHumStart("SFX_DragonRoar", 0.85f, 58f, 38f),
+                "fire" => BuildNoiseBurst("SFX_FireRoast", 0.42f, 240f, 0.70f),
+                "footstep" => BuildNoiseBurst("SFX_Footstep", 0.08f, 115f, 0.48f),
                 _ => null
             };
 

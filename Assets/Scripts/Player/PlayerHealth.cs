@@ -84,6 +84,20 @@ namespace Gamora.LastSignal
             }
         }
 
+        public void SetMaxHealth(float newMax, bool healFull = true)
+        {
+            maxHealth = Mathf.Max(20f, newMax);
+            if (healFull) currentHealth = maxHealth;
+            else currentHealth = Mathf.Clamp(currentHealth, 0f, maxHealth);
+            OnHealthChanged?.Invoke(currentHealth, maxHealth);
+        }
+
+        public void SetHealth(float hp)
+        {
+            currentHealth = Mathf.Clamp(hp, 0f, maxHealth);
+            OnHealthChanged?.Invoke(currentHealth, maxHealth);
+        }
+
         public void UpgradeMaxHealth(float bonusHp)
         {
             maxHealth += Mathf.Max(0f, bonusHp);
@@ -102,11 +116,13 @@ namespace Gamora.LastSignal
                 ? ItemId.CookedMeat
                 : (inventory.HasItem(ItemId.CookedFish)
                     ? ItemId.CookedFish
-                    : (inventory.HasItem(ItemId.Mango) ? ItemId.Mango : ItemId.None));
+                    : (inventory.HasItem(ItemId.Mango)
+                        ? ItemId.Mango
+                        : (inventory.HasItem(ItemId.Egg) ? ItemId.Egg : ItemId.None)));
             if (food == ItemId.None)
             {
                 FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage(
-                    "No food! Pick Mangoes from Mango Trees or cook Raw Fish / Meat at a Campfire.", 2.5f);
+                    "No food! Gather Mangoes/Eggs or cook Raw Fish / Meat at a Campfire.", 2.5f);
                 return false;
             }
 
@@ -116,7 +132,7 @@ namespace Gamora.LastSignal
                 return false;
             }
 
-            float restore = food == ItemId.CookedMeat ? 40f : (food == ItemId.CookedFish ? 32f : 25f);
+            float restore = food == ItemId.CookedMeat ? 40f : (food == ItemId.CookedFish ? 32f : (food == ItemId.Mango ? 25f : 18f));
             inventory.RemoveItemAmount(food, 1);
             Heal(restore, silent: false);
             FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage(

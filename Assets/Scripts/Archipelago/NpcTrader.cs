@@ -171,24 +171,28 @@ namespace Gamora.LastSignal
             // Left Column: SELL LOOT
             CreateText(win.transform, "SellHeader", "SELL GATHERED LOOT FOR GOLD COINS", font, 18, FontStyle.Bold, new Color(1f, 0.78f, 0.36f), new Vector2(0.03f, 0.73f), new Vector2(0.48f, 0.80f));
 
-            CreateSellRow(win.transform, "SellRawFish", "Sell Raw Fish (+15g each)", ItemId.RawFish, 15, font, 0.65f, 0.062f);
-            CreateSellRow(win.transform, "SellCookedFish", "Sell Cooked Fish (+28g each)", ItemId.CookedFish, 28, font, 0.575f, 0.062f);
-            CreateSellRow(win.transform, "SellOre", "Sell Iron Ore (+18g each)", ItemId.IronOre, 18, font, 0.50f, 0.062f);
-            CreateSellRow(win.transform, "SellIngot", "Sell Iron Ingot (+42g each)", ItemId.IronIngot, 42, font, 0.425f, 0.062f);
-            CreateSellRow(win.transform, "SellMeat", "Sell Raw/Cooked Meat (+20/38g)", ItemId.RawMeat, 20, font, 0.35f, 0.062f);
-            CreateSellRow(win.transform, "SellPelt", "Sell Leather Pelt (+34g each)", ItemId.LeatherPelt, 34, font, 0.275f, 0.062f);
-            CreateSellRow(win.transform, "SellMango", "Sell Tropical Mango (+12g each)", ItemId.Mango, 12, font, 0.20f, 0.062f);
+            CreateSellRow(win.transform, "SellRawFish", "Sell Raw Fish (+15g each)", ItemId.RawFish, 15, font, 0.65f, 0.056f);
+            CreateSellRow(win.transform, "SellCookedFish", "Sell Cooked Fish (+28g each)", ItemId.CookedFish, 28, font, 0.585f, 0.056f);
+            CreateSellRow(win.transform, "SellOre", "Sell Iron/Cobalt Ore (+18/+26g)", ItemId.IronOre, 18, font, 0.52f, 0.056f);
+            CreateSellRow(win.transform, "SellIngot", "Sell Iron Ingot (+42g) / Emerald (+38g)", ItemId.IronIngot, 42, font, 0.455f, 0.056f);
+            CreateSellRow(win.transform, "SellMeat", "Sell Raw/Cooked Meat (+20/38g)", ItemId.RawMeat, 20, font, 0.39f, 0.056f);
+            CreateSellRow(win.transform, "SellPelt", "Sell Leather Pelt (+34g each)", ItemId.LeatherPelt, 34, font, 0.325f, 0.056f);
+            CreateSellRow(win.transform, "SellMango", "Sell Mango (+12g) / Egg (+10g)", ItemId.Mango, 12, font, 0.26f, 0.056f);
+            CreateSellRow(win.transform, "SellScrap", "Sell Scrap Metal (+10g each)", ItemId.ScrapMetal, 10, font, 0.195f, 0.056f);
 
-            CreateActionButton(win.transform, "SellAllBtn", "SELL ALL TRADE LOOT AT ONCE", font, new Vector2(0.03f, 0.06f), new Vector2(0.48f, 0.16f), new Color(0.18f, 0.56f, 0.34f), SellAllTradeLoot);
+            CreateActionButton(win.transform, "SellAllBtn", "SELL ALL TRADE LOOT AT ONCE", font, new Vector2(0.03f, 0.05f), new Vector2(0.48f, 0.16f), new Color(0.18f, 0.56f, 0.34f), SellAllTradeLoot);
 
-            // Right Column: BUY UPGRADES & SUPPLIES
-            CreateText(win.transform, "BuyHeader", "BUY PERMANENT UPGRADES & SUPPLIES", font, 18, FontStyle.Bold, new Color(0.42f, 0.92f, 1f), new Vector2(0.52f, 0.73f), new Vector2(0.97f, 0.80f));
+            // Right Column: BUY UPGRADES, FIREARM PARTS & SUPPLIES
+            CreateText(win.transform, "BuyHeader", "BUY GEAR UPGRADES, AMMO & PARTS", font, 18, FontStyle.Bold, new Color(0.42f, 0.92f, 1f), new Vector2(0.52f, 0.73f), new Vector2(0.97f, 0.80f));
 
-            swordUpgradeBtn = CreateActionButton(win.transform, "BuySword", "Forged Steel Sword (+45% Dmg) — 110g", font, new Vector2(0.52f, 0.61f), new Vector2(0.97f, 0.70f), new Color(0.22f, 0.38f, 0.62f), BuySwordUpgrade);
-            boatUpgradeBtn = CreateActionButton(win.transform, "BuyBoat", "Twin-Hull Boat Motor (+40% Speed) — 95g", font, new Vector2(0.52f, 0.49f), new Vector2(0.97f, 0.58f), new Color(0.20f, 0.44f, 0.58f), BuyBoatUpgrade);
-            vestUpgradeBtn = CreateActionButton(win.transform, "BuyVest", "Reinforced Armor Vest (+40 Max HP) — 100g", font, new Vector2(0.52f, 0.37f), new Vector2(0.97f, 0.46f), new Color(0.30f, 0.46f, 0.32f), BuyVestUpgrade);
-            CreateActionButton(win.transform, "BuyMedkit", "Buy Field Medkit (+45 HP [H]) — 35g", font, new Vector2(0.52f, 0.23f), new Vector2(0.97f, 0.32f), new Color(0.24f, 0.48f, 0.40f), () => BuySupply(ItemId.Medkit, 35, "Field Medkit"));
-            CreateActionButton(win.transform, "BuyFood", "Buy Cooked Ration Fish (+32 HP [K]) — 22g", font, new Vector2(0.52f, 0.11f), new Vector2(0.97f, 0.20f), new Color(0.36f, 0.42f, 0.24f), () => BuySupply(ItemId.CookedFish, 22, "Cooked Fish"));
+            swordUpgradeBtn = CreateActionButton(win.transform, "BuySword", "Forged Steel Sword (+45% Dmg) — 110g", font, new Vector2(0.52f, 0.635f), new Vector2(0.97f, 0.71f), new Color(0.22f, 0.38f, 0.62f), BuySwordUpgrade);
+            boatUpgradeBtn = CreateActionButton(win.transform, "BuyBoat", "Twin-Hull Boat Motor (+40% Speed) — 95g", font, new Vector2(0.52f, 0.545f), new Vector2(0.97f, 0.62f), new Color(0.20f, 0.44f, 0.58f), BuyBoatUpgrade);
+            vestUpgradeBtn = CreateActionButton(win.transform, "BuyVest", "Reinforced Armor Vest (+40 Max HP) — 100g", font, new Vector2(0.52f, 0.455f), new Vector2(0.97f, 0.53f), new Color(0.30f, 0.46f, 0.32f), BuyVestUpgrade);
+            CreateActionButton(win.transform, "BuyAmmo", "Buy Rifle Ammo (x12 Rounds) — 30g", font, new Vector2(0.52f, 0.355f), new Vector2(0.97f, 0.43f), new Color(0.52f, 0.38f, 0.18f), () => BuySupply(ItemId.RifleAmmo, 30, "Rifle Ammo", 12));
+            CreateActionButton(win.transform, "BuyBarrel", "Buy Weapon Barrel — 75g", font, new Vector2(0.52f, 0.265f), new Vector2(0.74f, 0.34f), new Color(0.36f, 0.38f, 0.48f), () => BuySupply(ItemId.WeaponBarrel, 75, "Weapon Barrel", 1));
+            CreateActionButton(win.transform, "BuyTrigger", "Buy Trigger Part — 65g", font, new Vector2(0.75f, 0.265f), new Vector2(0.97f, 0.34f), new Color(0.36f, 0.38f, 0.48f), () => BuySupply(ItemId.TriggerAssembly, 65, "Trigger Assembly", 1));
+            CreateActionButton(win.transform, "BuyMedkit", "Buy Medkit (+45 HP [H]) — 35g", font, new Vector2(0.52f, 0.165f), new Vector2(0.97f, 0.24f), new Color(0.24f, 0.48f, 0.40f), () => BuySupply(ItemId.Medkit, 35, "Field Medkit", 1));
+            CreateActionButton(win.transform, "BuyFood", "Buy Cooked Ration Fish (+32 HP [K]) — 22g", font, new Vector2(0.52f, 0.065f), new Vector2(0.97f, 0.145f), new Color(0.36f, 0.42f, 0.24f), () => BuySupply(ItemId.CookedFish, 22, "Cooked Fish", 1));
 
             backdrop.SetActive(false);
             uiBuilt = true;
@@ -200,6 +204,66 @@ namespace Gamora.LastSignal
             {
                 InventorySystem inv = activeInteractor != null ? activeInteractor.Inventory : FindAnyObjectByType<InventorySystem>();
                 if (inv == null) return;
+                if (item == ItemId.IronOre)
+                {
+                    int iron = inv.GetCount(ItemId.IronOre);
+                    int cobalt = inv.GetCount(ItemId.CobaltOre);
+                    if (iron <= 0 && cobalt <= 0)
+                    {
+                        statusText.text = "No Ore to sell! Mine Iron/Cobalt inside Iron Ridge Mine.";
+                        ProceduralSfx.PlayAtPoint("minigame_fail", Vector3.zero, 0.35f);
+                        return;
+                    }
+                    int earned = iron * 18 + cobalt * 26;
+                    if (iron > 0) inv.RemoveItemAmount(ItemId.IronOre, iron);
+                    if (cobalt > 0) inv.RemoveItemAmount(ItemId.CobaltOre, cobalt);
+                    inv.AddItemAmount(ItemId.Coin, earned);
+                    statusText.text = $"Sold Ore for +{earned} Gold Coins!";
+                    ProceduralSfx.PlayAtPoint("coin", Vector3.zero, 0.65f);
+                    VoiceAndEffortAudio.PlayNpcTradeSuccess(Vector3.zero);
+                    RefreshUi();
+                    return;
+                }
+                if (item == ItemId.IronIngot)
+                {
+                    int ingots = inv.GetCount(ItemId.IronIngot);
+                    int gems = inv.GetCount(ItemId.Emerald);
+                    if (ingots <= 0 && gems <= 0)
+                    {
+                        statusText.text = "No Ingots or Emeralds to sell yet!";
+                        ProceduralSfx.PlayAtPoint("minigame_fail", Vector3.zero, 0.35f);
+                        return;
+                    }
+                    int earned = ingots * 42 + gems * 38;
+                    if (ingots > 0) inv.RemoveItemAmount(ItemId.IronIngot, ingots);
+                    if (gems > 0) inv.RemoveItemAmount(ItemId.Emerald, gems);
+                    inv.AddItemAmount(ItemId.Coin, earned);
+                    statusText.text = $"Sold Ingots/Emeralds for +{earned} Gold Coins!";
+                    ProceduralSfx.PlayAtPoint("coin", Vector3.zero, 0.65f);
+                    VoiceAndEffortAudio.PlayNpcTradeSuccess(Vector3.zero);
+                    RefreshUi();
+                    return;
+                }
+                if (item == ItemId.Mango)
+                {
+                    int mangoes = inv.GetCount(ItemId.Mango);
+                    int eggs = inv.GetCount(ItemId.Egg);
+                    if (mangoes <= 0 && eggs <= 0)
+                    {
+                        statusText.text = "No Mangoes or Eggs to sell yet!";
+                        ProceduralSfx.PlayAtPoint("minigame_fail", Vector3.zero, 0.35f);
+                        return;
+                    }
+                    int earned = mangoes * 12 + eggs * 10;
+                    if (mangoes > 0) inv.RemoveItemAmount(ItemId.Mango, mangoes);
+                    if (eggs > 0) inv.RemoveItemAmount(ItemId.Egg, eggs);
+                    inv.AddItemAmount(ItemId.Coin, earned);
+                    statusText.text = $"Sold Mangoes/Eggs for +{earned} Gold Coins!";
+                    ProceduralSfx.PlayAtPoint("coin", Vector3.zero, 0.65f);
+                    VoiceAndEffortAudio.PlayNpcTradeSuccess(Vector3.zero);
+                    RefreshUi();
+                    return;
+                }
                 if (item == ItemId.RawMeat)
                 {
                     int raw = inv.GetCount(ItemId.RawMeat);
@@ -248,11 +312,15 @@ namespace Gamora.LastSignal
             total += SellAllOf(inv, ItemId.RawFish, 15);
             total += SellAllOf(inv, ItemId.CookedFish, 28);
             total += SellAllOf(inv, ItemId.IronOre, 18);
+            total += SellAllOf(inv, ItemId.CobaltOre, 26);
+            total += SellAllOf(inv, ItemId.Emerald, 38);
             total += SellAllOf(inv, ItemId.IronIngot, 42);
             total += SellAllOf(inv, ItemId.RawMeat, 20);
             total += SellAllOf(inv, ItemId.CookedMeat, 38);
             total += SellAllOf(inv, ItemId.LeatherPelt, 34);
             total += SellAllOf(inv, ItemId.Mango, 12);
+            total += SellAllOf(inv, ItemId.Egg, 10);
+            total += SellAllOf(inv, ItemId.ScrapMetal, 10);
 
             if (total <= 0)
             {
@@ -336,7 +404,7 @@ namespace Gamora.LastSignal
             RefreshUi();
         }
 
-        private void BuySupply(ItemId item, int cost, string label)
+        private void BuySupply(ItemId item, int cost, string label, int amount = 1)
         {
             InventorySystem inv = activeInteractor != null ? activeInteractor.Inventory : FindAnyObjectByType<InventorySystem>();
             if (inv == null || !inv.HasItem(ItemId.Coin, cost))
@@ -347,8 +415,8 @@ namespace Gamora.LastSignal
             }
 
             inv.RemoveItemAmount(ItemId.Coin, cost);
-            inv.AddItemAmount(item, 1);
-            statusText.text = $"Purchased +1 {label}!";
+            inv.AddItemAmount(item, Mathf.Max(1, amount));
+            statusText.text = $"Purchased +{Mathf.Max(1, amount)} {label}!";
             ProceduralSfx.PlayAtPoint("pickup", Vector3.zero, 0.65f);
             VoiceAndEffortAudio.PlayNpcTradeSuccess(Vector3.zero);
             RefreshUi();

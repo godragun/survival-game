@@ -395,7 +395,7 @@ namespace Gamora.LastSignal
             GameObject restartGo = CreateUIPanel(panel.transform, "RestartButton", new Vector2(0.38f, 0.28f), new Vector2(0.62f, 0.37f), new Color(0.28f, 0.36f, 0.46f, 1f), true);
             Button restartBtn = restartGo.AddComponent<Button>();
             restartBtn.targetGraphic = restartGo.GetComponent<Image>();
-            CreateText(restartGo.transform, "Label", Vector2.zero, Vector2.one, 22, TextAnchor.MiddleCenter, FontStyle.Bold).text = "Restart Island";
+            CreateText(restartGo.transform, "Label", Vector2.zero, Vector2.one, 22, TextAnchor.MiddleCenter, FontStyle.Bold).text = "Restart Checkpoint";
 
             return panel;
         }

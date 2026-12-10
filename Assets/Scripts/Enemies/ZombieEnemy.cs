@@ -99,8 +99,23 @@ namespace Gamora.LastSignal
         private int lastAttackMove;
         private Vector3 lastHitFromDir = Vector3.back;
         private bool lastHitHeavy;
+        private bool useRaycastGround;
 
         public bool IsDead => dead;
+
+        public void SetIndoorGroundRaycast(bool indoor)
+        {
+            useRaycastGround = indoor;
+        }
+
+        public void InvestigateNoise(Vector3 noiseOrigin)
+        {
+            if (dead || aggroed) return;
+            searching = true;
+            searchTimer = 6.5f;
+            patrolTarget = noiseOrigin;
+            zoneCenter = Vector3.Lerp(zoneCenter, noiseOrigin, 0.25f);
+        }
 
         public void ConfigureZone(
             Vector3 homePos,
@@ -171,7 +186,7 @@ namespace Gamora.LastSignal
                 float dist = 1.4f + (i / 4) * 1.15f;
                 Vector3 candidate = transform.position + new Vector3(Mathf.Cos(angle) * dist, 0f, Mathf.Sin(angle) * dist);
                 float gy = SampleGroundHeight(candidate);
-                if (gy < 0.35f) continue;
+                if (!useRaycastGround && gy < 0.35f) continue;
                 candidate.y = gy;
 
                 if (!IsBlockedAtPoint(candidate))
@@ -197,7 +212,7 @@ namespace Gamora.LastSignal
             {
                 Collider c = cols[i];
                 if (c == null || c is TerrainCollider) continue;
-                if (c.transform.IsChildOf(transform)) continue;
+                if (c.transform.IsChildOf(transform) || c.transform == transform) continue;
                 if (c.GetComponentInParent<FirstPersonPlayerController>() != null) continue;
                 return true;
             }
@@ -650,7 +665,7 @@ namespace Gamora.LastSignal
             }
 
             float groundY = SampleGroundHeight(next);
-            if (groundY < 0.18f)
+            if (!useRaycastGround && groundY < 0.18f)
             {
                 PickNextPatrolPoint();
                 return;
@@ -673,9 +688,12 @@ namespace Gamora.LastSignal
                 Vector3 diff = transform.position - peer.transform.position;
                 diff.y = 0f;
                 float dSq = diff.sqrMagnitude;
-                if (dSq > 0.0001f && dSq < 1.35f * 1.35f)
+                if (dSq < 1.55f * 1.55f)
                 {
-                    push += diff.normalized * (1.35f - Mathf.Sqrt(dSq));
+                    Vector3 dir = dSq > 0.0001f
+                        ? diff.normalized
+                        : Quaternion.Euler(0f, (transform.GetSiblingIndex() * 53) % 360, 0f) * Vector3.forward;
+                    push += dir * (1.55f - Mathf.Sqrt(Mathf.Max(0.001f, dSq)));
                 }
             }
             return push;
@@ -693,7 +711,8 @@ namespace Gamora.LastSignal
             {
                 Collider c = hits[i].collider;
                 if (c == null || c is TerrainCollider) continue;
-                if (c.transform.IsChildOf(transform)) continue;
+                if (c.transform.IsChildOf(transform) || c.transform == transform) continue;
+                if (c.GetComponentInParent<ZombieEnemy>() != null) continue;
                 if (c.CompareTag("Player") || c.GetComponentInParent<FirstPersonPlayerController>() != null) continue;
                 if (hits[i].distance < closest)
                 {
@@ -708,14 +727,43 @@ namespace Gamora.LastSignal
 
         private void SnapToGround()
         {
+            Vector3 sep = ComputeZombieSeparation();
+            if (sep.sqrMagnitude > 0.01f)
+            {
+                Vector3 nudged = transform.position + Vector3.ClampMagnitude(sep, 1.2f) * (Time.deltaTime * 1.6f);
+                if (!IsBlockedAtPoint(nudged))
+                {
+                    transform.position = nudged;
+                }
+            }
             float y = SampleGroundHeight(transform.position);
             Vector3 p = transform.position;
             p.y = y;
             transform.position = p;
         }
 
-        private static float SampleGroundHeight(Vector3 pos)
+        private float SampleGroundHeight(Vector3 pos)
         {
+            if (useRaycastGround)
+            {
+                RaycastHit[] hits = Physics.RaycastAll(pos + Vector3.up * 1.45f, Vector3.down, 6.5f, ~0, QueryTriggerInteraction.Ignore);
+                float bestY = float.MinValue;
+                bool found = false;
+                for (int i = 0; i < hits.Length; i++)
+                {
+                    Collider c = hits[i].collider;
+                    if (c == null || c.transform.IsChildOf(transform) || c.transform == transform) continue;
+                    if (c.GetComponentInParent<FirstPersonPlayerController>() != null) continue;
+                    if (!found || hits[i].point.y > bestY)
+                    {
+                        bestY = hits[i].point.y;
+                        found = true;
+                    }
+                }
+                if (found) return bestY;
+                return pos.y;
+            }
+
             Terrain t = Terrain.activeTerrain;
             if (t != null)
             {

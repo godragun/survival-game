@@ -141,6 +141,37 @@ InitTestScene*.unity*
 /[Aa]ssets/[Mm]ine.meta
 /[Aa]ssets/[Ii]thappy/
 /[Aa]ssets/[Ii]thappy.meta
+/[Aa]ssets/[Dd]ecrepit [Dd]ungeon [Ll][Ii][Tt][Ee]/
+/[Aa]ssets/[Dd]ecrepit [Dd]ungeon [Ll][Ii][Tt][Ee].meta
+/[Aa]ssets/[Aa]rt/[Dd]ragon[Gg]old[Pp]ile/
+/[Aa]ssets/[Aa]rt/[Dd]ragon[Gg]old[Pp]ile.meta
+/[Aa]ssets/[Aa]rt/[Vv]ehicles/
+/[Aa]ssets/[Aa]rt/[Vv]ehicles.meta
 /[Aa]ssets/[Bb]izzle[Ss]tudios/
+/[Aa]ssets/[Rr]aptor3[Dd]/
+/[Aa]ssets/[Rr]aptor3[Dd].meta
 /_disabled_nvjob_boids_*/
 *.meta.bak
+
+# Heavy third-party packs / local deliverables (keep code; reimport packs locally)
+/[Aa]ssets/[Ff]our[Ee]vil[Dd]ragons[Hh][Pp]/
+/[Aa]ssets/[Ff]our[Ee]vil[Dd]ragons[Hh][Pp].meta
+/[Aa]ssets/[Ll]ow [Pp]oly [Gg]uns/
+/[Aa]ssets/[Ll]ow [Pp]oly [Gg]uns.meta
+/[Aa]ssets/_IncomingPackages/
+/[Pp]rofiler[Cc]aptures/
+/_IncomingPackages/
+
+# Videos, packaged builds, zips, docs dumps
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.zip
+*.7z
+*.rar
+*.pdf
+!Docs/**/*.md
+LAST_SIGNAL_*/
+**/LAST_SIGNAL_Deliverables/
+**/LAST_SIGNAL_Submission/

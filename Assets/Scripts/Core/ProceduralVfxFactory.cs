@@ -81,6 +81,35 @@ namespace Gamora.LastSignal
             return cachedSoftTex;
         }
 
+        public static void SpawnFinalSignalSpiral(Vector3 origin)
+        {
+            SpawnBurst(
+                "VFX_FinalSignalSpiral",
+                origin,
+                new Color(0.25f, 0.96f, 1f, 0.95f),
+                new Color(1f, 0.85f, 0.30f, 0.90f),
+                count: 18,
+                minSpeed: 3.5f,
+                maxSpeed: 8.5f,
+                minSize: 0.16f,
+                maxSize: 0.42f,
+                lifetime: 1.45f,
+                gravity: -2.4f,
+                radius: 0.65f,
+                additive: true);
+        }
+
+        public static void SpawnChopperRotorWash(Vector3 groundPos)
+        {
+            SpawnShockwaveRing(
+                "VFX_ChopperRotorWash",
+                groundPos,
+                new Color(0.86f, 0.82f, 0.72f, 0.55f),
+                new Color(0.65f, 0.65f, 0.65f, 0.12f),
+                speed: 9.5f,
+                size: 0.68f);
+        }
+
         public static void SpawnBloodSpray(Vector3 worldPos)
         {
             SpawnBurst(
@@ -399,6 +428,65 @@ namespace Gamora.LastSignal
                 additive: true);
         }
 
+        public static void SpawnMiningSparks(Vector3 worldPos, Color oreColor)
+        {
+            SpawnBurst(
+                "VFX_MiningSparks",
+                worldPos,
+                Color.Lerp(oreColor, new Color(1f, 0.88f, 0.35f, 1f), 0.55f),
+                oreColor,
+                count: 26,
+                minSpeed: 2.4f,
+                maxSpeed: 6.4f,
+                minSize: 0.045f,
+                maxSize: 0.13f,
+                lifetime: 0.48f,
+                gravity: 0.85f,
+                radius: 0.18f,
+                additive: true);
+            SpawnBurst(
+                "VFX_RockChips",
+                worldPos,
+                new Color(0.55f, 0.52f, 0.48f, 0.90f),
+                new Color(0.32f, 0.30f, 0.28f, 0.72f),
+                count: 14,
+                minSpeed: 1.2f,
+                maxSpeed: 3.4f,
+                minSize: 0.07f,
+                maxSize: 0.18f,
+                lifetime: 0.42f,
+                gravity: 1.15f,
+                radius: 0.22f);
+        }
+
+        public static void SpawnHorseGallopDust(Vector3 worldPos, bool isJump = false)
+        {
+            SpawnBurst(
+                "VFX_HorseDust",
+                worldPos + Vector3.up * 0.08f,
+                new Color(0.84f, 0.76f, 0.60f, isJump ? 0.65f : 0.42f),
+                new Color(0.62f, 0.55f, 0.44f, 0.14f),
+                count: isJump ? 18 : 8,
+                minSpeed: isJump ? 1.1f : 0.6f,
+                maxSpeed: isJump ? 3.2f : 1.6f,
+                minSize: isJump ? 0.16f : 0.10f,
+                maxSize: isJump ? 0.36f : 0.22f,
+                lifetime: isJump ? 0.55f : 0.38f,
+                gravity: 0.18f,
+                radius: isJump ? 0.45f : 0.28f);
+        }
+
+        public static void SpawnTigerRoarShockwave(Vector3 worldPos)
+        {
+            SpawnShockwaveRing(
+                "VFX_TigerRoar",
+                worldPos + Vector3.up * 0.85f,
+                new Color(1f, 0.45f, 0.14f, 0.95f),
+                new Color(0.95f, 0.14f, 0.08f, 0.85f),
+                speed: 4.8f,
+                size: 0.28f);
+        }
+
         public static TrailRenderer AttachBladeTrail(Transform parent, Vector3 tipLocalPos)
         {
             if (parent == null) return null;
@@ -494,10 +582,117 @@ namespace Gamora.LastSignal
 
             ParticleSystemRenderer pr = fx.GetComponent<ParticleSystemRenderer>();
             pr.renderMode = ParticleSystemRenderMode.Billboard;
+            pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            pr.receiveShadows = false;
             pr.sharedMaterial = additive ? GetAdditiveGlowMaterial() : GetSoftParticleMaterial();
 
             ps.Play();
             Object.Destroy(fx, lifetime + 0.6f);
+        }
+
+        public static void SpawnRifleImpactBurst(Vector3 worldPos, bool metallic)
+        {
+            SpawnBurst(
+                "VFX_RifleImpact",
+                worldPos,
+                metallic ? new Color(1f, 0.85f, 0.35f, 1f) : new Color(0.82f, 0.74f, 0.60f, 0.85f),
+                metallic ? new Color(1f, 0.42f, 0.12f, 0.8f) : new Color(0.45f, 0.40f, 0.35f, 0.25f),
+                count: metallic ? 14 : 10,
+                minSpeed: 1.8f,
+                maxSpeed: metallic ? 6.2f : 3.8f,
+                minSize: 0.04f,
+                maxSize: 0.14f,
+                lifetime: 0.35f,
+                gravity: 1.2f,
+                radius: 0.12f,
+                additive: metallic);
+        }
+
+        public static void SpawnDungeonAmbientEmbers(Vector3 worldPos)
+        {
+            SpawnBurst(
+                "VFX_DungeonEmbers",
+                worldPos,
+                new Color(1f, 0.64f, 0.18f, 0.9f),
+                new Color(1f, 0.28f, 0.08f, 0.35f),
+                count: 6,
+                minSpeed: 0.3f,
+                maxSpeed: 1.2f,
+                minSize: 0.05f,
+                maxSize: 0.12f,
+                lifetime: 1.15f,
+                gravity: -0.35f,
+                radius: 0.65f,
+                additive: true);
+        }
+
+        public static void SpawnShotgunMuzzleBlast(Vector3 worldPos, Vector3 forwardDir)
+        {
+            SpawnFireIgnitionFlash(worldPos, 0.85f);
+            SpawnBurst(
+                "VFX_ShotgunBlast",
+                worldPos + forwardDir * 0.18f,
+                new Color(1f, 0.84f, 0.34f, 1f),
+                new Color(0.55f, 0.50f, 0.45f, 0.35f),
+                count: 16,
+                minSpeed: 3.5f,
+                maxSpeed: 11f,
+                minSize: 0.08f,
+                maxSize: 0.24f,
+                lifetime: 0.28f,
+                gravity: -0.1f,
+                radius: 0.14f,
+                additive: true);
+        }
+
+        public static void SpawnDragonFireballExplosion(Vector3 worldPos, Color coreColor)
+        {
+            SpawnFireIgnitionFlash(worldPos, 2.2f);
+            SpawnShockwaveRing("VFX_DragonImpactRing", worldPos, coreColor, new Color(0.28f, 0.16f, 0.12f, 0.65f), speed: 9.5f, size: 0.65f);
+            SpawnBurst(
+                "VFX_DragonFireball",
+                worldPos,
+                coreColor,
+                new Color(0.20f, 0.16f, 0.16f, 0.4f),
+                count: 24,
+                minSpeed: 2.5f,
+                maxSpeed: 9.5f,
+                minSize: 0.28f,
+                maxSize: 0.85f,
+                lifetime: 0.85f,
+                gravity: -0.3f,
+                radius: 0.55f,
+                additive: true);
+        }
+
+        public static void SpawnDragonPhaseAura(Vector3 worldPos, Color auraColor)
+        {
+            SpawnShockwaveRing("VFX_DragonPhasePulse", worldPos + Vector3.up * 0.4f, auraColor, Color.white, speed: 12f, size: 0.8f);
+            SpawnBurst(
+                "VFX_DragonPhaseEmbers",
+                worldPos + Vector3.up * 1.6f,
+                auraColor,
+                new Color(1f, 0.82f, 0.28f, 0.85f),
+                count: 28,
+                minSpeed: 2.2f,
+                maxSpeed: 7.5f,
+                minSize: 0.12f,
+                maxSize: 0.35f,
+                lifetime: 1.25f,
+                gravity: -1.4f,
+                radius: 1.8f,
+                additive: true);
+        }
+
+        public static void SpawnBobberRippleRing(Vector3 waterPos)
+        {
+            SpawnShockwaveRing(
+                "VFX_BobberRipple",
+                new Vector3(waterPos.x, 0.04f, waterPos.z),
+                new Color(0.75f, 0.96f, 1f, 0.72f),
+                new Color(0.35f, 0.82f, 1f, 0.15f),
+                speed: 2.4f,
+                size: 0.18f);
         }
     }
 }

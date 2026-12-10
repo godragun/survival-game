@@ -12,11 +12,26 @@ namespace Gamora.LastSignal
         [SerializeField] private float baseIntensity = 2.8f;
         [SerializeField] private float flickerAmount = 0.45f;
 
+        private bool surgeActive;
+
+        public void SetSignalSurge(bool active)
+        {
+            surgeActive = active;
+            Light[] ls = GetComponentsInChildren<Light>(true);
+            for (int i = 0; i < ls.Length; i++)
+            {
+                if (ls[i] == null) continue;
+                ls[i].color = active ? new Color(0.45f, 1f, 0.88f) : new Color(1f, 0.90f, 0.62f);
+                ls[i].intensity = active ? Mathf.Max(ls[i].intensity, 28f) * 1.65f : ls[i].intensity;
+            }
+        }
+
         private void Update()
         {
             if (Mathf.Abs(degreesPerSecond) > 0.01f)
             {
-                transform.Rotate(0f, degreesPerSecond * Time.deltaTime, 0f, Space.World);
+                float spd = surgeActive ? degreesPerSecond * 2.2f : degreesPerSecond;
+                transform.Rotate(0f, spd * Time.deltaTime, 0f, Space.World);
             }
 
             if (flickerLight != null)

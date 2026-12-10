@@ -21,12 +21,17 @@ namespace Gamora.LastSignal
 
         private PowerCableNetwork powerNetwork;
         private MilitaryRadioStation radio;
+        private DayNightCycle cachedDayNight;
+        private FirstPersonPlayerController cachedPlayer;
+        private ZombieZoneSpawner[] cachedZones;
         private Volume globalVolume;
         private ColorAdjustments colorAdj;
         private Bloom bloom;
         private float quarantineBlend;
         private float powerBlend;
         private float transmitBlend;
+        private bool cachedInQuarantine;
+        private float nextZoneCheckTime;
         private bool hooked;
 
         public static AtmosphereDirector EnsureInScene()
@@ -62,6 +67,9 @@ namespace Gamora.LastSignal
         {
             if (powerNetwork == null) powerNetwork = FindAnyObjectByType<PowerCableNetwork>();
             if (radio == null) radio = FindAnyObjectByType<MilitaryRadioStation>();
+            if (cachedDayNight == null) cachedDayNight = FindAnyObjectByType<DayNightCycle>();
+            if (cachedPlayer == null) cachedPlayer = FindAnyObjectByType<FirstPersonPlayerController>();
+            if (cachedZones == null || cachedZones.Length == 0) cachedZones = FindObjectsByType<ZombieZoneSpawner>();
             if (globalVolume == null)
             {
                 Volume[] volumes = FindObjectsByType<Volume>();
@@ -147,33 +155,42 @@ namespace Gamora.LastSignal
             ApplyAtmosphere();
         }
 
-        private static bool PlayerInQuarantine()
+        private bool PlayerInQuarantine()
         {
-            FirstPersonPlayerController player = FindAnyObjectByType<FirstPersonPlayerController>();
-            if (player == null) return false;
+            if (Time.unscaledTime < nextZoneCheckTime) return cachedInQuarantine;
+            nextZoneCheckTime = Time.unscaledTime + 0.25f;
 
-            ZombieZoneSpawner[] zones = FindObjectsByType<ZombieZoneSpawner>();
-            for (int i = 0; i < zones.Length; i++)
+            if (cachedPlayer == null) cachedPlayer = FindAnyObjectByType<FirstPersonPlayerController>();
+            if (cachedPlayer == null) { cachedInQuarantine = false; return false; }
+
+            if (cachedZones == null || cachedZones.Length == 0)
             {
-                ZombieZoneSpawner z = zones[i];
+                cachedZones = FindObjectsByType<ZombieZoneSpawner>();
+            }
+
+            Vector3 pp = cachedPlayer.transform.position;
+            cachedInQuarantine = false;
+            for (int i = 0; i < cachedZones.Length; i++)
+            {
+                ZombieZoneSpawner z = cachedZones[i];
                 if (z == null) continue;
-                float dx = player.transform.position.x - z.transform.position.x;
-                float dz = player.transform.position.z - z.transform.position.z;
-                if ((dx * dx + dz * dz) <= 10f * 10f)
+                float dx = pp.x - z.transform.position.x;
+                float dz = pp.z - z.transform.position.z;
+                if ((dx * dx + dz * dz) <= 100f)
                 {
-                    return true;
+                    cachedInQuarantine = true;
+                    break;
                 }
             }
 
-            return false;
+            return cachedInQuarantine;
         }
 
         private void ApplyAtmosphere()
         {
             // Respect DayNightCycle base fog when present — only layer story state on top
-            DayNightCycle dayNight = FindAnyObjectByType<DayNightCycle>();
-            Color fog = dayNight != null ? RenderSettings.fogColor : defaultFogColor;
-            float density = dayNight != null ? Mathf.Max(RenderSettings.fogDensity, defaultFogDensity * 0.85f) : defaultFogDensity;
+            Color fog = cachedDayNight != null ? RenderSettings.fogColor : defaultFogColor;
+            float density = cachedDayNight != null ? Mathf.Max(RenderSettings.fogDensity, defaultFogDensity * 0.85f) : defaultFogDensity;
 
             fog = Color.Lerp(fog, quarantineFogColor, quarantineBlend * 0.75f);
             density = Mathf.Lerp(density, quarantineFogDensity, quarantineBlend * 0.7f);

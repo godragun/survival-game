@@ -55,6 +55,64 @@ namespace Gamora.LastSignal
             return root;
         }
 
+        public static GameObject BuildPickaxeVisualHierarchy(Transform parent, string name = "MinerPickaxeModel")
+        {
+            GameObject root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+
+            Material woodMat = CreateLitMat("LS_PickaxeWood", new Color(0.46f, 0.29f, 0.14f), metallic: 0.04f, smoothness: 0.24f);
+            Material ironMat = CreateLitMat("LS_PickaxeIron", new Color(0.64f, 0.68f, 0.74f), metallic: 0.92f, smoothness: 0.78f);
+            Material collarMat = CreateLitMat("LS_PickaxeBrass", new Color(0.75f, 0.56f, 0.22f), metallic: 0.85f, smoothness: 0.65f);
+
+            // Long hardwood shaft
+            GameObject shaft = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            shaft.name = "PickaxeShaft";
+            shaft.transform.SetParent(root.transform, false);
+            shaft.transform.localPosition = new Vector3(0f, 0.14f, 0f);
+            shaft.transform.localScale = new Vector3(0.032f, 0.34f, 0.032f);
+            DestroyCollider(shaft);
+            shaft.GetComponent<Renderer>().sharedMaterial = woodMat;
+
+            // Brass socket collar
+            GameObject collar = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            collar.name = "PickaxeCollar";
+            collar.transform.SetParent(root.transform, false);
+            collar.transform.localPosition = new Vector3(0f, 0.44f, 0f);
+            collar.transform.localScale = new Vector3(0.064f, 0.075f, 0.078f);
+            DestroyCollider(collar);
+            collar.GetComponent<Renderer>().sharedMaterial = collarMat;
+
+            // Curved double-headed forged iron pick blade (points forward +Z and backward -Z)
+            GameObject armFront = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            armFront.name = "PickaxeSpikeFront";
+            armFront.transform.SetParent(root.transform, false);
+            armFront.transform.localPosition = new Vector3(0f, 0.43f, 0.13f);
+            armFront.transform.localRotation = Quaternion.Euler(14f, 0f, 0f);
+            armFront.transform.localScale = new Vector3(0.034f, 0.044f, 0.24f);
+            DestroyCollider(armFront);
+            armFront.GetComponent<Renderer>().sharedMaterial = ironMat;
+
+            GameObject tipFront = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            tipFront.name = "PickaxeTipFront";
+            tipFront.transform.SetParent(root.transform, false);
+            tipFront.transform.localPosition = new Vector3(0f, 0.395f, 0.25f);
+            tipFront.transform.localRotation = Quaternion.Euler(26f, 0f, 0f);
+            tipFront.transform.localScale = new Vector3(0.018f, 0.022f, 0.10f);
+            DestroyCollider(tipFront);
+            tipFront.GetComponent<Renderer>().sharedMaterial = ironMat;
+
+            GameObject armBack = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            armBack.name = "PickaxeFlukeBack";
+            armBack.transform.SetParent(root.transform, false);
+            armBack.transform.localPosition = new Vector3(0f, 0.44f, -0.11f);
+            armBack.transform.localRotation = Quaternion.Euler(-12f, 0f, 0f);
+            armBack.transform.localScale = new Vector3(0.042f, 0.046f, 0.18f);
+            DestroyCollider(armBack);
+            armBack.GetComponent<Renderer>().sharedMaterial = ironMat;
+
+            return root;
+        }
+
         private static Mesh GetBladeMesh()
         {
             if (cachedBlade != null) return cachedBlade;
@@ -193,6 +251,67 @@ namespace Gamora.LastSignal
             int idx = v.Count;
             v.Add(a); v.Add(b); v.Add(c);
             t.Add(idx); t.Add(idx + 1); t.Add(idx + 2);
+        }
+
+        public static GameObject BuildRifleVisualHierarchy(Transform parent, string name = "IronRidgeDragonSlayerModel")
+        {
+            GameObject root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+
+            Material stockMat = CreateLitMat("Rifle_WalnutStock", new Color(0.28f, 0.14f, 0.06f), 0.10f, 0.46f);
+            Material steelMat = CreateLitMat("Rifle_BluedSteel", new Color(0.16f, 0.20f, 0.25f), 0.94f, 0.78f);
+            Material brassMat = CreateLitMat("Rifle_BrassTrim", new Color(0.88f, 0.68f, 0.22f), 0.92f, 0.80f);
+            Material coilMat = CreateLitMat("Rifle_CoreCoil", new Color(0.22f, 0.88f, 1.0f), 0.55f, 0.90f);
+            if (coilMat.HasProperty("_EmissionColor")) { coilMat.EnableKeyword("_EMISSION"); coilMat.SetColor("_EmissionColor", new Color(0.18f, 0.78f, 1f) * 2.4f); }
+
+            // Reinforced walnut buttstock, cheek rest & ribbed forend
+            CreateGunBox(root.transform, "Buttstock", new Vector3(0f, -0.042f, -0.25f), new Vector3(0.056f, 0.110f, 0.29f), new Vector3(5f, 0f, 0f), stockMat);
+            CreateGunBox(root.transform, "Forend", new Vector3(0f, -0.016f, 0.17f), new Vector3(0.054f, 0.056f, 0.39f), Vector3.zero, stockMat);
+
+            // Dragon-Slayer reinforced receiver, rune side-plates, bolt & heavy box magazine
+            CreateGunBox(root.transform, "Receiver", new Vector3(0f, 0.022f, -0.02f), new Vector3(0.058f, 0.072f, 0.26f), Vector3.zero, steelMat);
+            CreateGunBox(root.transform, "RunePlateL", new Vector3(-0.031f, 0.024f, 0.01f), new Vector3(0.008f, 0.024f, 0.14f), Vector3.zero, brassMat);
+            CreateGunBox(root.transform, "RunePlateR", new Vector3(0.031f, 0.024f, 0.01f), new Vector3(0.008f, 0.024f, 0.14f), Vector3.zero, brassMat);
+            CreateGunBox(root.transform, "BoltHandle", new Vector3(0.048f, 0.035f, -0.03f), new Vector3(0.058f, 0.018f, 0.018f), new Vector3(0f, 0f, -18f), brassMat);
+            CreateGunBox(root.transform, "Magazine", new Vector3(0f, -0.056f, 0.01f), new Vector3(0.042f, 0.088f, 0.095f), new Vector3(8f, 0f, 0f), steelMat);
+            CreateGunBox(root.transform, "BrassBand", new Vector3(0f, 0.008f, 0.34f), new Vector3(0.060f, 0.066f, 0.032f), Vector3.zero, brassMat);
+
+            // Heavy rifled steel barrel + twin Cobalt energy accelerator coils + muzzle brake
+            GameObject barrel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            barrel.name = "Barrel";
+            barrel.transform.SetParent(root.transform, false);
+            barrel.transform.localPosition = new Vector3(0f, 0.032f, 0.38f);
+            barrel.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            barrel.transform.localScale = new Vector3(0.028f, 0.35f, 0.028f);
+            DestroyCollider(barrel);
+            barrel.GetComponent<Renderer>().sharedMaterial = steelMat;
+
+            CreateGunBox(root.transform, "AcceleratorCoil_1", new Vector3(0f, 0.032f, 0.42f), new Vector3(0.044f, 0.044f, 0.024f), Vector3.zero, coilMat);
+            CreateGunBox(root.transform, "AcceleratorCoil_2", new Vector3(0f, 0.032f, 0.56f), new Vector3(0.042f, 0.042f, 0.024f), Vector3.zero, coilMat);
+            CreateGunBox(root.transform, "MuzzleBrake", new Vector3(0f, 0.032f, 0.71f), new Vector3(0.038f, 0.042f, 0.055f), Vector3.zero, brassMat);
+
+            // Elevated optical rail & glowing amber sight ring
+            CreateGunBox(root.transform, "OpticRail", new Vector3(0f, 0.064f, 0.02f), new Vector3(0.026f, 0.014f, 0.16f), Vector3.zero, brassMat);
+            CreateGunBox(root.transform, "RearSight", new Vector3(0f, 0.082f, -0.02f), new Vector3(0.028f, 0.024f, 0.038f), Vector3.zero, coilMat);
+            CreateGunBox(root.transform, "FrontSight", new Vector3(0f, 0.060f, 0.66f), new Vector3(0.012f, 0.024f, 0.018f), Vector3.zero, brassMat);
+
+            GameObject muzzle = new GameObject("MuzzlePoint");
+            muzzle.transform.SetParent(root.transform, false);
+            muzzle.transform.localPosition = new Vector3(0f, 0.032f, 0.75f);
+
+            return root;
+        }
+
+        private static void CreateGunBox(Transform parent, string n, Vector3 lp, Vector3 ls, Vector3 le, Material mat)
+        {
+            GameObject b = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            b.name = n;
+            b.transform.SetParent(parent, false);
+            b.transform.localPosition = lp;
+            b.transform.localRotation = Quaternion.Euler(le);
+            b.transform.localScale = ls;
+            DestroyCollider(b);
+            if (mat != null) b.GetComponent<Renderer>().sharedMaterial = mat;
         }
 
         private static Material CreateLitMat(string name, Color c, float metallic, float smoothness)

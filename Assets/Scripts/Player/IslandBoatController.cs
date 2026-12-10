@@ -45,7 +45,11 @@ namespace Gamora.LastSignal
         private float currentTurnRate;
         private float wakeSplashTimer;
         private Transform horseCargoPoint;
+        private GameObject horseTransportBarge;
         private WildAnimalAI carriedHorse;
+        private FirstPersonPlayerController cachedPlayerRef;
+        private ObjectiveTracker cachedTrackerRef;
+        private float nextRefLookupTime;
 
         public bool IsOccupied => occupied;
         public bool HasCarriedHorse => carriedHorse != null && !carriedHorse.IsDead;
@@ -205,7 +209,7 @@ namespace Gamora.LastSignal
             // Automatically load any nearby following Tamed Horse onto the boat!
             if (!HasCarriedHorse)
             {
-                WildAnimalAI[] animals = FindObjectsByType<WildAnimalAI>(FindObjectsSortMode.None);
+                WildAnimalAI[] animals = FindObjectsByType<WildAnimalAI>();
                 for (int i = 0; i < animals.Length; i++)
                 {
                     WildAnimalAI a = animals[i];
@@ -234,31 +238,100 @@ namespace Gamora.LastSignal
                 return false;
             }
 
+            EnsureHorseCargoPoint();
             carriedHorse = horse;
+            if (horseTransportBarge != null) horseTransportBarge.SetActive(true);
             horse.BoardBoat(this);
             ProceduralSfx.PlayAtPoint("pickup", transform.position, 0.65f);
-            ProceduralVfxFactory.SpawnPickupSparkle(HorseCargoPoint.position + Vector3.up * 0.4f, new Color(0.35f, 1f, 0.65f, 0.95f));
+            ProceduralVfxFactory.SpawnPickupSparkle(HorseCargoPoint.position + Vector3.up * 0.6f, new Color(0.35f, 1f, 0.65f, 0.95f));
             FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage(
-                "Tamed Horse loaded onto your Boat! Sail anywhere and disembark [E] to bring it ashore.", 3.2f);
+                "Tamed Horse boarded on the Towed Raft! Full size preserved — Sail anywhere & press [E] to disembark.", 3.4f);
             return true;
         }
 
         private Transform EnsureHorseCargoPoint()
         {
             if (horseCargoPoint != null) return horseCargoPoint;
-            Transform existing = transform.Find("HorseCargoPoint");
-            if (existing != null)
+            Transform existingBarge = transform.Find("HorseTransportBarge");
+            if (existingBarge != null)
             {
-                horseCargoPoint = existing;
-                return horseCargoPoint;
+                horseTransportBarge = existingBarge.gameObject;
+                Transform deckAnchor = existingBarge.Find("HorseCargoPoint");
+                if (deckAnchor != null)
+                {
+                    horseCargoPoint = deckAnchor;
+                    return horseCargoPoint;
+                }
             }
 
+            // Build a stable, level towed timber barge behind the skiff so the horse rides at 100% scale with zero boat hull clipping
+            GameObject barge = new GameObject("HorseTransportBarge");
+            barge.transform.SetParent(transform, false);
+            barge.transform.localPosition = new Vector3(0f, 0.04f, -4.15f);
+            barge.transform.localRotation = Quaternion.identity;
+            barge.transform.localScale = Vector3.one;
+            horseTransportBarge = barge;
+
+            Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            Material timberMat = new Material(lit);
+            timberMat.color = new Color(0.45f, 0.29f, 0.15f, 1f);
+            timberMat.SetFloat("_Smoothness", 0.22f);
+            Material railMat = new Material(lit);
+            railMat.color = new Color(0.34f, 0.22f, 0.12f, 1f);
+            railMat.SetFloat("_Smoothness", 0.25f);
+            Material ropeMat = new Material(lit);
+            ropeMat.color = new Color(0.72f, 0.62f, 0.42f, 1f);
+            ropeMat.SetFloat("_Smoothness", 0.12f);
+
+            // Wide plank deck + float pontoons (3.2m long x 2.25m wide)
+            CreateBargePart(barge.transform, "DeckPlatform", PrimitiveType.Cube, new Vector3(0f, 0.14f, 0f), Vector3.zero, new Vector3(2.25f, 0.14f, 3.25f), timberMat, keepCollider: true);
+            CreateBargePart(barge.transform, "PontoonL", PrimitiveType.Capsule, new Vector3(-0.98f, 0.02f, 0f), new Vector3(90f, 0f, 0f), new Vector3(0.34f, 1.75f, 0.34f), railMat, keepCollider: false);
+            CreateBargePart(barge.transform, "PontoonR", PrimitiveType.Capsule, new Vector3(0.98f, 0.02f, 0f), new Vector3(90f, 0f, 0f), new Vector3(0.34f, 1.75f, 0.34f), railMat, keepCollider: false);
+
+            // Corner hitch posts + side safety rails (open bow/stern edges so horse visual is clear)
+            float[] px = { -1.02f, 1.02f, -1.02f, 1.02f };
+            float[] pz = { -1.42f, -1.42f, 1.42f, 1.42f };
+            for (int i = 0; i < 4; i++)
+            {
+                CreateBargePart(barge.transform, $"BargePost_{i}", PrimitiveType.Cylinder, new Vector3(px[i], 0.48f, pz[i]), Vector3.zero, new Vector3(0.11f, 0.34f, 0.11f), railMat, keepCollider: false);
+            }
+            CreateBargePart(barge.transform, "RailL", PrimitiveType.Cube, new Vector3(-1.02f, 0.68f, 0f), Vector3.zero, new Vector3(0.08f, 0.08f, 2.90f), railMat, keepCollider: false);
+            CreateBargePart(barge.transform, "RailR", PrimitiveType.Cube, new Vector3(1.02f, 0.68f, 0f), Vector3.zero, new Vector3(0.08f, 0.08f, 2.90f), railMat, keepCollider: false);
+
+            // Twin tow ropes connecting barge front posts to skiff stern
+            CreateBargePart(barge.transform, "TowRopeL", PrimitiveType.Cylinder, new Vector3(-0.74f, 0.34f, 1.85f), new Vector3(88f, -14f, 0f), new Vector3(0.045f, 0.72f, 0.045f), ropeMat, keepCollider: false);
+            CreateBargePart(barge.transform, "TowRopeR", PrimitiveType.Cylinder, new Vector3(0.74f, 0.34f, 1.85f), new Vector3(88f, 14f, 0f), new Vector3(0.045f, 0.72f, 0.045f), ropeMat, keepCollider: false);
+
             GameObject go = new GameObject("HorseCargoPoint");
-            go.transform.SetParent(transform, false);
-            go.transform.localPosition = new Vector3(0.36f, 0.28f, 0.95f);
-            go.transform.localRotation = Quaternion.Euler(0f, 12f, 0f);
+            go.transform.SetParent(barge.transform, false);
+            go.transform.localPosition = new Vector3(0f, 0.22f, 0f);
+            go.transform.localRotation = Quaternion.identity;
+            go.transform.localScale = Vector3.one;
             horseCargoPoint = go.transform;
+
+            barge.SetActive(HasCarriedHorse);
             return horseCargoPoint;
+        }
+
+        private static void CreateBargePart(Transform parent, string partName, PrimitiveType pt, Vector3 pos, Vector3 euler, Vector3 scale, Material mat, bool keepCollider)
+        {
+            GameObject go = GameObject.CreatePrimitive(pt);
+            go.name = partName;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            go.transform.localRotation = Quaternion.Euler(euler);
+            go.transform.localScale = scale;
+            if (!keepCollider)
+            {
+                Collider c = go.GetComponent<Collider>();
+                if (c != null)
+                {
+                    if (Application.isPlaying) Destroy(c);
+                    else DestroyImmediate(c);
+                }
+            }
+            Renderer r = go.GetComponent<Renderer>();
+            if (r != null && mat != null) r.sharedMaterial = mat;
         }
 
         private void Disembark()
@@ -269,20 +342,17 @@ namespace Gamora.LastSignal
 
             boardedPlayer.transform.SetParent(null, true);
             boardedPlayer.transform.position = exitPos;
+            boardedPlayer.transform.localScale = Vector3.one;
             boardedPlayer.transform.rotation = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
             boardedPlayer.SetBoatRiding(false);
 
             if (carriedHorse != null)
             {
-                Vector3 horsePos = exitPos + transform.right * 1.45f;
-                Terrain t = Terrain.activeTerrain;
-                if (t != null)
-                {
-                    horsePos.y = t.SampleHeight(horsePos) + t.transform.position.y;
-                }
+                Vector3 horsePos = ResolveSafeHorseShorePos(exitPos);
                 carriedHorse.DisembarkBoat(horsePos);
                 carriedHorse = null;
             }
+            if (horseTransportBarge != null) horseTransportBarge.SetActive(false);
 
             if (boardedCc != null) boardedCc.enabled = true;
             if (hullCollider != null) hullCollider.enabled = true;
@@ -294,6 +364,34 @@ namespace Gamora.LastSignal
             boardedCc = null;
             occupied = false;
             boardCooldown = 0.35f;
+        }
+
+        private Vector3 ResolveSafeHorseShorePos(Vector3 exitPos)
+        {
+            Terrain t = Terrain.activeTerrain;
+            Vector3[] offsets =
+            {
+                transform.right * 1.85f,
+                -transform.right * 1.85f,
+                transform.forward * 1.85f,
+                (exitPos - transform.position).normalized * 1.65f
+            };
+            Vector3 best = exitPos + transform.right * 1.65f;
+            float bestH = float.MinValue;
+            for (int i = 0; i < offsets.Length; i++)
+            {
+                Vector3 candidate = exitPos + offsets[i];
+                if (t != null)
+                {
+                    float h = t.SampleHeight(candidate) + t.transform.position.y;
+                    if (h > bestH)
+                    {
+                        bestH = h;
+                        best = new Vector3(candidate.x, Mathf.Max(h + 0.04f, 0.25f), candidate.z);
+                    }
+                }
+            }
+            return best;
         }
 
         private Vector3 ResolveExitPosition()
@@ -592,13 +690,27 @@ namespace Gamora.LastSignal
             visualRoot.localPosition = Vector3.Lerp(visualRoot.localPosition, visualBaseLocalPos + new Vector3(0f, waveBob, 0f), Time.deltaTime * 10f);
             Quaternion targetLocalRot = visualBaseLocalRot * Quaternion.Euler(bowPitch, 0f, waveRoll + turnRoll);
             visualRoot.localRotation = Quaternion.Slerp(visualRoot.localRotation, targetLocalRot, Time.deltaTime * 8.5f);
+
+            if (horseTransportBarge != null && horseTransportBarge.activeSelf)
+            {
+                float bargeBob = Mathf.Sin(bobPhase - 0.8f) * (bobAmp * 0.75f);
+                float bargeRoll = Mathf.Sin((bobPhase - 0.8f) * 0.7f) * 1.1f;
+                horseTransportBarge.transform.localPosition = new Vector3(0f, 0.04f + bargeBob, -4.15f);
+                horseTransportBarge.transform.localRotation = Quaternion.Euler(0f, 0f, bargeRoll);
+            }
         }
 
         private void HandleProximityBoardPrompt()
         {
             if (occupied) return;
 
-            FirstPersonPlayerController pc = FindAnyObjectByType<FirstPersonPlayerController>();
+            if (cachedPlayerRef == null && Time.unscaledTime >= nextRefLookupTime)
+            {
+                nextRefLookupTime = Time.unscaledTime + 1.0f;
+                cachedPlayerRef = FindAnyObjectByType<FirstPersonPlayerController>();
+                cachedTrackerRef = FindAnyObjectByType<ObjectiveTracker>();
+            }
+            FirstPersonPlayerController pc = cachedPlayerRef;
             if (pc == null || pc.IsInBoat) return;
 
             float dist = HorizontalDistance(pc.transform.position, transform.position);
@@ -617,8 +729,7 @@ namespace Gamora.LastSignal
                     PlayerInteractor interactor = pc.GetComponentInChildren<PlayerInteractor>(true);
                     if (interactor != null && !interactor.HasTarget)
                     {
-                        FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage(
-                            "Press [E] to board the boat", 1.4f);
+                        cachedTrackerRef?.ShowTransientMessage("Press [E] to board the boat", 1.4f);
                     }
                 }
             }
@@ -673,28 +784,6 @@ namespace Gamora.LastSignal
             }
 #endif
             return Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.F);
-        }
-    }
-
-    public class BoatBoardTrigger : MonoBehaviour, IInteractable
-    {
-        private IslandBoatController boat;
-
-        public void Bind(IslandBoatController owner)
-        {
-            boat = owner;
-        }
-
-        public string InteractionPrompt => boat != null ? boat.InteractionPrompt : "Board Boat [E]";
-
-        public bool CanInteract(PlayerInteractor interactor)
-        {
-            return boat != null && boat.CanInteract(interactor);
-        }
-
-        public void Interact(PlayerInteractor interactor)
-        {
-            boat?.Interact(interactor);
         }
     }
 }

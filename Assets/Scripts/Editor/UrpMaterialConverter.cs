@@ -132,8 +132,7 @@ namespace Gamora.LastSignal.EditorTools
                 FishBodyA = GetOrCreateLit("LS_FishBodyA", null, null, null, null, new Color(0.95f, 0.55f, 0.18f), 1f, 0.55f),
                 FishBodyB = GetOrCreateLit("LS_FishBodyB", null, null, null, null, new Color(0.85f, 0.88f, 0.92f), 1f, 0.62f),
                 FishBodyC = GetOrCreateLit("LS_FishBodyC", null, null, null, null, new Color(0.22f, 0.62f, 0.78f), 1f, 0.58f),
-                MedkitBright = GetOrCreateLit("LS_MedkitBright", null, null, null, null, new Color(0.92f, 0.18f, 0.18f), 1f, 0.45f,
-                    enableEmission: true, emissionColor: new Color(0.85f, 0.12f, 0.12f) * 1.4f),
+                MedkitBright = GetOrCreateLit("LS_MedkitBright", null, null, null, null, new Color(0.86f, 0.14f, 0.14f), 1f, 0.35f),
                 FernLeaf = CreateDoubleSidedLit("LS_FernLeaf", new Color(0.18f, 0.48f, 0.18f), 0.32f),
                 HouseWall = GetOrCreateLit("LS_HouseWall", CrateAlbedo, CrateNormal, null, null, new Color(0.74f, 0.58f, 0.40f), 2f, 0.22f),
                 HouseRoof = GetOrCreateLit("LS_HouseRoof", DirtTex, DirtNormal, null, null, new Color(0.58f, 0.26f, 0.16f), 3f, 0.20f),
@@ -236,8 +235,13 @@ namespace Gamora.LastSignal.EditorTools
             string safeName = "LS_Auto_" + source.name.Replace("/", "_").Replace("\\", "_").Replace(" ", "_");
             string path = $"{GeneratedMatFolder}/{safeName}.mat";
 
-            bool isParticleFire = (source.shader != null && source.shader.name.IndexOf("Particle", System.StringComparison.OrdinalIgnoreCase) >= 0) ||
-                                  source.name.Equals("Fire", System.StringComparison.OrdinalIgnoreCase);
+            bool isParticleFire = (source.shader != null &&
+                                   (source.shader.name.IndexOf("Particle", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                    source.shader.name.IndexOf("Legacy", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                    source.shader.name.IndexOf("Unlit", System.StringComparison.OrdinalIgnoreCase) >= 0)) ||
+                                  source.name.Equals("Fire", System.StringComparison.OrdinalIgnoreCase) ||
+                                  source.name.IndexOf("Flame", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                  source.name.IndexOf("Fog", System.StringComparison.OrdinalIgnoreCase) >= 0;
             Shader targetShader = isParticleFire
                 ? (Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Universal Render Pipeline/Unlit") ?? urpLit)
                 : urpLit;

@@ -49,6 +49,20 @@ namespace Gamora.LastSignal
         private float victoryAlpha;
         private float gameOverAlpha;
 
+        private GameObject chapterBannerRoot;
+        private CanvasGroup chapterBannerGroup;
+        private Text chapterBannerTitle;
+        private Text chapterBannerSub;
+        private float chapterBannerTimer;
+        private Text tacticalStatusText;
+        private GameObject dragonBossPanel;
+        private Text dragonBossTitle;
+        private Slider dragonBossSlider;
+        private Text dragonBossPhase;
+        private DayNightCycle cachedDayNight;
+        private SurvivalSwordController cachedSword;
+        private float nextSlowHudRefreshTime;
+
         [Header("End & Pause Screens")]
         [SerializeField] private GameObject pausePanel;
         [SerializeField] private GameObject victoryPanel;
@@ -63,6 +77,7 @@ namespace Gamora.LastSignal
         {
             AutoWire();
             EnsurePanelGroups();
+            if (gameplayHudRoot != null) CornerMinimapHUD.EnsureAttached(gameplayHudRoot.transform);
             HookEvents();
             RefreshStaticVisibility(GameStateManager.Instance != null
                 ? GameStateManager.Instance.CurrentState
@@ -76,25 +91,63 @@ namespace Gamora.LastSignal
 
         private void Update()
         {
-            if (chapterText != null && objectiveTracker != null)
+            if (Time.unscaledTime >= nextSlowHudRefreshTime)
             {
-                Transform playerTf = playerController != null ? playerController.transform : null;
-                string nav = objectiveTracker.BuildNavigationHint(playerTf, inventory, generatorStation, powerNetwork, radioStation);
-                DayNightCycle dayNight = FindAnyObjectByType<DayNightCycle>();
-                string clock = dayNight != null ? $"   |   {dayNight.PhaseLabel}" : string.Empty;
-                chapterText.text = string.IsNullOrEmpty(nav)
-                    ? $"{objectiveTracker.CurrentChapterTitle}{clock}"
-                    : $"{objectiveTracker.CurrentChapterTitle}   |   {nav}{clock}";
-            }
+                nextSlowHudRefreshTime = Time.unscaledTime + 0.22f;
+                if (cachedDayNight == null) cachedDayNight = FindAnyObjectByType<DayNightCycle>();
+                if (cachedSword == null && playerController != null)
+                {
+                    cachedSword = playerController.GetComponentInChildren<SurvivalSwordController>(true);
+                }
 
-            if (objectiveText != null && objectiveTracker != null)
-            {
-                string contract = ArchipelagoQuestManager.Instance != null
-                    ? ArchipelagoQuestManager.Instance.BuildActiveContractBanner()
-                    : string.Empty;
-                objectiveText.text = string.IsNullOrEmpty(contract)
-                    ? objectiveTracker.CurrentObjective
-                    : $"{objectiveTracker.CurrentObjective}   •   [{contract}]";
+                if (chapterText != null && objectiveTracker != null)
+                {
+                    Transform playerTf = playerController != null ? playerController.transform : null;
+                    string nav = objectiveTracker.BuildNavigationHint(playerTf, inventory, generatorStation, powerNetwork, radioStation);
+                    string clock = cachedDayNight != null ? $"   |   {cachedDayNight.PhaseLabel}" : string.Empty;
+                    chapterText.text = string.IsNullOrEmpty(nav)
+                        ? $"{objectiveTracker.CurrentChapterTitle}{clock}"
+                        : $"{objectiveTracker.CurrentChapterTitle}   |   {nav}{clock}";
+                }
+
+                if (objectiveText != null && objectiveTracker != null)
+                {
+                    string contract = ArchipelagoQuestManager.Instance != null
+                        ? ArchipelagoQuestManager.Instance.BuildActiveContractBanner()
+                        : string.Empty;
+                    objectiveText.text = string.IsNullOrEmpty(contract)
+                        ? objectiveTracker.CurrentObjective
+                        : $"{objectiveTracker.CurrentObjective}   •   [{contract}]";
+                }
+
+                if (inventoryText != null && objectiveTracker != null)
+                {
+                    inventoryText.text = objectiveTracker.BuildInventorySummary(inventory, generatorStation, powerNetwork);
+                }
+
+                if (controlsHintText != null)
+                {
+                    bool inBoat = playerController != null && playerController.IsInBoat;
+                    bool inHorse = playerController != null && playerController.IsInHorse;
+                    bool unlocked = playerController != null && !playerController.IsCursorLocked;
+                    if (inBoat)
+                    {
+                        controlsHintText.text = "BOAT — W/S Throttle/Reverse  |  A/D Steer  |  Space Boost  |  E Disembark  |  P/Esc Pause";
+                    }
+                    else if (inHorse)
+                    {
+                        WildAnimalAI h = playerController.MountedHorse;
+                        int bag = h != null ? h.SaddlebagCount : 0;
+                        controlsHintText.text = $"HORSE — W/S Move  |  A/D Steer  |  Shift Gallop  |  Space Jump  |  B/N Saddlebag ({bag}/24)  |  E/R Dismount";
+                    }
+                    else
+                    {
+                        string styleTag = cachedSword != null && (cachedSword.HasSword || cachedSword.HasPickaxe) ? $"{cachedSword.StyleDisplayLabel}  |  " : "";
+                        controlsHintText.text = unlocked
+                            ? $"Mouse Unlocked — Click to look  |  {styleTag}LMB Strike  |  RMB Power  |  E Boat/Horse/NPC  |  P/Esc Pause"
+                            : $"{styleTag}LMB Strike  |  RMB Power  |  [X/4/5] Tools/Gun  |  [H] Heal/[K] Eat  |  [T] Light  |  [F5] Save";
+                    }
+                }
             }
 
             // Separate toast layer so chapter objectives stay readable during cues
@@ -136,29 +189,6 @@ namespace Gamora.LastSignal
                     if (cg == null) cg = bg.AddComponent<CanvasGroup>();
                     cg.alpha = promptPulse;
                     bg.transform.localScale = Vector3.one * Mathf.Lerp(0.96f, 1f, promptPulse);
-                }
-            }
-
-            if (inventoryText != null && objectiveTracker != null)
-            {
-                inventoryText.text = objectiveTracker.BuildInventorySummary(inventory, generatorStation, powerNetwork);
-            }
-
-            if (controlsHintText != null)
-            {
-                bool inBoat = playerController != null && playerController.IsInBoat;
-                bool unlocked = playerController != null && !playerController.IsCursorLocked;
-                if (inBoat)
-                {
-                    controlsHintText.text = "BOAT CONTROLS — W/S Throttle/Reverse  |  A/D Steer  |  Space/Shift Coast  |  E Disembark  |  P/Esc Pause";
-                }
-                else
-                {
-                    SurvivalSwordController sword = playerController != null ? playerController.GetComponentInChildren<SurvivalSwordController>(true) : null;
-                    string styleTag = sword != null && sword.HasSword ? $"{sword.StyleDisplayLabel} [Q]  |  " : "";
-                    controlsHintText.text = unlocked
-                        ? $"Mouse Unlocked — Click to look  |  {styleTag}LMB Slash  |  RMB Power Thrust  |  G Throw  |  E Boat/NPC  |  P/Esc Pause"
-                        : $"{styleTag}LMB Slash  |  RMB Power  |  G Throw  |  H Heal / K Eat  |  T Light  |  E Boat/NPC/Fish/Smelt";
                 }
             }
 
@@ -243,6 +273,8 @@ namespace Gamora.LastSignal
                     signalLabel.text = $"Transmitting Rescue Signal... {Mathf.RoundToInt(radioStation.SignalProgress * 100f)}%";
                 }
             }
+
+            UpdateChapterBanner();
 
             UpdatePanelFades();
         }
@@ -544,6 +576,154 @@ namespace Gamora.LastSignal
             hitmarkerImage.enabled = false;
         }
 
+        public void ShowChapterBanner(string title, string subtitle)
+        {
+            if (chapterBannerRoot == null && gameplayHudRoot != null)
+            {
+                Canvas canvas = GetComponentInParent<Canvas>() ?? FindAnyObjectByType<Canvas>();
+                Transform parent = canvas != null ? canvas.transform : gameplayHudRoot.transform;
+                chapterBannerRoot = new GameObject("ChapterIntroBanner");
+                chapterBannerRoot.transform.SetParent(parent, false);
+                RectTransform rt = chapterBannerRoot.AddComponent<RectTransform>();
+                rt.anchorMin = new Vector2(0.22f, 0.54f);
+                rt.anchorMax = new Vector2(0.78f, 0.68f);
+                rt.offsetMin = rt.offsetMax = Vector2.zero;
+
+                Image bg = chapterBannerRoot.AddComponent<Image>();
+                bg.color = new Color(0.05f, 0.08f, 0.12f, 0.82f);
+                bg.raycastTarget = false;
+                chapterBannerGroup = chapterBannerRoot.AddComponent<CanvasGroup>();
+                chapterBannerGroup.blocksRaycasts = false;
+
+                Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+
+                GameObject tGo = new GameObject("Title");
+                tGo.transform.SetParent(chapterBannerRoot.transform, false);
+                RectTransform tRt = tGo.AddComponent<RectTransform>();
+                tRt.anchorMin = new Vector2(0.04f, 0.45f);
+                tRt.anchorMax = new Vector2(0.96f, 0.94f);
+                tRt.offsetMin = tRt.offsetMax = Vector2.zero;
+                chapterBannerTitle = tGo.AddComponent<Text>();
+                chapterBannerTitle.font = font;
+                chapterBannerTitle.fontSize = 24;
+                chapterBannerTitle.fontStyle = FontStyle.Bold;
+                chapterBannerTitle.color = new Color(1f, 0.84f, 0.34f);
+                chapterBannerTitle.alignment = TextAnchor.MiddleCenter;
+                chapterBannerTitle.raycastTarget = false;
+
+                GameObject sGo = new GameObject("Subtitle");
+                sGo.transform.SetParent(chapterBannerRoot.transform, false);
+                RectTransform sRt = sGo.AddComponent<RectTransform>();
+                sRt.anchorMin = new Vector2(0.05f, 0.06f);
+                sRt.anchorMax = new Vector2(0.95f, 0.46f);
+                sRt.offsetMin = sRt.offsetMax = Vector2.zero;
+                chapterBannerSub = sGo.AddComponent<Text>();
+                chapterBannerSub.font = font;
+                chapterBannerSub.fontSize = 15;
+                chapterBannerSub.color = new Color(0.90f, 0.95f, 1f);
+                chapterBannerSub.alignment = TextAnchor.MiddleCenter;
+                chapterBannerSub.raycastTarget = false;
+            }
+
+            if (chapterBannerRoot == null) return;
+            if (chapterBannerTitle != null) chapterBannerTitle.text = title;
+            if (chapterBannerSub != null) chapterBannerSub.text = subtitle;
+            chapterBannerTimer = 4.6f;
+            chapterBannerRoot.SetActive(true);
+            chapterBannerRoot.transform.SetAsLastSibling();
+        }
+
+        private void UpdateChapterBanner()
+        {
+            if (chapterBannerRoot == null || !chapterBannerRoot.activeSelf) return;
+            chapterBannerTimer -= Time.unscaledDeltaTime;
+            if (chapterBannerTimer <= 0f)
+            {
+                chapterBannerRoot.SetActive(false);
+                return;
+            }
+
+            if (chapterBannerGroup != null)
+            {
+                float a = chapterBannerTimer < 0.8f
+                    ? Mathf.Clamp01(chapterBannerTimer / 0.8f)
+                    : (chapterBannerTimer > 4.0f ? Mathf.Clamp01((4.6f - chapterBannerTimer) / 0.6f) : 1f);
+                chapterBannerGroup.alpha = a;
+            }
+        }
+
+        public void UpdateDragonBossBar(bool visible, string title, float hp01, string phaseLabel)
+        {
+            if (dragonBossPanel == null && gameplayHudRoot != null)
+            {
+                Font font = objectiveText != null ? objectiveText.font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                dragonBossPanel = new GameObject("DragonBossBarPanel");
+                dragonBossPanel.transform.SetParent(gameplayHudRoot.transform, false);
+                RectTransform rt = dragonBossPanel.AddComponent<RectTransform>();
+                rt.anchorMin = new Vector2(0.28f, 0.87f);
+                rt.anchorMax = new Vector2(0.72f, 0.96f);
+                rt.offsetMin = rt.offsetMax = Vector2.zero;
+                Image bg = dragonBossPanel.AddComponent<Image>();
+                bg.color = new Color(0.10f, 0.04f, 0.04f, 0.84f);
+                bg.raycastTarget = false;
+
+                GameObject tGo = new GameObject("DragonTitle");
+                tGo.transform.SetParent(dragonBossPanel.transform, false);
+                RectTransform tRt = tGo.AddComponent<RectTransform>();
+                tRt.anchorMin = new Vector2(0.03f, 0.56f); tRt.anchorMax = new Vector2(0.60f, 0.96f); tRt.offsetMin = tRt.offsetMax = Vector2.zero;
+                dragonBossTitle = tGo.AddComponent<Text>();
+                dragonBossTitle.font = font; dragonBossTitle.fontSize = 15; dragonBossTitle.fontStyle = FontStyle.Bold;
+                dragonBossTitle.color = new Color(1f, 0.84f, 0.36f); dragonBossTitle.alignment = TextAnchor.MiddleLeft;
+                dragonBossTitle.raycastTarget = false;
+
+                GameObject pGo = new GameObject("DragonPhase");
+                pGo.transform.SetParent(dragonBossPanel.transform, false);
+                RectTransform pRt = pGo.AddComponent<RectTransform>();
+                pRt.anchorMin = new Vector2(0.60f, 0.56f); pRt.anchorMax = new Vector2(0.97f, 0.96f); pRt.offsetMin = pRt.offsetMax = Vector2.zero;
+                dragonBossPhase = pGo.AddComponent<Text>();
+                dragonBossPhase.font = font; dragonBossPhase.fontSize = 13; dragonBossPhase.fontStyle = FontStyle.Bold;
+                dragonBossPhase.color = new Color(1f, 0.46f, 0.22f); dragonBossPhase.alignment = TextAnchor.MiddleRight;
+                dragonBossPhase.raycastTarget = false;
+
+                dragonBossSlider = CreateRuntimeBar(dragonBossPanel.transform, "DragonHpSlider",
+                    new Vector2(0.03f, 0.14f), new Vector2(0.97f, 0.48f),
+                    new Color(0.18f, 0.05f, 0.05f, 0.95f), new Color(0.92f, 0.24f, 0.14f, 1f));
+            }
+
+            if (dragonBossPanel == null) return;
+            dragonBossPanel.SetActive(visible);
+            if (!visible) return;
+            if (dragonBossTitle != null) dragonBossTitle.text = title;
+            if (dragonBossPhase != null) dragonBossPhase.text = phaseLabel;
+            if (dragonBossSlider != null) dragonBossSlider.value = Mathf.Clamp01(hp01);
+        }
+
+        public void SetTacticalStatus(string text)
+        {
+            if (tacticalStatusText == null && gameplayHudRoot != null)
+            {
+                GameObject go = new GameObject("TacticalStatusPill");
+                go.transform.SetParent(gameplayHudRoot.transform, false);
+                RectTransform rt = go.AddComponent<RectTransform>();
+                rt.anchorMin = new Vector2(0.66f, 0.14f);
+                rt.anchorMax = new Vector2(0.98f, 0.22f);
+                rt.offsetMin = rt.offsetMax = Vector2.zero;
+                tacticalStatusText = go.AddComponent<Text>();
+                tacticalStatusText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                tacticalStatusText.fontSize = 16;
+                tacticalStatusText.fontStyle = FontStyle.Bold;
+                tacticalStatusText.alignment = TextAnchor.MiddleRight;
+                tacticalStatusText.color = new Color(0.95f, 0.92f, 0.65f);
+                tacticalStatusText.raycastTarget = false;
+            }
+
+            if (tacticalStatusText != null)
+            {
+                tacticalStatusText.text = text ?? string.Empty;
+                tacticalStatusText.enabled = !string.IsNullOrEmpty(text);
+            }
+        }
+
         public void RefreshEndScreenStats()
         {
             if (victoryStatsText != null && objectiveTracker != null)
@@ -592,9 +772,21 @@ namespace Gamora.LastSignal
 
         private void Restart()
         {
-            // Always clear the mini-game raycast blocker before scene reload so Replay is clickable
+            // Always clear overlays & raycast blockers cleanly before resuming/reloading
             MiniGameOverlayController.Instance?.ForceClose(silent: true);
             pauseAlpha = victoryAlpha = gameOverAlpha = 0f;
+
+            if (gameStateManager != null &&
+                (gameStateManager.CurrentState == GameState.GameOver || gameStateManager.CurrentState == GameState.Paused))
+            {
+                if (gameOverPanel != null) gameOverPanel.SetActive(false);
+                if (pausePanel != null) pausePanel.SetActive(false);
+                gameStateManager.RetryFromCheckpoint();
+                return;
+            }
+
+            if (victoryPanel != null) victoryPanel.SetActive(false);
+            if (pausePanel != null) pausePanel.SetActive(false);
 
             if (gameStateManager != null)
             {
@@ -603,6 +795,7 @@ namespace Gamora.LastSignal
             else
             {
                 Time.timeScale = 1f;
+                AirplaneCrashDirector.SkipCrashOnNextReload = true;
                 UnityEngine.SceneManagement.SceneManager.LoadScene(
                     UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
             }

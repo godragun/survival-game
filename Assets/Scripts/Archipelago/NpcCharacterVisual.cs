@@ -57,9 +57,18 @@ namespace Gamora.LastSignal
             }
         }
 
+        private FirstPersonPlayerController cachedPlayer;
+        private float nextPlayerLookupTime;
+
         private void Update()
         {
-            FirstPersonPlayerController player = FindAnyObjectByType<FirstPersonPlayerController>();
+            if (cachedPlayer == null && Time.unscaledTime >= nextPlayerLookupTime)
+            {
+                nextPlayerLookupTime = Time.unscaledTime + 1.0f;
+                cachedPlayer = FindAnyObjectByType<FirstPersonPlayerController>();
+            }
+
+            FirstPersonPlayerController player = cachedPlayer;
             if (visualRoot != null && player != null)
             {
                 Vector3 toPlayer = player.transform.position - transform.position;

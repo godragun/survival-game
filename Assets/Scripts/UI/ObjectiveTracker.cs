@@ -10,7 +10,8 @@ namespace Gamora.LastSignal
         Chapter2_CrossingAndQuarantine = 2,
         Chapter3_PoweringTheGrid = 3,
         Chapter4_RadioAndSignalLock = 4,
-        Chapter5_LastSignalSent = 5
+        Chapter5_LastSignalSent = 5,
+        Chapter6_TheLastSignal = 6
     }
 
     /// <summary>
@@ -44,15 +45,27 @@ namespace Gamora.LastSignal
 
         public event Action<StoryChapter, StoryChapter> OnChapterChanged;
 
-        public string CurrentChapterTitle => currentChapter switch
+        public string CurrentChapterTitle
         {
-            StoryChapter.Chapter1_StrandedAndFirstLight => "CH 1 • STRANDED & FIRST LIGHT",
-            StoryChapter.Chapter2_CrossingAndQuarantine => "CH 2 • LAGOON & QUARANTINE ZONE",
-            StoryChapter.Chapter3_PoweringTheGrid => "CH 3 • POWERING THE GRID",
-            StoryChapter.Chapter4_RadioAndSignalLock => "CH 4 • RADIO & SIGNAL LOCK",
-            StoryChapter.Chapter5_LastSignalSent => "CH 5 • LAST SIGNAL SENT",
-            _ => "LAST SIGNAL"
-        };
+            get
+            {
+                if (CampaignStoryManager.Instance != null)
+                {
+                    return CampaignStoryManager.Instance.GetChapterTitle(CampaignStoryManager.Instance.CurrentChapter);
+                }
+
+                return currentChapter switch
+                {
+                    StoryChapter.Chapter1_StrandedAndFirstLight => "CH 1 • THE CRASH",
+                    StoryChapter.Chapter2_CrossingAndQuarantine => "CH 2 • THE FORGOTTEN GRID",
+                    StoryChapter.Chapter3_PoweringTheGrid => "CH 3 • IRON RIDGE: FORGING SURVIVAL",
+                    StoryChapter.Chapter4_RadioAndSignalLock => "CH 4 • THE WILDS: NATURE'S ALLIANCE",
+                    StoryChapter.Chapter5_LastSignalSent => "CH 5 • THE DECREPIT DUNGEON",
+                    StoryChapter.Chapter6_TheLastSignal => "CH 6 • THE LAST SIGNAL",
+                    _ => "LAST SIGNAL"
+                };
+            }
+        }
 
         private void Awake()
         {
@@ -242,9 +255,10 @@ namespace Gamora.LastSignal
 
         public void NotifyPowerRestored()
         {
+            CampaignStoryManager.Instance?.NotifyGeneratorAndGridRestored();
             AdvanceToChapter(
-                StoryChapter.Chapter4_RadioAndSignalLock,
-                "Grid powered! Climb to the Radio Overlook, repair Military Radio [E], and lock the rescue frequency.");
+                StoryChapter.Chapter3_PoweringTheGrid,
+                "Power is back! But the Radio lacks an Ancient Signal Core. Sail to Iron Ridge to forge weapons first!");
         }
 
         public void NotifyMiniGameCompleted(string miniGameName)
@@ -256,15 +270,16 @@ namespace Gamora.LastSignal
         public void NotifyRadioRepaired()
         {
             AdvanceToChapter(
-                StoryChapter.Chapter4_RadioAndSignalLock,
+                StoryChapter.Chapter6_TheLastSignal,
                 "Radio repaired! Align the frequency on the Tuning Console to transmit the Last Signal.");
         }
 
         public void NotifyVictory()
         {
+            CampaignStoryManager.Instance?.NotifyRescueConfirmed();
             AdvanceToChapter(
-                StoryChapter.Chapter5_LastSignalSent,
-                "LAST SIGNAL SENT! Coast Guard rescue beacon locked — extraction inbound.",
+                StoryChapter.Chapter6_TheLastSignal,
+                "LAST SIGNAL — RESCUE CONFIRMED!",
                 showChapterBanner: false);
         }
 
@@ -276,19 +291,25 @@ namespace Gamora.LastSignal
                 bool hasFuse = inventory.HasItem(ItemId.Fuse) || (generator != null && generator.IsRunning);
                 bool hasCell = inventory.HasItem(ItemId.PowerCell);
                 bool hasMod = inventory.HasItem(ItemId.RadioModule);
+                bool hasCore = inventory.HasItem(ItemId.AncientSignalCore);
                 int wood = inventory.GetCount(ItemId.Wood);
                 int medkits = inventory.GetCount(ItemId.Medkit);
                 int coins = inventory.GetCount(ItemId.Coin);
-                int fish = inventory.GetCount(ItemId.RawFish) + inventory.GetCount(ItemId.CookedFish);
+                int ammo = inventory.GetCount(ItemId.RifleAmmo);
                 int ore = inventory.GetCount(ItemId.IronOre);
+                int cobalt = inventory.GetCount(ItemId.CobaltOre);
+                int emerald = inventory.GetCount(ItemId.Emerald);
                 int ingots = inventory.GetCount(ItemId.IronIngot);
-                int meat = inventory.GetCount(ItemId.RawMeat) + inventory.GetCount(ItemId.CookedMeat);
-                int pelts = inventory.GetCount(ItemId.LeatherPelt);
-                int mangoes = inventory.GetCount(ItemId.Mango);
-                sb.Append($"Parts: {(hasFuse ? "[OK]" : "[  ]")} Fuse  |  {(hasCell ? "[OK]" : "[  ]")} Cell  |  {(hasMod ? "[OK]" : "[  ]")} Module  |  Wood: {wood}  |  Medkits: {medkits}  |  Coins: {coins}");
-                if (fish > 0 || ore > 0 || ingots > 0 || meat > 0 || pelts > 0 || mangoes > 0)
+                int scrap = inventory.GetCount(ItemId.ScrapMetal);
+                int eggs = inventory.GetCount(ItemId.Egg);
+                sb.Append($"Signal: {(hasFuse ? "[OK]" : "[ ]")}Fuse {(hasCell ? "[OK]" : "[ ]")}Cell {(hasMod ? "[OK]" : "[ ]")}Mod {(hasCore ? "[OK]" : "[ ]")}Relic  |  Wood:{wood} Meds:{medkits} Gold:{coins}");
+                if (ammo > 0 || inventory.HasItem(ItemId.IronRidgeRifle))
                 {
-                    sb.Append($"    •    Fish:{fish}  Ore:{ore}  Ingots:{ingots}  Meat:{meat}  Pelts:{pelts}  Mangoes:{mangoes}");
+                    sb.Append($"  |  Ammo:{ammo}");
+                }
+                if (ore > 0 || ingots > 0 || scrap > 0 || cobalt > 0 || emerald > 0 || eggs > 0)
+                {
+                    sb.Append($"  |  Ore:{ore} Ingot:{ingots} Scrap:{scrap} Cobalt:{cobalt} Gem:{emerald} Eggs:{eggs}");
                 }
             }
             else
@@ -298,11 +319,11 @@ namespace Gamora.LastSignal
 
             if (network != null)
             {
-                sb.Append($"    •    Cables: {network.ConnectedCount}/{network.TotalNodes}");
+                sb.Append($"  •  Cables:{network.ConnectedCount}/{network.TotalNodes}");
             }
 
-            sb.Append($"    •    Logs: {SurvivorNoteInteractable.NotesReadCount}/{SurvivorNoteInteractable.TotalNotesCount}");
-            sb.Append($"    •    O2: {Mathf.RoundToInt(HazardZone.CurrentOxygen01 * 100f)}%");
+            sb.Append($"  •  Logs:{SurvivorNoteInteractable.NotesReadCount}/{SurvivorNoteInteractable.TotalNotesCount}");
+            sb.Append($"  •  O2:{Mathf.RoundToInt(HazardZone.CurrentOxygen01 * 100f)}%");
             return sb.ToString();
         }
 
@@ -331,7 +352,7 @@ namespace Gamora.LastSignal
                 return string.Empty;
             }
 
-            if (currentChapter == StoryChapter.Chapter5_LastSignalSent)
+            if (currentChapter == StoryChapter.Chapter6_TheLastSignal && CampaignStoryManager.Instance != null && CampaignStoryManager.Instance.RescueConfirmed)
             {
                 return "Rescue Beacon Active";
             }
@@ -343,6 +364,8 @@ namespace Gamora.LastSignal
             bool hasFuse = (inventory != null && inventory.HasItem(ItemId.Fuse)) || genRunning;
             bool hasCell = inventory != null && inventory.HasItem(ItemId.PowerCell);
             bool hasMod = inventory != null && inventory.HasItem(ItemId.RadioModule);
+            bool hasCore = inventory != null && inventory.HasItem(ItemId.AncientSignalCore);
+            bool hasRifle = inventory != null && inventory.HasItem(ItemId.IronRidgeRifle);
             bool radioPowered = network != null && network.HasPower;
 
             if (!hasFuse)
@@ -369,6 +392,22 @@ namespace Gamora.LastSignal
             {
                 target = FindCrateTarget(ItemId.RadioModule);
                 label = "Radio Module Crate";
+            }
+            else if (!hasRifle)
+            {
+                WeaponCraftingStation bench = FindAnyObjectByType<WeaponCraftingStation>();
+                if (bench != null)
+                {
+                    target = bench.transform;
+                    label = "Iron Ridge Rifle Bench";
+                }
+            }
+            else if (!hasCore && (radio == null || !radio.IsPartsInstalled))
+            {
+                AncientSignalCorePickup core = FindAnyObjectByType<AncientSignalCorePickup>();
+                AncientTreasureChest chest = FindAnyObjectByType<AncientTreasureChest>();
+                target = core != null ? core.transform : (chest != null ? chest.transform : null);
+                label = "Dragon's Rest / Signal Relic";
             }
             else if (radio != null)
             {

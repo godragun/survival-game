@@ -74,6 +74,7 @@ namespace Gamora.LastSignal
                 bool anyOverlayOpen =
                     (NpcDialogueOverlay.Instance != null && NpcDialogueOverlay.Instance.IsOpen) ||
                     (TraderShopOverlay.Instance != null && TraderShopOverlay.Instance.IsOpen) ||
+                    (WeaponCraftingOverlay.Instance != null && WeaponCraftingOverlay.Instance.IsOpen) ||
                     (MiniGameOverlayController.Instance != null && MiniGameOverlayController.Instance.IsOpen);
                 if (!anyOverlayOpen)
                 {
@@ -83,9 +84,17 @@ namespace Gamora.LastSignal
             }
 
             if (currentState == GameState.Victory ||
-                currentState == GameState.GameOver)
+                currentState == GameState.GameOver ||
+                currentState == GameState.Cinematic)
             {
                 return;
+            }
+
+            // Guard against stuck timeScale after hitstop or menu close
+            if ((currentState == GameState.Exploring || currentState == GameState.SignalTransmitting) &&
+                hitstopCoroutine == null && Time.timeScale < 0.99f)
+            {
+                Time.timeScale = 1f;
             }
 
             if (pressedP || pressedEsc)
@@ -201,6 +210,21 @@ namespace Gamora.LastSignal
             SetState(returnState);
         }
 
+        public void EnterCinematic()
+        {
+            if (currentState == GameState.GameOver) return;
+            Time.timeScale = 1f;
+            MiniGameOverlayController.Instance?.ForceClose(silent: true);
+            SetState(GameState.Cinematic);
+        }
+
+        public void ExitCinematic(GameState nextState = GameState.Exploring)
+        {
+            if (currentState != GameState.Cinematic) return;
+            Time.timeScale = 1f;
+            SetState(nextState);
+        }
+
         public void TriggerVictory()
         {
             Time.timeScale = 1f;
@@ -215,14 +239,59 @@ namespace Gamora.LastSignal
             SetState(GameState.GameOver);
         }
 
+        public void RetryFromCheckpoint()
+        {
+            Time.timeScale = 1f;
+            MiniGameOverlayController.Instance?.ForceClose(silent: true);
+            AirplaneCrashDirector.SkipCrashOnNextReload = true;
+
+            FirstPersonPlayerController pc = FindAnyObjectByType<FirstPersonPlayerController>();
+            PlayerHealth hp = pc != null ? pc.GetComponent<PlayerHealth>() : FindAnyObjectByType<PlayerHealth>();
+            if (hp != null)
+            {
+                hp.SetHealth(hp.MaxHealth);
+            }
+
+            if (pc != null)
+            {
+                if (pc.IsInHorse && pc.MountedHorse != null) pc.MountedHorse.DismountRider();
+                if (pc.IsInBoat) pc.SetBoatRiding(false);
+
+                Vector3 targetPos = pc.LastSafePosition;
+                if (DungeonLevelManager.Instance != null && DungeonLevelManager.Instance.IsPlayerInsideDungeon)
+                {
+                    GameObject f1 = GameObject.Find("F1_EntrySpawnPoint");
+                    if (f1 != null) targetPos = f1.transform.position;
+                }
+                else if (targetPos.y < 0.35f)
+                {
+                    GameObject rsp = GameObject.Find("RespawnPoint");
+                    targetPos = rsp != null ? rsp.transform.position : new Vector3(-30f, 2.2f, -2f);
+                }
+
+                CharacterController cc = pc.GetComponent<CharacterController>();
+                if (cc != null) cc.enabled = false;
+                pc.transform.position = targetPos + Vector3.up * 0.25f;
+                if (cc != null) cc.enabled = true;
+
+                SurvivalSwordController sword = pc.GetComponentInChildren<SurvivalSwordController>(true);
+                sword?.SetSuppressedByRifle(false);
+            }
+
+            SetState(GameState.Exploring);
+            ApplyCursorForState(GameState.Exploring);
+            FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage("Respawned at last safe checkpoint — progress preserved!", 2.5f);
+        }
+
         /// <summary>
-        /// Fully offline restart: reloads the gameplay scene and resets time scale.
-        /// Wire this to a Replay / Retry UI button.
+        /// Fully offline restart: reloads the gameplay scene and resets time scale without re-running the crash intro.
+        /// Wire this to a Replay / Full Reset UI button.
         /// </summary>
         public void RestartGame()
         {
             Time.timeScale = 1f;
             MiniGameOverlayController.Instance?.ForceClose(silent: true);
+            AirplaneCrashDirector.SkipCrashOnNextReload = true;
             Cursor.visible = true;
             Cursor.lockState = CursorLockMode.None;
             OnStateChanged = null;

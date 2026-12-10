@@ -57,9 +57,9 @@ namespace Gamora.LastSignal
                 return;
             }
 
-            if (playerInside && playerTransform != null && playerTransform.position.y > -0.15f)
+            if (playerInside && playerTransform != null && IsSafelyOutOfDeepWater(playerTransform))
             {
-                // Player climbed out onto shore or jumped above water
+                // Player climbed onto shore, dock, or boat
                 SetSubmerged(false);
             }
 
@@ -118,8 +118,34 @@ namespace Gamora.LastSignal
             }
 
             playerTransform = other.GetComponentInParent<FirstPersonPlayerController>()?.transform ?? other.transform;
-            bool under = playerTransform.position.y <= -0.15f;
+            bool under = !IsSafelyOutOfDeepWater(playerTransform);
             SetSubmerged(under);
+        }
+
+        private static bool IsSafelyOutOfDeepWater(Transform pt)
+        {
+            if (pt == null) return true;
+            if (DungeonLevelManager.Instance != null && DungeonLevelManager.Instance.IsPlayerInsideDungeon) return true;
+            FirstPersonPlayerController pc = pt.GetComponent<FirstPersonPlayerController>();
+            if (pc != null && pc.IsInBoat) return true;
+
+            if (pt.position.y > 0.35f) return true;
+            if (pt.position.y > -0.15f)
+            {
+                Terrain t = Terrain.activeTerrain;
+                if (t != null && (t.SampleHeight(pt.position) + t.transform.position.y) >= -0.45f)
+                {
+                    return true;
+                }
+                if (Physics.Raycast(pt.position + Vector3.up * 0.25f, Vector3.down, out RaycastHit hit, 1.35f, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    if (!(hit.collider is TerrainCollider) && hit.collider.GetComponentInParent<FirstPersonPlayerController>() == null)
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
 
         private void OnTriggerExit(Collider other)

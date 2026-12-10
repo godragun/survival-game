@@ -223,6 +223,16 @@ namespace Gamora.LastSignal.EditorTools
             float mtnHeight = (mtnPeakMain + mtnPeakWest + mtnPeakNorth) * (1f - caveMouthFlat * 0.88f) * (1f - meadowFlat);
             h = Mathf.Max(h, huntBase + mtnHeight * huntMask);
 
+            // 10) Satellite Archipelago Island D — Dragon's Rest Island (+112, +112)
+            float dragonDist = EllipticalDistance(x, z, 112f, 112f, 44f, 42f);
+            float dragonMask = SmoothFalloff(dragonDist, 0.72f, 1.02f);
+            float dragonBase = Mathf.Lerp(-2.8f, 3.1f, dragonMask);
+            float dragonPeakMain = 14.5f * Mathf.Exp(-((x - 130f) * (x - 130f) + (z - 130f) * (z - 130f)) / 195f);
+            float dragonPeakSide = 9.5f * Mathf.Exp(-((x - 102f) * (x - 102f) + (z - 136f) * (z - 136f)) / 150f);
+            float dragonCourtFlat = SmoothFalloff(Vector2.Distance(new Vector2(x, z), new Vector2(108f, 108f)), 11f, 18f);
+            float dragonMtn = (dragonPeakMain + dragonPeakSide) * (1f - dragonCourtFlat * 0.85f);
+            h = Mathf.Max(h, dragonBase + dragonMtn * dragonMask);
+
             return h;
         }
 

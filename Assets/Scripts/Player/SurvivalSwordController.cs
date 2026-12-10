@@ -5,6 +5,12 @@ using UnityEngine.InputSystem;
 
 namespace Gamora.LastSignal
 {
+    public enum EquippedTool
+    {
+        Sword = 0,
+        Pickaxe = 1
+    }
+
     public enum SwordFightingStyle
     {
         Duelist = 0,   // Balanced 3-hit combo (Forehand / Backhand / Overhead)
@@ -13,8 +19,9 @@ namespace Gamora.LastSignal
     }
 
     /// <summary>
-    /// First-person Survival Sword controller with 3 selectable Fighting Styles ([Q] or [1/2/3]),
-    /// glowing 3D slash arcs, [Left-Click] combos, [Right-Click] Power Thrust, and [G] Throw/Recall.
+    /// First-person Survival Sword & Miner's Pickaxe controller with tool switching ([X]/[4]/Scroll),
+    /// 3 selectable Sword Fighting Styles ([Q] or [1/2/3]), glowing 3D slash arcs,
+    /// [Left-Click] combos/mining, [Right-Click] Power Thrust, and [G] Throw/Recall.
     /// </summary>
     public class SurvivalSwordController : MonoBehaviour
     {
@@ -22,6 +29,7 @@ namespace Gamora.LastSignal
         [SerializeField] private Transform swordPivot;
         [SerializeField] private PlayerInteractor interactor;
         [SerializeField] private GameObject swordVisualRoot;
+        [SerializeField] private GameObject pickaxeVisualRoot;
 
         [Header("Swing & Drop")]
         [SerializeField] private float swingCooldown = 0.30f;
@@ -48,9 +56,22 @@ namespace Gamora.LastSignal
         private float throwWindup;
         private bool throwPending;
         private SwordFightingStyle currentStyle = SwordFightingStyle.Duelist;
+        private EquippedTool activeTool = EquippedTool.Sword;
+        private bool suppressedByRifle;
+        private FirstPersonPlayerController cachedPlayer;
+        private ObjectiveTracker cachedTracker;
+
+        public void SetSuppressedByRifle(bool suppressed)
+        {
+            suppressedByRifle = suppressed;
+            if (suppressed) swingActive = false;
+            RefreshVisibility();
+        }
 
         public bool HasSword => hasSword;
         public bool HasPickaxe { get; private set; }
+        public EquippedTool ActiveTool => activeTool;
+        public bool IsPickaxeEquipped => HasPickaxe && activeTool == EquippedTool.Pickaxe;
         public bool IsSwinging => swingActive;
         public float DamageMultiplier { get; private set; } = 1f;
         public SwordFightingStyle CurrentStyle => currentStyle;
@@ -58,16 +79,50 @@ namespace Gamora.LastSignal
         public void UnlockPickaxe()
         {
             HasPickaxe = true;
+            EnsurePickaxeVisual();
+            SwitchToTool(EquippedTool.Pickaxe, silent: true);
             ProceduralSfx.PlayAtPoint("upgrade", transform.position, 0.8f);
             ProceduralVfxFactory.SpawnPickupSparkle(transform.position + transform.forward * 0.7f, new Color(1f, 0.82f, 0.25f, 0.95f));
         }
 
-        public string StyleDisplayLabel => currentStyle switch
+        public void SwitchToTool(EquippedTool tool, bool silent = false)
         {
-            SwordFightingStyle.Berserker => "STYLE: BERSERKER [2] (Heavy Cleave)",
-            SwordFightingStyle.Viper => "STYLE: VIPER [3] (Rapid Thrust)",
-            _ => "STYLE: DUELIST [1] (3-Hit Combo)"
-        };
+            if (tool == EquippedTool.Pickaxe && !HasPickaxe) return;
+            if (tool == EquippedTool.Sword && !hasSword && thrownSword == null) return;
+
+            activeTool = tool;
+            if (tool == EquippedTool.Pickaxe)
+            {
+                EnsurePickaxeVisual();
+            }
+
+            nextComboStep = 0;
+            swingActive = false;
+            equipBlend = 0f;
+            equipTweening = true;
+            RefreshVisibility();
+
+            if (!silent)
+            {
+                ProceduralSfx.PlayAtPoint("minigame_tick", transform.position, 0.6f);
+                ProceduralVfxFactory.SpawnPickupSparkle(transform.position + transform.forward * 0.65f,
+                    tool == EquippedTool.Pickaxe ? new Color(0.55f, 0.85f, 1f, 0.9f) : new Color(1f, 0.82f, 0.35f, 0.9f));
+                if (cachedTracker == null) cachedTracker = FindAnyObjectByType<ObjectiveTracker>();
+                cachedTracker?.ShowTransientMessage(
+                    tool == EquippedTool.Pickaxe
+                        ? "Switched to Miner's Pickaxe (2x Mining Power!) — [X / 4 / Scroll] Sword"
+                        : "Switched to Survival Sword — [X / 4 / Scroll] Pickaxe", 2.0f);
+            }
+        }
+
+        public string StyleDisplayLabel => IsPickaxeEquipped
+            ? "TOOL: PICKAXE [X/4] (2x Mining)"
+            : currentStyle switch
+            {
+                SwordFightingStyle.Berserker => "SWORD: BERSERKER [2] (Heavy Cleave)",
+                SwordFightingStyle.Viper => "SWORD: VIPER [3] (Rapid Thrust)",
+                _ => "SWORD: DUELIST [1] (3-Hit Combo)"
+            };
 
         public void UpgradeBlade(float multiplier)
         {
@@ -139,6 +194,7 @@ namespace Gamora.LastSignal
         public void EquipSword()
         {
             hasSword = true;
+            activeTool = EquippedTool.Sword;
             thrownSword = null;
             equipBlend = 0f;
             equipTweening = true;
@@ -283,36 +339,39 @@ namespace Gamora.LastSignal
                 return;
             }
 
+            if (suppressedByRifle) return;
+
             if (Cursor.lockState == CursorLockMode.Locked)
             {
                 HandleStyleSwitchInput();
 
                 if (ReadThrowPressed())
                 {
-                    if (hasSword)
+                    if (activeTool == EquippedTool.Sword && hasSword)
                     {
                         ThrowSword();
                         return;
                     }
 
-                    if (thrownSword != null)
+                    if (!hasSword && thrownSword != null)
                     {
                         RecallSword();
                         return;
                     }
                 }
 
-                if (hasSword && ReadPowerStrikePressed() && cooldownTimer <= 0f && powerStrikeCooldown <= 0f)
+                bool canUseHeldTool = IsPickaxeEquipped || (activeTool == EquippedTool.Sword && hasSword);
+                if (canUseHeldTool && !IsPickaxeEquipped && ReadPowerStrikePressed() && cooldownTimer <= 0f && powerStrikeCooldown <= 0f)
                 {
                     TriggerPowerStrike();
                 }
-                else if (hasSword && ReadSwingPressed() && cooldownTimer <= 0f)
+                else if (canUseHeldTool && ReadSwingPressed() && cooldownTimer <= 0f)
                 {
                     TriggerSwing();
                 }
             }
 
-            if (hasSword)
+            if (IsPickaxeEquipped || (activeTool == EquippedTool.Sword && hasSword))
             {
                 AnimateSword();
             }
@@ -320,6 +379,40 @@ namespace Gamora.LastSignal
 
         private void HandleStyleSwitchInput()
         {
+            if (HasPickaxe)
+            {
+                bool togglePickSword = false;
+                bool selectPickaxe = false;
+                bool scrollSwitch = false;
+#if ENABLE_INPUT_SYSTEM
+                if (Keyboard.current != null)
+                {
+                    if (Keyboard.current.xKey.wasPressedThisFrame) togglePickSword = true;
+                    if (Keyboard.current.digit4Key.wasPressedThisFrame) selectPickaxe = true;
+                }
+                if (Mouse.current != null && Mathf.Abs(Mouse.current.scroll.ReadValue().y) > 0.05f)
+                {
+                    scrollSwitch = true;
+                }
+#endif
+                if (Input.GetKeyDown(KeyCode.X)) togglePickSword = true;
+                if (Input.GetKeyDown(KeyCode.Alpha4)) selectPickaxe = true;
+                if (Mathf.Abs(Input.mouseScrollDelta.y) > 0.05f) scrollSwitch = true;
+
+                if (selectPickaxe)
+                {
+                    if (activeTool != EquippedTool.Pickaxe) SwitchToTool(EquippedTool.Pickaxe);
+                    return;
+                }
+                if (togglePickSword || scrollSwitch)
+                {
+                    EquippedTool next = activeTool == EquippedTool.Pickaxe ? EquippedTool.Sword : EquippedTool.Pickaxe;
+                    if (next == EquippedTool.Sword && !hasSword && thrownSword == null) next = EquippedTool.Pickaxe;
+                    if (next != activeTool) SwitchToTool(next);
+                    return;
+                }
+            }
+
             SwordFightingStyle? target = null;
 #if ENABLE_INPUT_SYSTEM
             if (Keyboard.current != null)
@@ -338,47 +431,86 @@ namespace Gamora.LastSignal
                 else if (Input.GetKeyDown(KeyCode.Alpha3)) target = SwordFightingStyle.Viper;
             }
 
-            if (target.HasValue && target.Value != currentStyle)
+            if (target.HasValue)
             {
-                currentStyle = target.Value;
-                nextComboStep = 0;
-                ProceduralSfx.PlayAtPoint("minigame_tick", transform.position, 0.55f);
-                FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage($"Combat Stance: {StyleDisplayLabel}", 2.0f);
+                if (activeTool != EquippedTool.Sword && hasSword)
+                {
+                    activeTool = EquippedTool.Sword;
+                    RefreshVisibility();
+                    equipBlend = 0f;
+                    equipTweening = true;
+                }
+
+                if (target.Value != currentStyle)
+                {
+                    currentStyle = target.Value;
+                    nextComboStep = 0;
+                    ProceduralSfx.PlayAtPoint("minigame_tick", transform.position, 0.55f);
+                    if (cachedTracker == null) cachedTracker = FindAnyObjectByType<ObjectiveTracker>();
+                    cachedTracker?.ShowTransientMessage($"Combat Stance: {StyleDisplayLabel}", 2.0f);
+                }
             }
         }
 
         public void TriggerSwing()
         {
-            if (!hasSword) return;
-            swingMoveType = nextComboStep;
-            nextComboStep = (nextComboStep + 1) % 3;
-            comboResetTimer = 1.05f;
+            bool usingPickaxe = IsPickaxeEquipped;
+            if (!usingPickaxe && !hasSword) return;
 
-            bool isFinisher = swingMoveType == 2;
-            if (currentStyle == SwordFightingStyle.Berserker)
+            if (cachedPlayer == null) cachedPlayer = FindAnyObjectByType<FirstPersonPlayerController>();
+            if (cachedPlayer != null && !cachedPlayer.TryConsumeStamina(usingPickaxe ? 0.03f : 0.045f))
             {
-                swingDuration = isFinisher ? 0.36f : 0.30f;
-                cooldownTimer = isFinisher ? 0.44f : 0.36f;
+                if (cachedTracker == null) cachedTracker = FindAnyObjectByType<ObjectiveTracker>();
+                cachedTracker?.ShowTransientMessage("Low Stamina (MP)! Catch your breath...", 1.2f);
+                return;
             }
-            else if (currentStyle == SwordFightingStyle.Viper)
+
+            if (usingPickaxe)
             {
-                swingDuration = isFinisher ? 0.22f : 0.17f;
-                cooldownTimer = isFinisher ? 0.25f : 0.18f;
+                swingMoveType = 2; // Crisp mining overhead chop
+                swingDuration = 0.23f;
+                cooldownTimer = 0.27f;
             }
             else
             {
-                swingDuration = isFinisher ? 0.30f : 0.23f;
-                cooldownTimer = isFinisher ? 0.38f : 0.28f;
+                swingMoveType = nextComboStep;
+                nextComboStep = (nextComboStep + 1) % 3;
+                comboResetTimer = 1.05f;
+
+                bool isFinisher = swingMoveType == 2;
+                if (currentStyle == SwordFightingStyle.Berserker)
+                {
+                    swingDuration = isFinisher ? 0.36f : 0.30f;
+                    cooldownTimer = isFinisher ? 0.44f : 0.36f;
+                }
+                else if (currentStyle == SwordFightingStyle.Viper)
+                {
+                    swingDuration = isFinisher ? 0.22f : 0.17f;
+                    cooldownTimer = isFinisher ? 0.25f : 0.18f;
+                }
+                else
+                {
+                    swingDuration = isFinisher ? 0.30f : 0.23f;
+                    cooldownTimer = isFinisher ? 0.38f : 0.28f;
+                }
             }
 
             swingTimer = swingDuration;
             swingActive = true;
             meleeHitResolved = false;
-            if (bladeTrail != null) bladeTrail.emitting = true;
+            if (!usingPickaxe && bladeTrail != null) bladeTrail.emitting = true;
 
-            SpawnVisibleSlashVfx(isFinisher, isPowerThrust: false);
-            ProceduralSfx.PlayAtPoint("sword_swing", transform.position, isFinisher ? 0.72f : 0.52f);
-            VoiceAndEffortAudio.PlayEffortGrunt(transform.position, isFinisher ? 0.65f : 0.46f);
+            if (!usingPickaxe)
+            {
+                bool isFin = swingMoveType == 2;
+                SpawnVisibleSlashVfx(isFin, isPowerThrust: false);
+                ProceduralSfx.PlayAtPoint("sword_swing", transform.position, isFin ? 0.72f : 0.52f);
+                VoiceAndEffortAudio.PlayEffortGrunt(transform.position, isFin ? 0.65f : 0.46f);
+            }
+            else
+            {
+                ProceduralSfx.PlayAtPoint("sword_swing", transform.position, 0.46f);
+            }
         }
 
         public void TriggerPowerStrike()
@@ -455,21 +587,33 @@ namespace Gamora.LastSignal
             Vector3 forward = cam.transform.forward;
             bool isPower = swingMoveType == 3;
             bool isFinisher = swingMoveType == 2 || isPower;
-            float styleDmgMul = currentStyle switch
+            float styleDmgMul = IsPickaxeEquipped ? 0.65f : currentStyle switch
             {
                 SwordFightingStyle.Berserker => 1.32f,
                 SwordFightingStyle.Viper => 0.88f,
                 _ => 1.0f
             };
-            float dmg = (swingMoveType switch
+            float dmg = (IsPickaxeEquipped ? swordDamage : (swingMoveType switch
             {
                 1 => swordDamage * 1.2f,  // Backhand
                 2 => swordDamage * 1.75f, // Overhead Finisher
                 3 => swordDamage * 1.50f, // Power Thrust (AoE cone)
                 _ => swordDamage          // Forehand
-            }) * DamageMultiplier * styleDmgMul;
-            float styleReachBonus = currentStyle == SwordFightingStyle.Viper ? 0.95f : (currentStyle == SwordFightingStyle.Berserker ? 0.40f : 0f);
+            })) * DamageMultiplier * styleDmgMul;
+            float styleReachBonus = (!IsPickaxeEquipped && currentStyle == SwordFightingStyle.Viper)
+                ? 0.95f
+                : ((!IsPickaxeEquipped && currentStyle == SwordFightingStyle.Berserker) ? 0.40f : 0f);
             float reach = (isPower ? meleeHitRange + 0.75f : (swingMoveType == 2 ? meleeHitRange + 0.25f : meleeHitRange)) + styleReachBonus;
+
+            if (IsPickaxeEquipped && Physics.Raycast(origin, forward, out RaycastHit directOreHit, reach + 1.5f, ~0, QueryTriggerInteraction.Collide))
+            {
+                IronOreNode directOre = directOreHit.collider.GetComponentInParent<IronOreNode>();
+                if (directOre != null && interactor != null && directOre.CanInteract(interactor))
+                {
+                    directOre.Interact(interactor);
+                    return;
+                }
+            }
 
             var hitZombies = new System.Collections.Generic.List<ZombieEnemy>();
             Collider[] nearCols = Physics.OverlapSphere(origin + forward * 1.15f, (isPower || currentStyle == SwordFightingStyle.Berserker) ? 1.55f : 1.05f, ~0, QueryTriggerInteraction.Ignore);
@@ -524,17 +668,32 @@ namespace Gamora.LastSignal
                 return;
             }
 
-            // Huntable wildlife hit detection
+            // Huntable wildlife & Dragon hit detection
             var hitAnimals = new System.Collections.Generic.List<WildAnimalAI>();
+            DragonController hitDragon = null;
             for (int i = 0; i < nearCols.Length; i++)
             {
                 WildAnimalAI animal = nearCols[i].GetComponentInParent<WildAnimalAI>();
                 if (animal != null && !animal.IsDead && !animal.IsTamed && !hitAnimals.Contains(animal)) hitAnimals.Add(animal);
+                if (hitDragon == null) hitDragon = nearCols[i].GetComponentInParent<DragonController>();
             }
             for (int i = 0; i < hits.Length; i++)
             {
                 WildAnimalAI animal = hits[i].collider.GetComponentInParent<WildAnimalAI>();
                 if (animal != null && !animal.IsDead && !animal.IsTamed && !hitAnimals.Contains(animal)) hitAnimals.Add(animal);
+                if (hitDragon == null) hitDragon = hits[i].collider.GetComponentInParent<DragonController>();
+            }
+            if (hitDragon != null && !hitDragon.IsDefeated)
+            {
+                float dragonDmg = IsPickaxeEquipped ? 15f : (isFinisher ? 32f : 25f);
+                hitDragon.TakeMeleeDamage(dragonDmg, origin, IsPickaxeEquipped);
+                FindAnyObjectByType<GameHUD>()?.TriggerHitmarker(isKill: hitDragon.IsDefeated);
+                FindAnyObjectByType<FirstPersonPlayerController>()?.AddCameraImpulse(-1.4f, Random.Range(-0.7f, 0.7f), 0.7f);
+                return;
+            }
+            if (DungeonLevelManager.Instance != null && DungeonLevelManager.Instance.IsPlayerInsideDungeon)
+            {
+                FindAnyObjectByType<DragonAwarenessSystem>()?.ReportNoise(origin, 0.24f);
             }
             if (hitAnimals.Count > 0)
             {
@@ -564,15 +723,22 @@ namespace Gamora.LastSignal
                     return;
                 }
 
+                WoodenCrateInteractable crate = envHit.collider.GetComponentInParent<WoodenCrateInteractable>();
+                if (crate != null && interactor != null && crate.CanInteract(interactor))
+                {
+                    crate.TakeWeaponDamage(IsPickaxeEquipped || isPower ? 2 : 1, interactor);
+                    return;
+                }
+
+                AncientTreasureChest chest = envHit.collider.GetComponentInParent<AncientTreasureChest>();
+                if (chest != null && interactor != null && chest.CanInteract(interactor))
+                {
+                    chest.ApplyChestDamage(IsPickaxeEquipped || isPower ? 2 : 1, interactor);
+                    return;
+                }
+
                 if (isPower)
                 {
-                    WoodenCrateInteractable crate = envHit.collider.GetComponentInParent<WoodenCrateInteractable>();
-                    if (crate != null && interactor != null && crate.CanInteract(interactor))
-                    {
-                        crate.Interact(interactor);
-                        return;
-                    }
-
                     ChoppableTree tree = envHit.collider.GetComponentInParent<ChoppableTree>();
                     if (tree != null && interactor != null && tree.CanInteract(interactor))
                     {
@@ -595,13 +761,42 @@ namespace Gamora.LastSignal
             }
         }
 
+        private void EnsurePickaxeVisual()
+        {
+            if (pickaxeVisualRoot != null || swordPivot == null) return;
+            Transform existing = swordPivot.Find("MinerPickaxeModel");
+            if (existing != null)
+            {
+                pickaxeVisualRoot = existing.gameObject;
+                return;
+            }
+            pickaxeVisualRoot = SwordMeshFactory.BuildPickaxeVisualHierarchy(swordPivot, "MinerPickaxeModel");
+            if (pickaxeVisualRoot != null)
+            {
+                pickaxeVisualRoot.transform.localPosition = new Vector3(0.02f, -0.05f, 0.04f);
+                pickaxeVisualRoot.transform.localRotation = Quaternion.Euler(8f, -10f, 0f);
+            }
+        }
+
         private void RefreshVisibility()
         {
+            if (HasPickaxe && pickaxeVisualRoot == null && swordPivot != null)
+            {
+                EnsurePickaxeVisual();
+            }
+
+            bool showSword = !suppressedByRifle && hasSword && activeTool == EquippedTool.Sword;
+            bool showPickaxe = !suppressedByRifle && HasPickaxe && activeTool == EquippedTool.Pickaxe;
+
             if (swordVisualRoot != null)
             {
-                swordVisualRoot.SetActive(hasSword);
+                swordVisualRoot.SetActive(showSword);
             }
-            if (bladeTrail != null && !hasSword)
+            if (pickaxeVisualRoot != null)
+            {
+                pickaxeVisualRoot.SetActive(showPickaxe);
+            }
+            if (bladeTrail != null && !showSword)
             {
                 bladeTrail.emitting = false;
             }

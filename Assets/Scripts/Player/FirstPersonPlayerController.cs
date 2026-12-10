@@ -71,16 +71,48 @@ namespace Gamora.LastSignal
         private float cameraBaseLocalY;
         private Vector3 bobOffset;
         private bool inBoat;
+        private bool inHorse;
+        private WildAnimalAI mountedHorse;
         private float strafeTilt;
         private bool wasInWater;
         private float waterRippleTimer;
         private float sprintDustTimer;
+        private DragonAwarenessSystem cachedDragonAwareness;
+        private float nextAwarenessLookupTime;
+        private PlayerHealth cachedHealth;
+        private Vector2 smoothedLook;
+        private float crouchOffsetY;
+        private bool crouching;
 
         public bool IsCursorLocked => cursorLocked;
         public bool HasSafeGround => hasSafeGround;
         public Vector3 LastSafePosition => lastSafePosition;
         public float Stamina01 => stamina01;
         public bool IsInBoat => inBoat;
+        public bool IsInHorse => inHorse;
+        public bool IsCrouching => crouching;
+        public WildAnimalAI MountedHorse => mountedHorse;
+        public bool IsDead => cachedHealth != null && cachedHealth.IsDead;
+
+        public void SetLookAngles(float yawDegrees, float pitchDegrees)
+        {
+            transform.rotation = Quaternion.Euler(0f, yawDegrees, 0f);
+            pitch = Mathf.Clamp(pitchDegrees, minPitch, maxPitch);
+            if (cameraPivot != null)
+            {
+                cameraPivot.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+            }
+        }
+
+        private DragonAwarenessSystem GetDragonAwarenessCached()
+        {
+            if (cachedDragonAwareness == null && Time.unscaledTime >= nextAwarenessLookupTime)
+            {
+                nextAwarenessLookupTime = Time.unscaledTime + 1.0f;
+                cachedDragonAwareness = FindAnyObjectByType<DragonAwarenessSystem>();
+            }
+            return cachedDragonAwareness;
+        }
 
         public bool TryConsumeStamina(float amount01)
         {
@@ -113,6 +145,17 @@ namespace Gamora.LastSignal
         public void SetBoatRiding(bool riding)
         {
             inBoat = riding;
+            if (riding)
+            {
+                velocity = Vector3.zero;
+                currentHorizontalVel = Vector3.zero;
+            }
+        }
+
+        public void SetHorseRiding(bool riding, WildAnimalAI horse = null)
+        {
+            inHorse = riding;
+            mountedHorse = riding ? horse : null;
             if (riding)
             {
                 velocity = Vector3.zero;
@@ -153,10 +196,22 @@ namespace Gamora.LastSignal
             lastSafePosition = transform.position;
             hasSafeGround = true;
 
-            if (GetComponent<PlayerHealth>() == null)
+            cachedHealth = GetComponent<PlayerHealth>() ?? gameObject.AddComponent<PlayerHealth>();
+            if (GetComponent<FirearmController>() == null)
             {
-                gameObject.AddComponent<PlayerHealth>();
+                gameObject.AddComponent<FirearmController>();
             }
+            if (GetComponent<FishingRodController>() == null)
+            {
+                gameObject.AddComponent<FishingRodController>();
+            }
+            if (Application.targetFrameRate <= 0 || Application.targetFrameRate < 60)
+            {
+                Application.targetFrameRate = 120;
+            }
+            Time.fixedDeltaTime = 1f / 60f;
+            CampaignStoryManager.EnsureInScene();
+            CampaignSaveManager.EnsureInScene();
 
             if (playerCamera != null)
             {
@@ -179,8 +234,14 @@ namespace Gamora.LastSignal
                     flashlight.range = 28f;
                     flashlight.spotAngle = 52f;
                     flashlight.intensity = 5.5f;
+                    flashlight.shadows = LightShadows.None;
                     flashlight.enabled = false;
                 }
+            }
+
+            if (QualitySettings.shadowDistance > 85f)
+            {
+                QualitySettings.shadowDistance = 85f;
             }
 
             stepAudio = GetComponent<AudioSource>();
@@ -208,7 +269,7 @@ namespace Gamora.LastSignal
         private void Start()
         {
             Time.timeScale = 1f;
-            if (GameStateManager.Instance != null)
+            if (GameStateManager.Instance != null && GameStateManager.Instance.CurrentState != GameState.Cinematic)
             {
                 GameStateManager.Instance.SetState(GameState.Exploring);
             }
@@ -245,7 +306,7 @@ namespace Gamora.LastSignal
                 Look();
             }
 
-            if (!inBoat)
+            if (!inBoat && !inHorse)
             {
                 Move();
                 TrackSafeGround();
@@ -259,12 +320,13 @@ namespace Gamora.LastSignal
         {
             if (playerCamera == null) return;
 
-            bool sprinting = ReadSprint() && currentHorizontalVel.magnitude > 0.6f && stamina01 > 0.01f && !sprintExhausted;
-            float targetFov = inBoat ? baseFov + 5f : (sprinting ? sprintFov : baseFov);
+            bool sprinting = !inHorse && ReadSprint() && currentHorizontalVel.magnitude > 0.6f && stamina01 > 0.01f && !sprintExhausted;
+            bool horseGallop = inHorse && mountedHorse != null && mountedHorse.IsGalloping;
+            float targetFov = inBoat ? baseFov + 5f : ((sprinting || horseGallop) ? sprintFov : baseFov);
             playerCamera.fieldOfView = Mathf.Lerp(playerCamera.fieldOfView, targetFov, Time.deltaTime * fovLerpSpeed);
 
             float targetTilt = 0f;
-            if (!inBoat)
+            if (!inBoat && !inHorse)
             {
                 Vector2 moveIn = ReadMoveInput();
                 targetTilt = -moveIn.x * (sprinting ? 1.85f : 1.15f);
@@ -272,9 +334,11 @@ namespace Gamora.LastSignal
             strafeTilt = Mathf.Lerp(strafeTilt, targetTilt, Time.deltaTime * 9.5f);
 
             landDip = Mathf.MoveTowards(landDip, 0f, landDipRecover * Time.deltaTime);
+            float targetCrouchY = (!inBoat && !inHorse && crouching) ? -0.52f : 0f;
+            crouchOffsetY = Mathf.Lerp(crouchOffsetY, targetCrouchY, Time.deltaTime * 11f);
             Vector3 local = bobOffset;
-            local.y += cameraBaseLocalY - landDip;
-            playerCamera.transform.localPosition = Vector3.Lerp(playerCamera.transform.localPosition, local, Time.deltaTime * 14f);
+            local.y += cameraBaseLocalY - landDip + crouchOffsetY;
+            playerCamera.transform.localPosition = Vector3.Lerp(playerCamera.transform.localPosition, local, Time.deltaTime * 16f);
         }
 
         private void HandleFlashlightToggle()
@@ -376,9 +440,10 @@ namespace Gamora.LastSignal
                 my = Input.GetAxisRaw("Mouse Y") * mouseSensitivity * 10f;
             }
 
-            // Soft look damping for buttery camera without input lag feel
-            transform.Rotate(0f, mx, 0f, Space.Self);
-            pitch = Mathf.Clamp(pitch - my, minPitch, maxPitch);
+            // Ultra-smooth sub-frame look filter without perceptible input lag
+            smoothedLook = Vector2.Lerp(smoothedLook, new Vector2(mx, my), Mathf.Clamp01(Time.unscaledDeltaTime * 42f));
+            transform.Rotate(0f, smoothedLook.x, 0f, Space.Self);
+            pitch = Mathf.Clamp(pitch - smoothedLook.y, minPitch, maxPitch);
 
             if (cameraRecoil.sqrMagnitude > 0.0001f)
             {
@@ -459,7 +524,8 @@ namespace Gamora.LastSignal
             }
 
             Vector2 moveInput = ReadMoveInput();
-            bool wantSprint = ReadSprint() && !inWater && moveInput.sqrMagnitude > 0.05f;
+            crouching = !inWater && ReadCrouch();
+            bool wantSprint = !crouching && ReadSprint() && !inWater && moveInput.sqrMagnitude > 0.05f;
             if (sprintExhausted && stamina01 >= 0.25f)
             {
                 sprintExhausted = false;
@@ -474,12 +540,21 @@ namespace Gamora.LastSignal
                     sprintExhausted = true;
                 }
             }
+            else if (inWater && (moveInput.sqrMagnitude > 0.05f || ReadJumpHeld()))
+            {
+                // Swimming / treading water drains Stamina (MP)
+                stamina01 = Mathf.Max(0f, stamina01 - 0.16f * Time.deltaTime);
+                if (stamina01 <= 0.01f)
+                {
+                    sprintExhausted = true;
+                }
+            }
             else if (stamina01 < 1f)
             {
                 stamina01 = Mathf.Min(1f, stamina01 + staminaRecoverPerSecond * Time.deltaTime);
             }
 
-            float speed = inWater ? walkSpeed * 0.72f : (sprint ? sprintSpeed : walkSpeed);
+            float speed = inWater ? walkSpeed * 0.44f : (crouching ? walkSpeed * 0.55f : (sprint ? sprintSpeed : walkSpeed));
             Vector3 move = (transform.right * moveInput.x) + (transform.forward * moveInput.y);
             if (move.sqrMagnitude > 1f)
             {
@@ -488,7 +563,7 @@ namespace Gamora.LastSignal
 
             // Smooth horizontal acceleration & deceleration for fluid movement
             Vector3 desiredVel = move * speed;
-            float accelRate = move.sqrMagnitude > 0.01f ? (grounded || inWater ? 38f : 16f) : 32f;
+            float accelRate = move.sqrMagnitude > 0.01f ? (grounded || inWater ? 38f : 10f) : 32f;
             currentHorizontalVel = Vector3.MoveTowards(currentHorizontalVel, desiredVel, accelRate * Time.deltaTime);
 
             // Soft ledge assist — nudge along walls instead of snagging on small edges
@@ -528,23 +603,57 @@ namespace Gamora.LastSignal
 
             if (inWater)
             {
-                if (jumpBufferTimer > 0f || ReadJumpHeld())
+                // Prevent dolphin-jumping across ocean between islands:
+                // Only tread near water surface (y <= -0.18) while costing stamina; climb out only onto shallow shore/docks.
+                bool nearShoreOrDock = false;
+                Terrain activeT = Terrain.activeTerrain;
+                if (activeT != null)
                 {
-                    velocity.y = 4.6f;
+                    float groundH = activeT.SampleHeight(transform.position) + activeT.transform.position.y;
+                    if (groundH >= -0.55f) nearShoreOrDock = true;
+                }
+                if (!nearShoreOrDock && Physics.Raycast(transform.position + Vector3.up * 0.25f, Vector3.down, out RaycastHit dockHit, 1.35f, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    if (!(dockHit.collider is TerrainCollider)) nearShoreOrDock = true;
+                }
+
+                if ((jumpBufferTimer > 0f || ReadJumpHeld()) && stamina01 > 0.04f)
+                {
+                    if (nearShoreOrDock)
+                    {
+                        velocity.y = 4.0f;
+                    }
+                    else
+                    {
+                        velocity.y = transform.position.y < -0.22f ? 1.5f : -0.1f;
+                    }
                     jumpBufferTimer = 0f;
                 }
                 else
                 {
-                    velocity.y = Mathf.MoveTowards(velocity.y, -0.6f, 12f * Time.deltaTime);
+                    velocity.y = Mathf.MoveTowards(velocity.y, -1.15f, 10f * Time.deltaTime);
                 }
             }
             else
             {
                 if (jumpBufferTimer > 0f && coyoteTimer > 0f)
                 {
-                    velocity.y = Mathf.Sqrt(jumpHeight * -2f * gravity);
-                    jumpBufferTimer = 0f;
-                    coyoteTimer = 0f;
+                    if (!sprintExhausted && TryConsumeStamina(0.16f))
+                    {
+                        velocity.y = Mathf.Sqrt(jumpHeight * -2f * gravity);
+                        jumpBufferTimer = 0f;
+                        coyoteTimer = 0f;
+                        ProceduralVfxFactory.SpawnFootstepDust(transform.position, heavy: false);
+                        if (DungeonLevelManager.Instance != null && DungeonLevelManager.Instance.IsPlayerInsideDungeon)
+                        {
+                            GetDragonAwarenessCached()?.ReportNoise(transform.position, 0.18f);
+                        }
+                    }
+                    else
+                    {
+                        jumpBufferTimer = 0f;
+                        FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage("Low Stamina / MP — cannot jump!", 1.3f);
+                    }
                 }
 
                 velocity.y += gravity * Time.deltaTime;
@@ -552,18 +661,27 @@ namespace Gamora.LastSignal
 
             characterController.Move(velocity * Time.deltaTime);
 
-            if (grounded && move.sqrMagnitude > 0.05f && footstepClips != null && footstepClips.Length > 0)
+            if (grounded && move.sqrMagnitude > 0.05f)
             {
-                stepTimer -= Time.deltaTime;
-                if (stepTimer <= 0f)
+                if (DungeonLevelManager.Instance != null && DungeonLevelManager.Instance.IsPlayerInsideDungeon)
                 {
-                    stepTimer = sprint ? sprintStepInterval : walkStepInterval;
-                    AudioClip clip = footstepClips[stepIndex % footstepClips.Length];
-                    stepIndex++;
-                    if (clip != null && stepAudio != null)
+                    float rate = crouching ? 0.008f : (sprint ? 0.28f : 0.035f);
+                    GetDragonAwarenessCached()?.ReportNoise(transform.position, rate * Time.deltaTime);
+                }
+
+                if (footstepClips != null && footstepClips.Length > 0)
+                {
+                    stepTimer -= Time.deltaTime;
+                    if (stepTimer <= 0f)
                     {
-                        stepAudio.pitch = Random.Range(0.94f, 1.06f);
-                        stepAudio.PlayOneShot(clip, sprint ? 0.38f : 0.26f);
+                        stepTimer = sprint ? sprintStepInterval : walkStepInterval;
+                        AudioClip clip = footstepClips[stepIndex % footstepClips.Length];
+                        stepIndex++;
+                        if (clip != null && stepAudio != null)
+                        {
+                            stepAudio.pitch = Random.Range(0.94f, 1.06f);
+                            stepAudio.PlayOneShot(clip, sprint ? 0.38f : 0.26f);
+                        }
                     }
                 }
             }
@@ -647,6 +765,18 @@ namespace Gamora.LastSignal
             }
 #endif
             return Input.GetKeyDown(KeyCode.Space) || Input.GetButtonDown("Jump");
+        }
+
+        private static bool ReadCrouch()
+        {
+#if ENABLE_INPUT_SYSTEM
+            if (Keyboard.current != null &&
+                (Keyboard.current.leftCtrlKey.isPressed || Keyboard.current.cKey.isPressed))
+            {
+                return true;
+            }
+#endif
+            return Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C);
         }
 
         private static bool ReadJumpHeld()

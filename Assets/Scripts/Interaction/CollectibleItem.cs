@@ -187,12 +187,26 @@ namespace Gamora.LastSignal
                 case ItemId.RawFish: return "Raw Fish";
                 case ItemId.CookedFish: return "Cooked Fish";
                 case ItemId.IronOre: return "Iron Ore";
+                case ItemId.IronCoreOre: return "Iron Ore Core";
                 case ItemId.IronIngot: return "Iron Ingot";
                 case ItemId.RawMeat: return "Raw Meat";
                 case ItemId.CookedMeat: return "Cooked Meat";
                 case ItemId.LeatherPelt: return "Leather Pelt";
                 case ItemId.Coin: return "Gold Coins";
                 case ItemId.Mango: return "Mango";
+                case ItemId.ScrapMetal: return "Scrap Metal";
+                case ItemId.CobaltOre: return "Cobalt Ore";
+                case ItemId.Emerald: return "Emerald";
+                case ItemId.WeaponBarrel: return "Weapon Barrel";
+                case ItemId.TriggerAssembly: return "Trigger Assembly";
+                case ItemId.WeaponFrame: return "Weapon Frame";
+                case ItemId.IronRidgeRifle: return "Iron Ridge Dragon Slayer";
+                case ItemId.TacticalPistol: return "Tactical Sidearm Pistol";
+                case ItemId.PumpShotgun: return "Quarantine Pump Shotgun";
+                case ItemId.AssaultRifle: return "Iron Ridge Assault Rifle";
+                case ItemId.RifleAmmo: return "Firearm Ammunition";
+                case ItemId.Egg: return "Fresh Egg";
+                case ItemId.AncientSignalCore: return "Ancient Signal Rod (Relic)";
                 default: return id.ToString();
             }
         }

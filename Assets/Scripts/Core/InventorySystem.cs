@@ -73,12 +73,80 @@ namespace Gamora.LastSignal
                    id == ItemId.RawFish ||
                    id == ItemId.CookedFish ||
                    id == ItemId.IronOre ||
+                   id == ItemId.IronCoreOre ||
                    id == ItemId.IronIngot ||
                    id == ItemId.RawMeat ||
                    id == ItemId.CookedMeat ||
                    id == ItemId.LeatherPelt ||
                    id == ItemId.Coin ||
-                   id == ItemId.Mango;
+                   id == ItemId.Mango ||
+                   id == ItemId.ScrapMetal ||
+                   id == ItemId.CobaltOre ||
+                   id == ItemId.Emerald ||
+                   id == ItemId.RifleAmmo ||
+                   id == ItemId.Egg;
+        }
+
+        public static bool IsQuestProtected(ItemId id)
+        {
+            return id == ItemId.AncientSignalCore ||
+                   id == ItemId.RadioModule ||
+                   id == ItemId.PowerCell ||
+                   id == ItemId.Fuse ||
+                   id == ItemId.CableConnector ||
+                   id == ItemId.IronRidgeRifle ||
+                   id == ItemId.TacticalPistol ||
+                   id == ItemId.PumpShotgun ||
+                   id == ItemId.AssaultRifle ||
+                   id == ItemId.WeaponFrame ||
+                   id == ItemId.WeaponBarrel ||
+                   id == ItemId.TriggerAssembly;
+        }
+
+        public Dictionary<ItemId, int> CreateSnapshot()
+        {
+            return new Dictionary<ItemId, int>(itemCounts);
+        }
+
+        public void RestoreSnapshot(Dictionary<ItemId, int> snapshot, bool preserveQuestProtected = true)
+        {
+            Dictionary<ItemId, int> kept = null;
+            if (preserveQuestProtected)
+            {
+                kept = new Dictionary<ItemId, int>();
+                foreach (var kv in itemCounts)
+                {
+                    if (IsQuestProtected(kv.Key) && kv.Value > 0) kept[kv.Key] = kv.Value;
+                }
+            }
+
+            itemCounts.Clear();
+            ownedItems.Clear();
+            if (snapshot != null)
+            {
+                foreach (var kv in snapshot)
+                {
+                    if (kv.Key != ItemId.None && kv.Value > 0)
+                    {
+                        itemCounts[kv.Key] = kv.Value;
+                        ownedItems.Add(kv.Key);
+                    }
+                }
+            }
+
+            if (kept != null)
+            {
+                foreach (var kv in kept)
+                {
+                    if (!itemCounts.ContainsKey(kv.Key) || itemCounts[kv.Key] < kv.Value)
+                    {
+                        itemCounts[kv.Key] = kv.Value;
+                        ownedItems.Add(kv.Key);
+                    }
+                }
+            }
+
+            OnInventoryChanged?.Invoke();
         }
 
         public bool AddItem(ItemId id)

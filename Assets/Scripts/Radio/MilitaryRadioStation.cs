@@ -93,7 +93,24 @@ namespace Gamora.LastSignal
                 powerNetwork = FindAnyObjectByType<PowerCableNetwork>();
             }
 
+            // Require core island radio parts + Ancient Signal Rod (Last Signal Relic) from Dragon's Rest Vault
+            EnsureRequiredPart(ItemId.RadioModule);
+            EnsureRequiredPart(ItemId.PowerCell);
+            EnsureRequiredPart(ItemId.AncientSignalCore);
+            if (requiredItems != null)
+            {
+                requiredItems.Remove(ItemId.CableConnector);
+            }
+
             UpdateVisualState();
+        }
+
+        private void EnsureRequiredPart(ItemId id)
+        {
+            if (requiredItems != null && !requiredItems.Contains(id))
+            {
+                requiredItems.Add(id);
+            }
         }
 
         private void OnEnable()
@@ -253,7 +270,9 @@ namespace Gamora.LastSignal
                     }
                 }
 
-                missing.Append(". Search Wooden Crates across the island!");
+                missing.Append(missing.ToString().Contains("Ancient Signal")
+                    ? ". Slay the Last Dragon in Dragon's Rest Dungeon, open the Small Golden Treasure, and claim the Ancient Signal Rod (Last Signal Relic)!"
+                    : ". Search Wooden Crates across the island!");
                 FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage(missing.ToString(), 3.2f);
                 return;
             }
@@ -268,12 +287,13 @@ namespace Gamora.LastSignal
 
             partsInstalled = true;
             AutoBindDeskAccents();
+            SpawnInstalledRelicRodVisual();
             UpdateVisualState();
             ProceduralVfxFactory.SpawnElectricArcBurst(transform.position + Vector3.up * 1.1f);
             ProceduralSfx.PlayAtPoint("cable_connect", transform.position, 0.55f);
             FindAnyObjectByType<ObjectiveTracker>()?.NotifyRadioRepaired();
             FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage(
-                "Radio Module & Power Cell installed! Align frequency [E] to transmit.", 3.0f);
+                "Radio Module, Power Cell & Ancient Signal Rod installed! Tune frequency [E] to transmit!", 3.2f);
             Debug.Log("[MilitaryRadioStation] Parts installed.");
 
             if (autoTransmitWhenReady)
@@ -289,6 +309,8 @@ namespace Gamora.LastSignal
                 return;
             }
 
+            LighthouseBeaconRotor lighthouse = FindAnyObjectByType<LighthouseBeaconRotor>();
+            lighthouse?.SetSignalSurge(true);
             StartCoroutine(TransmitRoutine());
         }
 
@@ -355,10 +377,13 @@ namespace Gamora.LastSignal
 
             FindAnyObjectByType<ObjectiveTracker>()?.NotifyVictory();
             FindAnyObjectByType<GameHUD>()?.RefreshEndScreenStats();
-            if (GameStateManager.Instance != null)
+            RescueEndingDirector.EnsureInScene().PlayEndingSequence(transform.position, () =>
             {
-                GameStateManager.Instance.TriggerVictory();
-            }
+                if (GameStateManager.Instance != null)
+                {
+                    GameStateManager.Instance.TriggerVictory();
+                }
+            });
         }
 
         private void HandlePowerRestored()
@@ -440,6 +465,50 @@ namespace Gamora.LastSignal
                         : (IsPowered ? 0.6f : 0.15f);
                 }
             }
+        }
+
+        private void SpawnInstalledRelicRodVisual()
+        {
+            if (transform.Find("Installed_AncientSignalRod") != null) return;
+            GameObject rodRoot = new GameObject("Installed_AncientSignalRod");
+            rodRoot.transform.SetParent(transform, false);
+            rodRoot.transform.localPosition = new Vector3(0.42f, 1.12f, 0.08f);
+
+            Shader s = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            Material goldMat = new Material(s);
+            goldMat.color = new Color(1f, 0.82f, 0.18f);
+            goldMat.SetFloat("_Metallic", 0.92f);
+            goldMat.SetFloat("_Smoothness", 0.85f);
+
+            Material cyanGlow = new Material(s);
+            cyanGlow.color = new Color(0.24f, 0.92f, 1f);
+            if (cyanGlow.HasProperty("_EmissionColor"))
+            {
+                cyanGlow.EnableKeyword("_EMISSION");
+                cyanGlow.SetColor("_EmissionColor", new Color(0.20f, 0.88f, 1f) * 2.2f);
+            }
+
+            GameObject shaft = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            shaft.name = "RelicShaft";
+            shaft.transform.SetParent(rodRoot.transform, false);
+            shaft.transform.localScale = new Vector3(0.06f, 0.42f, 0.06f);
+            Collider sc = shaft.GetComponent<Collider>(); if (sc != null) Destroy(sc);
+            shaft.GetComponent<Renderer>().sharedMaterial = goldMat;
+
+            GameObject orb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            orb.name = "RelicTip";
+            orb.transform.SetParent(rodRoot.transform, false);
+            orb.transform.localPosition = new Vector3(0f, 0.44f, 0f);
+            orb.transform.localScale = Vector3.one * 0.20f;
+            Collider oc = orb.GetComponent<Collider>(); if (oc != null) Destroy(oc);
+            orb.GetComponent<Renderer>().sharedMaterial = cyanGlow;
+
+            Light gl = rodRoot.AddComponent<Light>();
+            gl.type = LightType.Point;
+            gl.color = new Color(0.32f, 0.92f, 1f);
+            gl.range = 6.5f;
+            gl.intensity = 2.6f;
+            gl.shadows = LightShadows.None;
         }
     }
 }

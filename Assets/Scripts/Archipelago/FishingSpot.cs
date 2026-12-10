@@ -71,6 +71,8 @@ namespace Gamora.LastSignal
         public void Interact(PlayerInteractor interactor)
         {
             if (!CanInteract(interactor)) return;
+            FishingRodController rod = interactor.GetComponentInParent<FishingRodController>() ?? FindAnyObjectByType<FishingRodController>();
+            rod?.PlaySpotCastAnimation(transform.position, castDuration);
             StartCoroutine(FishRoutine(interactor.Inventory));
         }
 

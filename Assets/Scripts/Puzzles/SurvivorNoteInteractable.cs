@@ -51,7 +51,7 @@ namespace Gamora.LastSignal
             ProceduralVfxFactory.SpawnPickupSparkle(transform.position + Vector3.up * 0.2f, new Color(1f, 0.88f, 0.42f, 0.95f));
             ObjectiveTracker tracker = FindAnyObjectByType<ObjectiveTracker>();
             tracker?.NotifyLogRead(noteTitle, notesReadCount, totalNotesCount);
-            tracker?.ShowTransientMessage($"[{noteTitle}] {noteText}", 6.5f);
+            CampaignStoryManager.EnsureInScene()?.NotifyLoreDiscovered(noteTitle, noteText);
         }
     }
 }

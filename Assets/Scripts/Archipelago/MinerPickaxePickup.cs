@@ -15,7 +15,7 @@ namespace Gamora.LastSignal
 
         public string InteractionPrompt => collected
             ? string.Empty
-            : "Take Miner's Pickaxe (2x Mining Speed & +1 Bonus Ore!) [E]";
+            : "Take Miner's Pickaxe (Switch Sword/Pickaxe [X / 4 / Scroll]) [E]";
 
         private void Awake()
         {
@@ -47,7 +47,7 @@ namespace Gamora.LastSignal
             ProceduralSfx.PlayAtPoint("pickup", transform.position, 0.85f);
             ProceduralVfxFactory.SpawnPickupSparkle(transform.position + Vector3.up * 0.4f, new Color(1f, 0.82f, 0.25f, 0.95f));
             FindAnyObjectByType<ObjectiveTracker>()?.ShowTransientMessage(
-                "Acquired Miner's Pickaxe! Mining speed doubled & +1 Bonus Ore on every vein!", 3.4f);
+                "Equipped Miner's Pickaxe! Press [X], [4], or Mouse Wheel to switch Sword <-> Pickaxe!", 3.6f);
 
             gameObject.SetActive(false);
         }
