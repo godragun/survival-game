@@ -1,0 +1,218 @@
+[
+ {
+  "start": 0.6,
+  "end": 7.6,
+  "scene": "Opening flight and crash",
+  "text": "Somewhere over the Pacific, a routine flight is about to become a fight for survival.",
+  "rate": -8,
+  "dur": 4.79,
+  "wav": "seg/s00.wav"
+ },
+ {
+  "start": 8.2,
+  "end": 20.0,
+  "scene": "Wake-up at the crash site and beach camp",
+  "text": "The aircraft is lost. Its lone survivor wakes beside the wreckage, stranded on a remote tropical island, with no radio, no rescue, and no way home.",
+  "rate": -8,
+  "dur": 11.15,
+  "wav": "seg/s01.wav"
+ },
+ {
+  "start": 20.8,
+  "end": 32.0,
+  "scene": "Breaking supply crates, meeting Harbor Master Nolant",
+  "text": "Scattered supply crates hold wood, medkits and scrap metal. Harbor Master Nolant reveals the truth: this island was once a military communication outpost.",
+  "rate": -4,
+  "dur": 10.59,
+  "wav": "seg/s02.wav"
+ },
+ {
+  "start": 33.0,
+  "end": 46.5,
+  "scene": "Chapter 2 - The Forgotten Grid, quarantine zone",
+  "text": "Chapter Two. The Forgotten Grid. Beyond the lagoon bridge lies a quarantine zone, abandoned after an underground experiment went terribly wrong.",
+  "rate": -8,
+  "dur": 10.49,
+  "wav": "seg/s03.wav"
+ },
+ {
+  "start": 47.0,
+  "end": 61.0,
+  "scene": "Zombie fight, medkit, cable connector",
+  "text": "The infected still roam these ruins. With a sword in hand, the survivor fights back, recovering medkits and the components needed to restore power.",
+  "rate": -8,
+  "dur": 9.86,
+  "wav": "seg/s04.wav"
+ },
+ {
+  "start": 61.5,
+  "end": 79.0,
+  "scene": "Chopping wood, generator, power cable nodes, building",
+  "text": "Wood is chopped for barricades and a lookout tower. Fuses repair the generator, and cable nodes carry its power, one relay at a time, toward the radio overlook.",
+  "rate": -8,
+  "dur": 11.1,
+  "wav": "seg/s05.wav"
+ },
+ {
+  "start": 80.0,
+  "end": 92.0,
+  "scene": "Relay voltage puzzle",
+  "text": "Each relay junction must be matched to the exact voltage. Only then does electricity flow through the forgotten grid again.",
+  "rate": -8,
+  "dur": 8.0,
+  "wav": "seg/s06.wav"
+ },
+ {
+  "start": 93.0,
+  "end": 113.0,
+  "scene": "Chapter 3 - Iron Ridge, sailing",
+  "text": "Chapter Three. Iron Ridge. Power is restored, but the radio is still missing its most important part. To survive what lies ahead, stronger weapons are needed, so the survivor sails south east toward the mining island.",
+  "rate": -8,
+  "dur": 16.31,
+  "wav": "seg/s07.wav"
+ },
+ {
+  "start": 114.0,
+  "end": 124.0,
+  "scene": "Smith Nolant contract",
+  "text": "At Iron Ridge, Smith Nolant offers a contract: bring him iron, and he will forge real weapons.",
+  "rate": -8,
+  "dur": 6.5,
+  "wav": "seg/s08.wav"
+ },
+ {
+  "start": 124.5,
+  "end": 146.0,
+  "scene": "Mining in the cave",
+  "text": "Deep inside the mine, the pickaxe breaks through rich veins of iron ore, cobalt and emerald. Every ore mined is a step toward the strength needed for the dangers ahead.",
+  "rate": -8,
+  "dur": 10.94,
+  "wav": "seg/s09.wav"
+ },
+ {
+  "start": 146.5,
+  "end": 155.0,
+  "scene": "Furnace and weapon bench",
+  "text": "The ore is smelted into iron ingots, and at the weapon bench, a rifle and ammunition are crafted.",
+  "rate": -8,
+  "dur": 6.31,
+  "wav": "seg/s10.wav"
+ },
+ {
+  "start": 155.5,
+  "end": 169.0,
+  "scene": "Sailing to the Wilds",
+  "text": "Chapter Four. The Wilds. Armed and ready, the survivor sails north west, to an island ruled by nature.",
+  "rate": -8,
+  "dur": 8.78,
+  "wav": "seg/s11.wav"
+ },
+ {
+  "start": 170.0,
+  "end": 180.0,
+  "scene": "Hunter Nolant",
+  "text": "Hunter Nolant explains that animals can feed you, carry your supplies, and help you travel farther.",
+  "rate": -8,
+  "dur": 5.88,
+  "wav": "seg/s12.wav"
+ },
+ {
+  "start": 180.5,
+  "end": 189.0,
+  "scene": "Hens and hunting",
+  "text": "Hens provide fresh eggs, and hunting provides meat and pelts for survival.",
+  "rate": -8,
+  "dur": 4.55,
+  "wav": "seg/s13.wav"
+ },
+ {
+  "start": 189.5,
+  "end": 201.0,
+  "scene": "Taming and riding the horse",
+  "text": "A wild horse is tamed with a ripe mango. Now a loyal companion, it gallops across the island and carries cargo in its saddlebags.",
+  "rate": -8,
+  "dur": 9.16,
+  "wav": "seg/s14.wav"
+ },
+ {
+  "start": 201.5,
+  "end": 215.0,
+  "scene": "Cave tiger and contracts",
+  "text": "But the wilds are dangerous. A cave tiger guards its territory, and only well prepared survivors walk away from that fight.",
+  "rate": -8,
+  "dur": 8.32,
+  "wav": "seg/s15.wav"
+ },
+ {
+  "start": 216.0,
+  "end": 241.0,
+  "scene": "Sailing to Dragon's Rest Island",
+  "text": "Chapter Five. The Decrepit Dungeon. An ancient research journal points north east, to Dragon's Rest Island. Hidden beneath it is the one thing the radio still needs: the Ancient Signal Core, guarded by a creature older than the island itself.",
+  "rate": -8,
+  "dur": 17.43,
+  "wav": "seg/s16.wav"
+ },
+ {
+  "start": 242.5,
+  "end": 272.0,
+  "scene": "Guardian creatures at the dungeon entrance",
+  "text": "Monstrous guardians defend the dungeon entrance. Each one must fall before the gate can be reached.",
+  "rate": -8,
+  "dur": 6.45,
+  "wav": "seg/s17.wav"
+ },
+ {
+  "start": 274.0,
+  "end": 303.0,
+  "scene": "Descending the dungeon, zombies",
+  "text": "Below the surface, the dungeon descends floor by floor through infected catacombs. Torchlight barely holds back the darkness, and the dead rise from every corridor.",
+  "rate": -8,
+  "dur": 10.9,
+  "wav": "seg/s18.wav"
+ },
+ {
+  "start": 303.5,
+  "end": 333.0,
+  "scene": "Locked gate, drakes, Hall of the Dead",
+  "text": "A key unlocks the catacomb gate. In the Hall of the Dead, deadly drakes and their elder lord stand in the way, but the rifle crafted at Iron Ridge proves its worth.",
+  "rate": -8,
+  "dur": 10.7,
+  "wav": "seg/s19.wav"
+ },
+ {
+  "start": 334.0,
+  "end": 350.0,
+  "scene": "Ancient Dragon Chamber",
+  "text": "Floor four. The Ancient Dragon Chamber. The final guardian awakens, enraged. Every weapon, every ingot, every preparation leads to this battle.",
+  "rate": -8,
+  "dur": 12.56,
+  "wav": "seg/s20.wav"
+ },
+ {
+  "start": 351.5,
+  "end": 367.0,
+  "scene": "Dragon slain, Golden Vault",
+  "text": "The last dragon is slain. In the golden vault, the treasure is opened, and the ancient signal relic is finally recovered.",
+  "rate": -8,
+  "dur": 8.2,
+  "wav": "seg/s21.wav"
+ },
+ {
+  "start": 367.6,
+  "end": 383.0,
+  "scene": "Military radio repair and tuning",
+  "text": "Chapter Six. The Last Signal. Back at the military overlook, the radio is repaired. Frequency and phase are carefully tuned until the signal is clear.",
+  "rate": -8,
+  "dur": 12.42,
+  "wav": "seg/s22.wav"
+ },
+ {
+  "start": 383.6,
+  "end": 402.0,
+  "scene": "Lighthouse beam, helicopter rescue, ending",
+  "text": "The lighthouse lights the sky, and the transmission reaches the outside world. After surviving the crash, uncovering the island's secrets, and defeating the ancient guardian, the final signal has been sent. The survivor is going home. This is LAST SIGNAL.",
+  "rate": -8,
+  "dur": 17.9,
+  "wav": "seg/s23.wav"
+ }
+]

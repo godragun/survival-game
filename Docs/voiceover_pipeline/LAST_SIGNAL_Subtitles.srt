@@ -1,0 +1,220 @@
+1
+00:00:00,600 --> 00:00:05,390
+Somewhere over the Pacific, a routine flight is about to become a fight for survival.
+
+2
+00:00:08,200 --> 00:00:09,804
+The aircraft is lost.
+
+3
+00:00:09,804 --> 00:00:19,350
+Its lone survivor wakes beside the wreckage, stranded on a remote tropical island, with no radio, no rescue, and no way home.
+
+4
+00:00:20,800 --> 00:00:24,884
+Scattered supply crates hold wood, medkits and scrap metal.
+
+5
+00:00:24,884 --> 00:00:31,390
+Harbor Master Nolant reveals the truth: this island was once a military communication outpost.
+
+6
+00:00:33,000 --> 00:00:33,886
+Chapter Two.
+
+7
+00:00:33,886 --> 00:00:35,290
+The Forgotten Grid.
+
+8
+00:00:35,290 --> 00:00:43,490
+Beyond the lagoon bridge lies a quarantine zone, abandoned after an underground experiment went terribly wrong.
+
+9
+00:00:47,000 --> 00:00:49,431
+The infected still roam these ruins.
+
+10
+00:00:49,431 --> 00:00:56,860
+With a sword in hand, the survivor fights back, recovering medkits and the components needed to restore power.
+
+11
+00:01:01,500 --> 00:01:05,060
+Wood is chopped for barricades and a lookout tower.
+
+12
+00:01:05,060 --> 00:01:12,600
+Fuses repair the generator, and cable nodes carry its power, one relay at a time, toward the radio overlook.
+
+13
+00:01:20,000 --> 00:01:23,738
+Each relay junction must be matched to the exact voltage.
+
+14
+00:01:23,738 --> 00:01:28,000
+Only then does electricity flow through the forgotten grid again.
+
+15
+00:01:33,000 --> 00:01:34,067
+Chapter Three.
+
+16
+00:01:34,067 --> 00:01:34,905
+Iron Ridge.
+
+17
+00:01:34,905 --> 00:01:40,545
+Power is restored, but the radio is still missing its most important part.
+
+18
+00:01:40,545 --> 00:01:49,310
+To survive what lies ahead, stronger weapons are needed, so the survivor sails south east toward the mining island.
+
+19
+00:01:54,000 --> 00:02:00,500
+At Iron Ridge, Smith Nolant offers a contract: bring him iron, and he will forge real weapons.
+
+20
+00:02:04,500 --> 00:02:10,527
+Deep inside the mine, the pickaxe breaks through rich veins of iron ore, cobalt and emerald.
+
+21
+00:02:10,527 --> 00:02:15,440
+Every ore mined is a step toward the strength needed for the dangers ahead.
+
+22
+00:02:26,500 --> 00:02:32,810
+The ore is smelted into iron ingots, and at the weapon bench, a rifle and ammunition are crafted.
+
+23
+00:02:35,500 --> 00:02:36,641
+Chapter Four.
+
+24
+00:02:36,641 --> 00:02:37,519
+The Wilds.
+
+25
+00:02:37,519 --> 00:02:44,280
+Armed and ready, the survivor sails north west, to an island ruled by nature.
+
+26
+00:02:50,000 --> 00:02:55,880
+Hunter Nolant explains that animals can feed you, carry your supplies, and help you travel farther.
+
+27
+00:03:00,500 --> 00:03:05,050
+Hens provide fresh eggs, and hunting provides meat and pelts for survival.
+
+28
+00:03:09,500 --> 00:03:12,363
+A wild horse is tamed with a ripe mango.
+
+29
+00:03:12,363 --> 00:03:18,660
+Now a loyal companion, it gallops across the island and carries cargo in its saddlebags.
+
+30
+00:03:21,500 --> 00:03:23,410
+But the wilds are dangerous.
+
+31
+00:03:23,410 --> 00:03:29,820
+A cave tiger guards its territory, and only well prepared survivors walk away from that fight.
+
+32
+00:03:36,000 --> 00:03:36,948
+Chapter Five.
+
+33
+00:03:36,948 --> 00:03:38,480
+The Decrepit Dungeon.
+
+34
+00:03:38,480 --> 00:03:43,658
+An ancient research journal points north east, to Dragon's Rest Island.
+
+35
+00:03:43,658 --> 00:03:53,430
+Hidden beneath it is the one thing the radio still needs: the Ancient Signal Core, guarded by a creature older than the island itself.
+
+36
+00:04:02,500 --> 00:04:05,659
+Monstrous guardians defend the dungeon entrance.
+
+37
+00:04:05,659 --> 00:04:08,950
+Each one must fall before the gate can be reached.
+
+38
+00:04:34,000 --> 00:04:39,483
+Below the surface, the dungeon descends floor by floor through infected catacombs.
+
+39
+00:04:39,483 --> 00:04:44,900
+Torchlight barely holds back the darkness, and the dead rise from every corridor.
+
+40
+00:05:03,500 --> 00:05:05,601
+A key unlocks the catacomb gate.
+
+41
+00:05:05,601 --> 00:05:14,200
+In the Hall of the Dead, deadly drakes and their elder lord stand in the way, but the rifle crafted at Iron Ridge proves its worth.
+
+42
+00:05:34,000 --> 00:05:34,987
+Floor four.
+
+43
+00:05:34,987 --> 00:05:37,409
+The Ancient Dragon Chamber.
+
+44
+00:05:37,409 --> 00:05:40,639
+The final guardian awakens, enraged.
+
+45
+00:05:40,639 --> 00:05:46,560
+Every weapon, every ingot, every preparation leads to this battle.
+
+46
+00:05:51,500 --> 00:05:53,208
+The last dragon is slain.
+
+47
+00:05:53,208 --> 00:05:59,700
+In the golden vault, the treasure is opened, and the ancient signal relic is finally recovered.
+
+48
+00:06:07,600 --> 00:06:08,614
+Chapter Six.
+
+49
+00:06:08,614 --> 00:06:09,966
+The Last Signal.
+
+50
+00:06:09,966 --> 00:06:14,444
+Back at the military overlook, the radio is repaired.
+
+51
+00:06:14,444 --> 00:06:20,020
+Frequency and phase are carefully tuned until the signal is clear.
+
+52
+00:06:23,600 --> 00:06:29,140
+The lighthouse lights the sky, and the transmission reaches the outside world.
+
+53
+00:06:29,140 --> 00:06:38,162
+After surviving the crash, uncovering the island's secrets, and defeating the ancient guardian, the final signal has been sent.
+
+54
+00:06:38,162 --> 00:06:40,079
+The survivor is going home.
+
+55
+00:06:40,079 --> 00:06:41,500
+This is LAST SIGNAL.
+

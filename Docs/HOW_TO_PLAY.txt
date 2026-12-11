@@ -1,0 +1,69 @@
+LAST SIGNAL — Packaged Game (Windows)
+=====================================
+Team Zeus  |  Unity 6 (6000.6.11f1) URP  |  Offline single-player
+Version: 4.0.1
+
+HOW TO LAUNCH
+-------------
+1. Unzip the packaged game ZIP completely to a local folder
+   (Do NOT run the .exe from inside the ZIP / WinRAR preview).
+2. Open the folder:  LAST_SIGNAL_Windows
+3. Double-click:     Last Signal.exe
+4. Click the Game window once so mouse look works.
+5. Play offline — no internet required.
+
+SYSTEM REQUIREMENTS (recommended)
+---------------------------------
+- Windows 10 / 11 (64-bit)
+- DirectX 11 / 12 capable GPU
+- ~2 GB free disk space after unzip
+- Keyboard + mouse
+
+CONTROLS (quick)
+----------------
+WASD / Arrows     Move
+Mouse             Look
+Space             Jump / swim up / boat boost
+Shift             Sprint / horse gallop
+Left Ctrl or C    Crouch
+E or F            Interact / board boat / mount
+LMB / RMB         Melee strike / power strike  (or shoot / ADS with guns)
+1 / 2 / 3         Sword styles
+4 or X            Sword <-> pickaxe
+5                 Dragon Slayer rifle
+6 / 7 / 8         Pistol / Shotgun / Assault
+R                 Reload
+G                 Drop / recall sword
+H / K             Medkit / eat food
+T                 Flashlight
+F                 Cast fishing rod (on water / boat)
+M                 Minimap
+F5 / F9           Quick save / load
+P or Esc          Pause
+
+OBJECTIVE
+---------
+Survive the island chain, restore power, craft weapons, clear the
+Decrepit Dungeon (infected + Four Evil Dragons), recover the Ancient
+Signal Core, repair the military radio, and send the last signal home.
+
+FOLDER CONTENTS (keep together)
+-------------------------------
+Last Signal.exe
+UnityPlayer.dll
+UnityCrashHandler64.exe
+dstorage.dll / dstoragecore.dll
+Last Signal_Data\          (required game data — do not delete)
+MonoBleedingEdge\          (required runtime — do not delete)
+D3D12\                     (required graphics support)
+
+TROUBLESHOOTING
+---------------
+- Windows SmartScreen: click "More info" → "Run anyway"
+- Missing DLL / won't start: re-extract the full ZIP; keep all folders
+- Black screen: update GPU drivers; run windowed if needed (Alt+Enter)
+- No mouse look: click inside the game window
+
+GITHUB (optional)
+-----------------
+https://github.com/godragun/survival-game

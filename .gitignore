@@ -162,15 +162,17 @@ InitTestScene*.unity*
 /[Pp]rofiler[Cc]aptures/
 /_IncomingPackages/
 
-# Videos, packaged builds, zips, docs dumps
+# Videos, audio dumps, packaged builds, zips, large docs dumps
 *.mp4
 *.mov
 *.avi
 *.mkv
+*.wav
 *.zip
 *.7z
 *.rar
 *.pdf
+*Game_Overview_and_Technical_Documentation.docx
 !Docs/**/*.md
 LAST_SIGNAL_*/
 **/LAST_SIGNAL_Deliverables/
