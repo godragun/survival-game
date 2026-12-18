@@ -1,0 +1,71 @@
+P R E S E N T E D  B Y  
+S O F T W A R E
+E N G I N E E R I N G  S T U D E N T
+A S S O C I A T I O N
+I N  C O L L A B O R A T I O N
+W I T H  
+T H E  I E E E  S T U D E N T
+B R A N C H ,  U N I V E R S I T Y
+O F  K E L A N I Y A
+V I S I T  O U R  O F F I C I A L  W E B S I T E
+G A M I N G  B U I L D A T H O N  &  I N T E R A C T I V E  E X P O
+O F F I C I A L  G A M E  T O P I C  
+g a m o r a . s e s a . l k
+L A S T  S I G N A LL A S T  S I G N A LL A S T  S I G N A L
+G e n r e
+       S i n g l e - p l a y e r  s u r v i v a l  a d v e n t u r e
+S e t t i n g
+        A  m y s t e r i o u s ,  i s o l a t e d  t r o p i c a l  i s l a n d .
+M a i n  O b j e c t i v e
+      E x p l o r e  t h e  i s l a n d ,  o v e r c o m e  c h a l l e n g e s ,  r e s t o r e  a
+d a m a g e d  c o m m u n i c a t i o n  s y s t e m ,  a n d  s e n d  a  r e s c u e  s i g n a l  t o
+e s c a p e .
+P A G E  0 1
+S U R V I V A L  /  E X P L O R A T I O N  /  E S C A P ES U R V I V A L  /  E X P L O R A T I O N  /  E S C A P ES U R V I V A L  /  E X P L O R A T I O N  /  E S C A P E
+G A M E  C O N C E P TG A M E  C O N C E P TG A M E  C O N C E P T
+P A G E  0 2
+G A M E  S T O R YG A M E  S T O R YG A M E  S T O R Y
+A f t e r  a n  u n e x p e c t e d  a c c i d e n t ,  y o u  w a k e  u p  s t r a n d e d  o n  a
+m y s t e r i o u s ,  i s o l a t e d  i s l a n d .  W i t h  n o  c o m m u n i c a t i o n ,  n o
+i m m e d i a t e  r e s c u e ,  a n d  l i m i t e d  r e s o u r c e s ,  y o u r  o n l y  h o p e  i s  t o
+f i n d  a  w a y  b a c k  t o  c i v i l i z a t i o n .  
+A s  y o u  e x p l o r e  t h e  i s l a n d ,  y o u  d i s c o v e r  a b a n d o n e d  c a m p s ,
+h i d d e n  l o c a t i o n s ,  d a n g e r o u s  e n v i r o n m e n t s ,  a n d  c l u e s
+s u g g e s t i n g  t h a t  a n  o l d  c o m m u n i c a t i o n  s y s t e m  m a y  s t i l l  e x i s t
+s o m e w h e r e  o n  t h e  i s l a n d .
+ H o w e v e r ,  r e a c h i n g  i t  w i l l  n o t  b e  e a s y .  Y o u  m u s t  n a v i g a t e
+u n f a m i l i a r  t e r r a i n ,  o v e r c o m e  e n v i r o n m e n t a l  c h a l l e n g e s ,  s o l v e
+p u z z l e s ,  a n d  c o l l e c t  e s s e n t i a l  r e s o u r c e s  t o  s u r v i v e  a n d
+p r o g r e s s .
+ E v e n t u a l l y ,  y o u  d i s c o v e r  a  d a m a g e d  r a d i o  c o m m u n i c a t i o n
+s y s t e m .  T o  r e s t o r e  i t ,  y o u  m u s t  s e a r c h  f o r  m i s s i n g  c o m p o n e n t s ,
+r e p a i r  t h e  e q u i p m e n t ,  a n d  r e a c t i v a t e  i t s  p o w e r  s u p p l y .  
+W i t h  e v e r y  o b s t a c l e  o v e r c o m e ,  y o u  m o v e  c l o s e r  t o  y o u r  f i n a l
+o b j e c t i v e :  t r a n s m i t t i n g  a  r e s c u e  s i g n a l  t o  t h e  o u t s i d e  w o r l d .
+P A G E  0 3
+C O R E  R E Q U I R E M E N T S
+( M I N I M U M )
+C O R E  R E Q U I R E M E N T S
+( M I N I M U M )
+C O R E  R E Q U I R E M E N T S
+( M I N I M U M )
+T h e  d e v e l o p e d  g a m e  m u s t  i n c l u d e  t h e  f o l l o w i n g
+1 . A  s i n g l e - p l a y e r  g a m e  t h a t  c a n  b e  p l a y e d  o f f l i n e .
+2 . A n  e x p l o r a b l e  i s l a n d  e n v i r o n m e n t .
+3 . A t  l e a s t  o n e  m e a n i n g f u l  c h a l l e n g e ,  s u c h  a s  a  p u z z l e ,  h a z a r d ,
+o r  e n e m y .
+4 . I t e m  c o l l e c t i o n  a n d  i n t e r a c t i o n .
+5 . A  c o m m u n i c a t i o n - r e s t o r a t i o n  o b j e c t i v e  ( e . g . ,  r e p a i r i n g  a
+r a d i o  t o w e r ) .
+6 . A  c l e a r  a n d  s u c c e s s f u l  e n d i n g .
+7 . M e a n i n g f u l  u s e  o f  t h e  o r g a n i z e r - p r o v i d e d  a s s e t s .
+P A G E  0 4
+Y O U R  M I S S I O N  Y O U R  M I S S I O N  Y O U R  M I S S I O N  
+E x p l o r e  t h e  i s l a n d ,  o v e r c o m e  i t s  c h a l l e n g e s ,  r e s t o r e  t h e
+c o m m u n i c a t i o n  s y s t e m ,  a n d  s u c c e s s f u l l y  t r a n s m i t  a  r e s c u e
+s i g n a l  t o  e s c a p e .
+O N E  I S L A N D .  O N E  S U R V I V O R .  O N E  L A S T  C H A N C E  T O  B E  H E A R D .
+LA S T  S I G N A L -  W i l l  y o u r  s i g n a l  r e a c h  t h e  o u t s i d e  w o r l d ?
+G A M I N G  B U I L D A T H O N  &  I N T E R A C T I V E  E X P O
+T H A N K  Y O UT H A N K  Y O UT H A N K  Y O U
+P A G E   0 5

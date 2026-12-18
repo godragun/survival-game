@@ -5,25 +5,29 @@ using UnityEngine;
 namespace Gamora.LastSignal
 {
     /// <summary>
-    /// Offline inventory supporting both unique quest items and stackable resources (e.g., Wood).
+    /// Simple offline inventory that tracks collected ItemIds (no UI slots required).
+    /// Attach to the Player. CollectibleItem and puzzles query this component.
     /// </summary>
     public class InventorySystem : MonoBehaviour
     {
         [Header("Starting Items (optional)")]
         [SerializeField] private List<ItemId> startingItems = new List<ItemId>();
 
-        private readonly Dictionary<ItemId, int> itemCounts = new Dictionary<ItemId, int>();
         private readonly HashSet<ItemId> ownedItems = new HashSet<ItemId>();
 
+        /// <summary>Fired when an item is newly added. Arg: item id.</summary>
         public event Action<ItemId> OnItemAdded;
+
+        /// <summary>Fired when an item is removed. Arg: item id.</summary>
         public event Action<ItemId> OnItemRemoved;
+
+        /// <summary>Fired after any change; useful for HUD refresh.</summary>
         public event Action OnInventoryChanged;
 
         public IReadOnlyCollection<ItemId> Items => ownedItems;
 
         private void Awake()
         {
-            itemCounts.Clear();
             ownedItems.Clear();
 
             if (startingItems == null)
@@ -33,122 +37,50 @@ namespace Gamora.LastSignal
 
             for (int i = 0; i < startingItems.Count; i++)
             {
-                AddItemAmount(startingItems[i], 1);
+                ItemId id = startingItems[i];
+                if (id != ItemId.None)
+                {
+                    ownedItems.Add(id);
+                }
             }
-        }
-
-        public int GetCount(ItemId id)
-        {
-            if (id == ItemId.None) return 0;
-            return itemCounts.TryGetValue(id, out int c) ? c : 0;
         }
 
         public bool HasItem(ItemId id)
         {
-            return GetCount(id) > 0;
-        }
+            if (id == ItemId.None)
+            {
+                return false;
+            }
 
-        public bool HasItem(ItemId id, int minAmount)
-        {
-            return GetCount(id) >= Mathf.Max(1, minAmount);
+            return ownedItems.Contains(id);
         }
 
         public bool HasAll(IEnumerable<ItemId> required)
         {
-            if (required == null) return true;
+            if (required == null)
+            {
+                return true;
+            }
 
             foreach (ItemId id in required)
             {
-                if (id == ItemId.None) continue;
-                if (!HasItem(id)) return false;
+                if (id == ItemId.None)
+                {
+                    continue;
+                }
+
+                if (!ownedItems.Contains(id))
+                {
+                    return false;
+                }
             }
 
             return true;
         }
 
-        public static bool IsStackable(ItemId id)
-        {
-            return id == ItemId.Wood ||
-                   id == ItemId.Medkit ||
-                   id == ItemId.RawFish ||
-                   id == ItemId.CookedFish ||
-                   id == ItemId.IronOre ||
-                   id == ItemId.IronCoreOre ||
-                   id == ItemId.IronIngot ||
-                   id == ItemId.RawMeat ||
-                   id == ItemId.CookedMeat ||
-                   id == ItemId.LeatherPelt ||
-                   id == ItemId.Coin ||
-                   id == ItemId.Mango ||
-                   id == ItemId.ScrapMetal ||
-                   id == ItemId.CobaltOre ||
-                   id == ItemId.Emerald ||
-                   id == ItemId.RifleAmmo ||
-                   id == ItemId.Egg;
-        }
-
-        public static bool IsQuestProtected(ItemId id)
-        {
-            return id == ItemId.AncientSignalCore ||
-                   id == ItemId.RadioModule ||
-                   id == ItemId.PowerCell ||
-                   id == ItemId.Fuse ||
-                   id == ItemId.CableConnector ||
-                   id == ItemId.IronRidgeRifle ||
-                   id == ItemId.TacticalPistol ||
-                   id == ItemId.PumpShotgun ||
-                   id == ItemId.AssaultRifle ||
-                   id == ItemId.WeaponFrame ||
-                   id == ItemId.WeaponBarrel ||
-                   id == ItemId.TriggerAssembly;
-        }
-
-        public Dictionary<ItemId, int> CreateSnapshot()
-        {
-            return new Dictionary<ItemId, int>(itemCounts);
-        }
-
-        public void RestoreSnapshot(Dictionary<ItemId, int> snapshot, bool preserveQuestProtected = true)
-        {
-            Dictionary<ItemId, int> kept = null;
-            if (preserveQuestProtected)
-            {
-                kept = new Dictionary<ItemId, int>();
-                foreach (var kv in itemCounts)
-                {
-                    if (IsQuestProtected(kv.Key) && kv.Value > 0) kept[kv.Key] = kv.Value;
-                }
-            }
-
-            itemCounts.Clear();
-            ownedItems.Clear();
-            if (snapshot != null)
-            {
-                foreach (var kv in snapshot)
-                {
-                    if (kv.Key != ItemId.None && kv.Value > 0)
-                    {
-                        itemCounts[kv.Key] = kv.Value;
-                        ownedItems.Add(kv.Key);
-                    }
-                }
-            }
-
-            if (kept != null)
-            {
-                foreach (var kv in kept)
-                {
-                    if (!itemCounts.ContainsKey(kv.Key) || itemCounts[kv.Key] < kv.Value)
-                    {
-                        itemCounts[kv.Key] = kv.Value;
-                        ownedItems.Add(kv.Key);
-                    }
-                }
-            }
-
-            OnInventoryChanged?.Invoke();
-        }
-
+        /// <summary>
+        /// Adds an item if not already owned. Returns true when newly added.
+        /// </summary>
         public bool AddItem(ItemId id)
         {
             if (id == ItemId.None)
@@ -157,65 +89,41 @@ namespace Gamora.LastSignal
                 return false;
             }
 
-            // Stackable resources (Wood, Medkit) can always increment; unique quest items add once via AddItem.
-            if (!IsStackable(id) && HasItem(id))
+            if (!ownedItems.Add(id))
             {
                 return false;
             }
-
-            return AddItemAmount(id, 1);
-        }
-
-        public bool AddItemAmount(ItemId id, int amount)
-        {
-            if (id == ItemId.None || amount <= 0)
-            {
-                return false;
-            }
-
-            int next = GetCount(id) + amount;
-            itemCounts[id] = next;
-            ownedItems.Add(id);
 
             OnItemAdded?.Invoke(id);
             OnInventoryChanged?.Invoke();
-            Debug.Log($"[InventorySystem] Collected: {id} (total {next})");
+            Debug.Log($"[InventorySystem] Collected: {id}");
             return true;
         }
 
+        /// <summary>
+        /// Removes an item if owned. Returns true when removed.
+        /// Useful later for consuming a Fuse / PowerCell at the radio.
+        /// </summary>
         public bool RemoveItem(ItemId id)
         {
-            return RemoveItemAmount(id, 1);
-        }
-
-        public bool RemoveItemAmount(ItemId id, int amount)
-        {
-            if (id == ItemId.None || amount <= 0) return false;
-
-            int current = GetCount(id);
-            if (current < amount) return false;
-
-            int next = current - amount;
-            if (next <= 0)
+            if (id == ItemId.None || !ownedItems.Remove(id))
             {
-                itemCounts.Remove(id);
-                ownedItems.Remove(id);
-            }
-            else
-            {
-                itemCounts[id] = next;
+                return false;
             }
 
             OnItemRemoved?.Invoke(id);
             OnInventoryChanged?.Invoke();
-            Debug.Log($"[InventorySystem] Removed: {id} x{amount}");
+            Debug.Log($"[InventorySystem] Removed: {id}");
             return true;
         }
 
         public void ClearAll()
         {
-            if (itemCounts.Count == 0) return;
-            itemCounts.Clear();
+            if (ownedItems.Count == 0)
+            {
+                return;
+            }
+
             ownedItems.Clear();
             OnInventoryChanged?.Invoke();
         }

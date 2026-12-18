@@ -1,25 +1,28 @@
 using UnityEngine;
-#if ENABLE_INPUT_SYSTEM
-using UnityEngine.InputSystem;
-#endif
 
 namespace Gamora.LastSignal
 {
     /// <summary>
-    /// Raycast interaction with E / F (and Left-Click for breaking Wooden Crates).
-    /// Supports Input System and legacy input.
+    /// Raycasts from the camera (or a custom origin) to find IInteractable targets.
+    /// Shows a prompt via events and fires Interact() on key press (default: E).
+    /// Attach to the Player root or a child object.
     /// </summary>
     public class PlayerInteractor : MonoBehaviour
     {
         [Header("References")]
+        [Tooltip("Usually the FPS camera. If empty, Camera.main is used at runtime.")]
         [SerializeField] private Transform rayOrigin;
+
+        [Tooltip("Optional inventory used by collectibles / puzzles. Auto-found on this object if empty.")]
         [SerializeField] private InventorySystem inventory;
 
         [Header("Raycast")]
-        [SerializeField] private float interactRange = 5.2f;
-        [SerializeField] private float assistRadius = 0.16f;
+        [SerializeField] private float interactRange = 3f;
         [SerializeField] private LayerMask interactLayers = ~0;
         [SerializeField] private QueryTriggerInteraction triggerInteraction = QueryTriggerInteraction.Collide;
+
+        [Header("Input")]
+        [SerializeField] private KeyCode interactKey = KeyCode.E;
 
         [Header("Debug")]
         [SerializeField] private bool drawDebugRay = true;
@@ -27,16 +30,26 @@ namespace Gamora.LastSignal
         private IInteractable currentTarget;
         private string currentPrompt = string.Empty;
 
+        /// <summary>True while a valid interactable is under the crosshair.</summary>
         public bool HasTarget => currentTarget != null;
+
+        /// <summary>Current HUD prompt text (empty when nothing is interactable).</summary>
         public string CurrentPrompt => currentPrompt;
+
         public InventorySystem Inventory => inventory;
+
+        /// <summary>Args: prompt text. Empty string means hide the prompt.</summary>
         public event System.Action<string> OnPromptChanged;
 
         private void Awake()
         {
             if (inventory == null)
             {
-                inventory = GetComponent<InventorySystem>() ?? GetComponentInParent<InventorySystem>();
+                inventory = GetComponent<InventorySystem>();
+                if (inventory == null)
+                {
+                    inventory = GetComponentInParent<InventorySystem>();
+                }
             }
 
             if (rayOrigin == null && Camera.main != null)
@@ -55,53 +68,10 @@ namespace Gamora.LastSignal
 
             ScanForTarget();
 
-            if (currentTarget != null)
+            if (currentTarget != null && Input.GetKeyDown(interactKey))
             {
-                bool ePressed = ReadInteractPressed();
-                bool atkPressed = ReadAttackPressed();
-                bool canSwingHit = currentTarget is WoodenCrateInteractable ||
-                                   currentTarget is IronOreNode ||
-                                   currentTarget is MangoTreeInteractable ||
-                                   (currentTarget is ChoppableTree && HasSwordEquipped());
-                if (ePressed || (atkPressed && canSwingHit))
-                {
-                    TryInteract();
-                }
+                TryInteract();
             }
-        }
-
-        private bool HasSwordEquipped()
-        {
-            SurvivalSwordController sword = GetComponentInChildren<SurvivalSwordController>(true);
-            return sword == null || sword.HasSword;
-        }
-
-        private static bool ReadInteractPressed()
-        {
-#if ENABLE_INPUT_SYSTEM
-            if (Keyboard.current != null &&
-                (Keyboard.current.eKey.wasPressedThisFrame || Keyboard.current.fKey.wasPressedThisFrame))
-            {
-                return true;
-            }
-#endif
-            return Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.F);
-        }
-
-        private static bool ReadAttackPressed()
-        {
-            if (Cursor.lockState != CursorLockMode.Locked)
-            {
-                return false;
-            }
-
-#if ENABLE_INPUT_SYSTEM
-            if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
-            {
-                return true;
-            }
-#endif
-            return Input.GetMouseButtonDown(0);
         }
 
         private void ScanForTarget()
@@ -120,33 +90,20 @@ namespace Gamora.LastSignal
             }
 
             IInteractable found = null;
-            if (Physics.Raycast(rayOrigin.position, rayOrigin.forward, out RaycastHit hit, interactRange, interactLayers, triggerInteraction))
+
+            if (Physics.Raycast(
+                    rayOrigin.position,
+                    rayOrigin.forward,
+                    out RaycastHit hit,
+                    interactRange,
+                    interactLayers,
+                    triggerInteraction))
             {
                 found = hit.collider.GetComponentInParent<IInteractable>();
+
                 if (found != null && !found.CanInteract(this))
                 {
                     found = null;
-                }
-            }
-
-            // Assist sphere-cast so small cable nodes or dropped pickups are easy to target.
-            if (found == null && assistRadius > 0.01f &&
-                Physics.SphereCast(rayOrigin.position, assistRadius, rayOrigin.forward, out RaycastHit sphereHit, interactRange, interactLayers, triggerInteraction))
-            {
-                found = sphereHit.collider.GetComponentInParent<IInteractable>();
-                if (found != null && !found.CanInteract(this))
-                {
-                    found = null;
-                }
-            }
-
-            // Nearby rideable boat assist (no need to aim perfectly at the hull)
-            if (found == null)
-            {
-                IslandBoatController nearBoat = FindNearbyBoat(transform.position, 5.5f);
-                if (nearBoat != null && nearBoat.CanInteract(this))
-                {
-                    found = nearBoat;
                 }
             }
 
@@ -162,6 +119,7 @@ namespace Gamora.LastSignal
         {
             if (ReferenceEquals(currentTarget, next))
             {
+                // Prompt text might change dynamically (e.g. radio state).
                 if (next != null)
                 {
                     string prompt = next.InteractionPrompt ?? string.Empty;
@@ -194,7 +152,12 @@ namespace Gamora.LastSignal
 
         private void TryInteract()
         {
-            if (currentTarget == null || !currentTarget.CanInteract(this))
+            if (currentTarget == null)
+            {
+                return;
+            }
+
+            if (!currentTarget.CanInteract(this))
             {
                 ClearTarget();
                 return;
@@ -206,27 +169,6 @@ namespace Gamora.LastSignal
         private void OnDisable()
         {
             ClearTarget();
-        }
-
-        private static IslandBoatController FindNearbyBoat(Vector3 origin, float radius)
-        {
-            Collider[] cols = Physics.OverlapSphere(origin, radius, ~0, QueryTriggerInteraction.Collide);
-            IslandBoatController best = null;
-            float bestDist = float.MaxValue;
-            for (int i = 0; i < cols.Length; i++)
-            {
-                if (cols[i] == null) continue;
-                IslandBoatController boat = cols[i].GetComponentInParent<IslandBoatController>();
-                if (boat == null || boat.IsOccupied) continue;
-                float d = (boat.transform.position - origin).sqrMagnitude;
-                if (d < bestDist)
-                {
-                    bestDist = d;
-                    best = boat;
-                }
-            }
-
-            return best;
         }
     }
 }
