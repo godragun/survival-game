@@ -24,6 +24,10 @@
   <img src="Docs/readme/ending_rescue.jpg" alt="Helicopter rescue ending" width="700"/>
 </p>
 
+<p align="center">
+  <img src="Docs/readme/inventory_ui.jpg" alt="Inventory, Equipment, and Signal Parts UI" width="700"/>
+</p>
+
 Stranded after a plane crash, restore the island’s power grid, forge Low Poly Guns weapons, sail and ride between islands, clear infected and the **Four Evil Dragons**, recover the **Ancient Signal Core**, and send the last radio signal home.
 
 ---
